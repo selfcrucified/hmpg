@@ -4794,37 +4794,67 @@ body.theme5-active .fog{display:none!important}
     const up = wavUrl([392, 494, 587]);
     const down = wavUrl([587, 494, 392]);
     const soon = wavUrl([494, 494, 659]);
-    const sounds = {
-      start: new Audio(up),
-      soon: new Audio(soon),
-      end: new Audio(down),
-      brk0: new Audio(down),
-      brk1: new Audio(up)
-    };
-    Object.values(sounds).forEach((a) => { a.volume = 0.85; a.preload = "auto"; });
-    let audioUnlocked = false;
-    function unlockAudio() {
-      if (audioUnlocked) return;
-      audioUnlocked = true;
-      const a = sounds.start;
-      const prev = a.volume;
-      a.volume = 0.001;
-      a.play().then(() => { a.pause(); a.currentTime = 0; a.volume = prev; }).catch(() => { audioUnlocked = false; });
+    // One reusable media element for every alert (including the countdown).
+    const sounds = {start:up,soon:soon,end:down,brk0:down,brk1:up};
+    const audio = new Audio(up);
+    audio.preload = "auto";
+    audio.volume = 0.85;
+    const queue = [];
+    let active = null, priming = false, unlocked = false;
+    function drainAudio() {
+      if (active || priming || !queue.length) return;
+      const item = queue[0];
+      active = item;
+      audio.src = item.url;
+      audio.volume = 0.85;
+      audio.play().then(() => {
+        if (active !== item) return;
+        unlocked = true;
+        queue.shift();
+        item.started = true;
+        if (item.onStart) item.onStart();
+      }).catch(() => { if (active === item) active = null; unlocked = false; });
     }
-    document.addEventListener("pointerdown", unlockAudio, { once: true });
-    const pending = {};
+    audio.addEventListener("ended", () => { active = null; drainAudio(); });
+    function unlockAudio() {
+      if (active || priming) return;
+      if (queue.length) { drainAudio(); return; }
+      if (unlocked) return;
+      priming = true;
+      audio.src = up;
+      audio.volume = 0.001;
+      audio.play().then(() => {
+        audio.pause(); audio.currentTime = 0; unlocked = true;
+      }).catch(() => { unlocked = false; }).finally(() => {
+        audio.volume = 0.85; priming = false; drainAudio();
+      });
+    }
+    for (const event of ["pointerdown","click","keydown","touchend"])
+      document.addEventListener(event, unlockAudio, {passive:true});
+    window.addEventListener("focus", () => { drainAudio(); tick(); });
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden) { drainAudio(); tick(); }
+    });
+    window.addEventListener("pageshow", () => { drainAudio(); tick(); });
+    window.hmpgSound = {
+      play(id,url,onStart) {
+        if (active?.id === id || queue.some(item => item.id === id)) return;
+        queue.push({id,url,onStart,started:false}); drainAudio();
+      },
+      stop(id) {
+        for (let i=queue.length-1;i>=0;i--) if(queue[i].id===id) queue.splice(i,1);
+        if(active?.id===id){active=null;audio.pause();drainAudio();}
+      },
+      retry: drainAudio,
+      unlock: unlockAudio
+    };
     function onceToday(key) {
       const id = `wd_bell_${new Date().toDateString()}_${key}`;
-      try { if (sessionStorage.getItem(id) || pending[key]) return; } catch (_) { if (pending[key]) return; }
-      const a = sounds[key];
-      if (!a) return;
-      pending[key] = true;
-      a.currentTime = 0;
-      const played = a.play();
-      if (!played) { pending[key] = false; return; }
-      played.then(() => {
-        try { sessionStorage.setItem(id, "1"); } catch (_) {}
-      }).catch(() => { pending[key] = false; });
+      try { if (sessionStorage.getItem(id)) return; } catch (_) {}
+      if (!sounds[key]) return;
+      window.hmpgSound.play(id,sounds[key],() => {
+        try { sessionStorage.setItem(id,"1"); } catch (_) {}
+      });
     }
     function pingShift(now, start, end) {
       const left = end - now;
@@ -9731,16 +9761,20 @@ $('unoHand').onclick=e=>{let b=e.target.closest('[data-card]');if(b&&turn===0&&!
 .timer-actions{display:flex;justify-content:center;gap:8px;border-top:1px solid rgba(255,255,255,.18);padding-top:5px}
 #timerOpen{position:relative;display:block;width:36px;height:36px;overflow:visible}
 #timerBadge{position:absolute;top:100%;left:50%;transform:translateX(-50%);white-space:nowrap;font-family:Oswald,sans-serif;font-size:12px;line-height:14px;font-variant-numeric:tabular-nums;letter-spacing:.02em;text-shadow:0 0 5px #000,0 0 10px #000;pointer-events:none}
-body.drag-on #timerPanel{display:none!important}body.no-timer .page-timer{display:none}</style><script>(()=>{const $=id=>document.getElementById(id), sw=$('timerOn'), panel=$('timerPanel'), start=$('timerStart'), root=$('pageTimer'), badge=$('timerBadge');let end=0,remaining=300000,shown=false,closeTimer=0,audio=null,alarm=[];
-function silence(){for(const o of alarm){try{o.stop()}catch(_){}}alarm=[]}
-function unlock(){try{audio ||= new (window.AudioContext||window.webkitAudioContext)();audio.resume().catch(()=>{})}catch(_){}}
-function ring(){if(!audio||audio.state!=='running')return;silence();const t=audio.currentTime;for(let j=0;j<4;j++)for(let k=0;k<3;k++){const o=audio.createOscillator(),g=audio.createGain(),at=t+j*.95+k*.18;o.type='sine';o.frequency.value=2200;g.gain.setValueAtTime(0,at);g.gain.linearRampToValueAtTime(.18,at+.008);g.gain.setValueAtTime(.18,at+.09);g.gain.linearRampToValueAtTime(0,at+.13);o.connect(g);g.connect(audio.destination);o.start(at);o.stop(at+.14);alarm.push(o)}}
+body.drag-on #timerPanel{display:none!important}body.no-timer .page-timer{display:none}</style><script>(()=>{const $=id=>document.getElementById(id), sw=$('timerOn'), panel=$('timerPanel'), start=$('timerStart'), root=$('pageTimer'), badge=$('timerBadge');let end=0,remaining=300000,shown=false,closeTimer=0;
+function silence(){window.hmpgSound.stop('countdown')}
+function unlock(){window.hmpgSound.unlock()}
+let alarmUrl;
+function ring(){
+ if(!alarmUrl){const rate=22050,n=Math.ceil(rate*3.5),buf=new ArrayBuffer(44+n*2),v=new DataView(buf);const str=(o,s)=>{for(let i=0;i<s.length;i++)v.setUint8(o+i,s.charCodeAt(i))};str(0,'RIFF');v.setUint32(4,36+n*2,true);str(8,'WAVE');str(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,rate,true);v.setUint32(28,rate*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);str(36,'data');v.setUint32(40,n*2,true);for(let j=0;j<4;j++)for(let k=0;k<3;k++){const at=Math.round((j*.95+k*.18)*rate);for(let i=0;i<rate*.14&&at+i<n;i++){const t=i/rate,env=Math.max(0,Math.min(1,t/.008,(.13-t)/.04));v.setInt16(44+2*(at+i),Math.round(Math.sin(2*Math.PI*2200*t)*env*.22*32767),true)}}alarmUrl=URL.createObjectURL(new Blob([buf],{type:'audio/wav'}))}
+ window.hmpgSound.play('countdown',alarmUrl);
+}
 function sync(){document.body.classList.toggle('no-timer',!sw.checked);try{localStorage.setItem('wd_timer',sw.checked?'1':'0')}catch(_){}if(!sw.checked)panel.hidden=true}try{sw.checked=localStorage.getItem('wd_timer')!=='0'}catch(_){}sw.addEventListener('change',sync);sync();
 function open(){clearTimeout(closeTimer);if(!sw.checked||document.body.classList.contains('drag-on'))return;panel.hidden=false;panel.style.left='auto';panel.style.right='0';panel.style.top='56px';let r=panel.getBoundingClientRect();if(r.left<8){panel.style.right='auto';panel.style.left='0'}r=panel.getBoundingClientRect();if(r.right>innerWidth-8){panel.style.right='auto';panel.style.left=(r.left-root.getBoundingClientRect().left+innerWidth-8-r.right)+'px'}if(r.bottom>innerHeight-8)panel.style.top=(-panel.offsetHeight-8)+'px'}
 root.addEventListener('mouseenter',open);root.addEventListener('mouseleave',()=>{closeTimer=setTimeout(()=>{if(!root.matches(':hover')&&!root.contains(document.activeElement))panel.hidden=true},250)});root.addEventListener('focusin',open);root.addEventListener('focusout',()=>{setTimeout(()=>{if(!root.matches(':hover')&&!root.contains(document.activeElement))panel.hidden=true},0)});$('timerOpen').onclick=open;
 function draw(){let ms=end?Math.max(0,end-Date.now()):remaining;let sec=Math.ceil(ms/1000);$('timerReadout').textContent=String(Math.floor(sec/60)).padStart(2,'0')+':'+String(sec%60).padStart(2,'0');badge.textContent=$('timerReadout').textContent;badge.hidden=!shown;if(end&&!ms){end=0;remaining=0;start.textContent='Старт';$('timerOpen').style.color='#ff7777';ring()}}
 function read(){remaining=(Math.max(0,Math.min(999,Math.floor(Number($('timerMinutes').value)||0)))*60+Math.max(0,Math.min(59,Math.floor(Number($('timerSeconds').value)||0))))*1000;draw()}
-start.onclick=()=>{unlock();silence();if(end){remaining=Math.max(0,end-Date.now());end=0;start.textContent='Старт'}else{if(!remaining)read();if(remaining){shown=true;end=Date.now()+remaining;start.textContent='Пауза';$('timerOpen').style.color=''}}draw()};$('timerReset').onclick=()=>{silence();end=0;shown=false;start.textContent='Старт';$('timerOpen').style.color='';read()};for(const id of ['timerMinutes','timerSeconds'])$(id).onchange=()=>{if(!end)read()};setInterval(draw,200);draw()})();</script><script>
+start.onclick=()=>{unlock();silence();if(end){remaining=Math.max(0,end-Date.now());end=0;start.textContent='Старт'}else{if(!remaining)read();if(remaining){shown=true;end=Date.now()+remaining;start.textContent='Пауза';$('timerOpen').style.color=''}}draw()};$('timerReset').onclick=()=>{silence();end=0;shown=false;start.textContent='Старт';$('timerOpen').style.color='';read()};for(const id of ['timerMinutes','timerSeconds'])$(id).onchange=()=>{if(!end)read()};setInterval(draw,200);document.addEventListener('visibilitychange',draw);window.addEventListener('focus',draw);window.addEventListener('pageshow',draw);draw()})();</script><script>
 (function fuelWidget(){
  const $=id=>document.getElementById(id), pick=$('jamRegion'), text=$('fuelText'), link=$('fuelSource'), credit=$('fuelCredit');
  const regions=['Санкт-Петербург','Москва','Ленинградская область','Свердловская область','Новосибирская область','Нижегородская область','Республика Татарстан','Краснодарский край','Приморский край'];
