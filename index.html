@@ -8537,7 +8537,7 @@ body.theme5-active .fog{display:none!important}
       if (theme1Preset && typeof theme1Preset.fog === "boolean") preset.fog = theme1Preset.fog;
       preset.font = "Oranienbaum";
       preset.fontSize = 50;
-      preset.fade = 75;
+      preset.fade = 50;
       preset.bgDim = 15;
     }
     if (!initial && window.useThemeWallpaper) window.useThemeWallpaper();
@@ -8551,7 +8551,7 @@ body.theme5-active .fog{display:none!important}
   // Preserve the current visual setup as Theme 1 on first installation.
   // User-uploaded wallpapers remain managed by the original IndexedDB flow.
   if (!readPreset("theme1")) {
-    writePreset("theme1", currentThemeSettings());
+    writePreset("theme1", {...currentThemeSettings(), fade: 50});
   }
 
   window.resetActiveTheme = () => {
@@ -8562,12 +8562,12 @@ body.theme5-active .fog{display:none!important}
     if (id === "theme1") {
       defaults.font = "Montserrat";
       defaults.fontSize = 50;
-      defaults.fade = 60;
+      defaults.fade = 50;
       defaults.bgDim = 0;
     } else if (id === "theme2") {
       defaults.font = "Cormorant Garamond";
       defaults.fontSize = 50;
-      defaults.fade = 75;
+      defaults.fade = 50;
       defaults.bgDim = 0;
       defaults.colorR = 255;
       defaults.colorG = 255;
