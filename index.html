@@ -650,7 +650,7 @@
       --glass: rgba(12, 14, 16, .28);
       --panel: rgba(18, 20, 22, .62);
       --panel-line: rgba(255,255,255,.38);
-      --ui-opacity: 1;
+      --ui-opacity: .5;
     }
     * { box-sizing: border-box; }
     html, body {
@@ -4186,7 +4186,7 @@ body.theme5-active .fog{display:none!important}
 <style>#dmPanel .dm-actions>.corner.right{display:flex;justify-content:flex-end;align-items:center;min-width:0}#dmResetTools{display:flex;justify-content:flex-end;align-items:center}#dmResetTools .side-btn{width:auto;min-width:0;height:28px;min-height:28px;padding:4px 8px;font-size:10px;white-space:nowrap}#dmResetConfirm{display:flex;align-items:center;gap:5px;white-space:nowrap;font-size:10px;background:transparent;border:0;padding:0;box-shadow:none}#dmResetConfirm .side-btn{min-width:30px;padding:4px 7px}#dmPanel [hidden]{display:none!important}</style><section id="dmPanel" class="pk-panel" role="dialog" aria-label="Домино" aria-modal="true"><div class="dm-wood" id="dmFelt"><div class="table-name" aria-hidden="true">DOMINO</div><div class="dm-seat top" id="dmSeat2"></div><div class="dm-seat left" id="dmSeat1"></div><div class="dm-seat right" id="dmSeat3"></div><div id="dmBazaar" class="dm-bazaar"><span>БАЗАР · 0</span><div></div></div><div class="dm-center"><div class="dm-chain" id="dmChain"></div></div><div class="dm-player"><div id="dmYou" hidden></div><div class="dm-hand" id="dmHand"></div></div><div class="dm-choice" id="dmChoice"><div><span>Куда поставить кость?</span><div><button type="button" data-dmside="left">СЛЕВА</button><button type="button" data-dmside="right">СПРАВА</button></div><button type="button" data-dmside="cancel">ОТМЕНА</button></div></div></div><div class="casino-msg" id="dmStatus">Новая партия</div><div class="casino-bar dm-score" id="dmScore"></div><div class="casino-actions dm-actions"><div class="corner left"><div class="dm-player-tools"><button class="side-btn" id="dmAdd" type="button">+ игрок</button><button class="side-btn" id="dmRem" type="button">− игрок</button></div></div><div class="main"><button class="act fold" type="button" id="dmPass" hidden disabled>ПАС</button><button class="act new-round-btn" type="button" id="dmNext">НАЧАТЬ ПАРТИЮ</button></div><div class="corner right"><div id="dmResetTools"><button class="side-btn tournament-btn" id="dmReset" type="button">новая игра</button><div class="tournament-confirm" id="dmResetConfirm" hidden><span>начать заново?</span><button class="side-btn confirm-yes" id="dmResetYes" type="button">да</button><button class="side-btn confirm-no" id="dmResetNo" type="button">нет</button></div></div></div></div></section>
 
 <div class="bj" id="bj">
-    <div class="bj-tab" title="Блэкджек"><img alt="" src="assets/43fdd545cb67c035fcc7.webp"></div>
+    <div class="bj-tab" title="Блэкджек"><img alt="" src="assets/c503782cb0f6a16f3839.webp"></div>
     <div class="bj-panel" id="bjPanel">
       <div class="felt" id="bjFelt">
         <div class="table-name">BLACKJACK</div>
@@ -6263,10 +6263,10 @@ body.theme5-active .fog{display:none!important}
       }
       // Default positions shared by every theme. Unspecified widgets retain their prior grid defaults.
       const defaultPositions = {
-        pk: [0, 11], bj: [0, 13], dm: [0, 15], uno: [2, 15], weather: [26, 0], uav: [24, 0], fx: [30, 0], cal: [32, 0], pageTimer: [32, 2], tasks: [28, 10]
+        pk: [2, 32], bj: [5, 32], dm: [8, 32], uno: [11, 32], weather: [26, 0], uav: [24, 0], fx: [30, 0], cal: [32, 0], pageTimer: [32, 2], tasks: [28, 10]
       };
       const defaultPercentPositions = {
-              "pageTimer":{"x":0.019286087866108786,"y":0.15499457700650759}, "dm": {"x":0.019286087866108786,"y":0.9024877982646421}, "uno":{"x":0.075,"y":0.9024877982646421},
+              "pageTimer":{"x":0.019286087866108786,"y":0.15499457700650759},
               "search": {
                       "x": 0.5,
                       "y": 0.6149844088937093
@@ -6311,14 +6311,7 @@ body.theme5-active .fog{display:none!important}
                       "x": 0.019286087866108786,
                       "y": 0.5574837310195228
               },
-              "bj": {
-                      "x": 0.019286087866108786,
-                      "y": 0.787486442516269
-              },
-              "pk": {
-                      "x": 0.019286087866108786,
-                      "y": 0.6725
-              },
+              
               "tasks": {
                       "x": 0.8905759675732218,
                       "y": 0.32749796637744033
@@ -6441,17 +6434,12 @@ body.theme5-active .fog{display:none!important}
             }
           } catch (_) {}
         }
-        try {
-          if (!localStorage.getItem("wd_game_order_v1")) {
-            const ids = ["pk", "bj", "dm"];
-            const points = ids.map(id => valid[id] || defaultPercentPositions[id]).sort((a,b) => a.y-b.y);
-            ids.forEach((id,i) => { valid[id] = {...points[i]}; });
-            localStorage.setItem("wd_layout4", JSON.stringify(valid));
-            localStorage.setItem("wd_game_order_v1", "1");
-          }
-        } catch (_) {}
+
         if (!valid.pageTimer) valid.pageTimer = {...defaultPercentPositions.pageTimer};
-        if (!valid.uno) valid.uno = {...defaultPercentPositions.uno};
+        const {xs, ys} = gridLines();
+        for (const id of ["pk","bj","dm","uno"]) {
+          if (!valid[id]) { const [col,row] = defaultPositions[id]; valid[id] = {x:xs[col]/window.innerWidth,y:ys[row]/window.innerHeight}; }
+        }
         Object.keys(valid).forEach((key) => { pct[key] = valid[key]; });
         if (!Object.keys(valid).length) return false;
         applyFromPct();
