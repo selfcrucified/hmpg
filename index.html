@@ -6263,9 +6263,13 @@ body.theme5-active .fog{display:none!important}
       }
       // Default positions shared by every theme. Unspecified widgets retain their prior grid defaults.
       const defaultPositions = {
-        pk: [2, 32], bj: [5, 32], dm: [8, 32], uno: [11, 32], weather: [26, 0], uav: [24, 0], fx: [30, 0], cal: [32, 0], pageTimer: [32, 2], tasks: [28, 10]
+        weather: [26, 0], uav: [24, 0], fx: [30, 0], cal: [32, 0], pageTimer: [32, 2], tasks: [28, 10]
       };
       const defaultPercentPositions = {
+              "pk": {"x":0.049326621338912136,"y":0.9312466106290672},
+              "bj": {"x":0.10941586035564854,"y":0.9312466106290672},
+              "dm": {"x":0.16950509937238495,"y":0.9312466106290672},
+              "uno": {"x":0.22959433838912133,"y":0.9312466106290672},
               "pageTimer":{"x":0.019286087866108786,"y":0.15499457700650759},
               "search": {
                       "x": 0.5,
@@ -6436,9 +6440,8 @@ body.theme5-active .fog{display:none!important}
         }
 
         if (!valid.pageTimer) valid.pageTimer = {...defaultPercentPositions.pageTimer};
-        const {xs, ys} = gridLines();
         for (const id of ["pk","bj","dm","uno"]) {
-          if (!valid[id]) { const [col,row] = defaultPositions[id]; valid[id] = {x:xs[col]/window.innerWidth,y:ys[row]/window.innerHeight}; }
+          if (!valid[id]) valid[id] = {...defaultPercentPositions[id]};
         }
         Object.keys(valid).forEach((key) => { pct[key] = valid[key]; });
         if (!Object.keys(valid).length) return false;
