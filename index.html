@@ -4417,6 +4417,19 @@ body.theme5-active .fog{display:none!important}
       </div>
       <input id="bgFile" type="file" accept="image/*" />
       <div class="dock-actions"><button class="ghost" id="bgPick" type="button">фон</button></div>
+      <div class="widgets-ctl sound-ctl" style="position:relative">
+        <button class="ghost" id="soundBtn" type="button" aria-expanded="false">звуки</button>
+        <div class="widgets-panel" id="soundPanel" style="display:none;position:absolute;top:100%;left:50%;transform:translateX(-50%);padding:10px;min-width:220px;z-index:100">
+          <div class="check-ctl switch"><label for="soundOn">звуки</label><input id="soundOn" type="checkbox" checked /></div>
+          <div class="fade-ctl"><label for="soundVolume">громкость</label><div class="fade-row"><input id="soundVolume" type="range" min="0" max="100" value="85"/><span id="soundVolumeVal">85%</span></div></div>
+          <div class="sound-preview-row"><span>начало работы</span><button type="button" class="ghost" data-sound-preview="start" aria-label="Прослушать: начало работы">▷</button></div>
+          <div class="sound-preview-row"><span>начало обеда</span><button type="button" class="ghost" data-sound-preview="brk0" aria-label="Прослушать: начало обеда">▷</button></div>
+          <div class="sound-preview-row"><span>конец обеда</span><button type="button" class="ghost" data-sound-preview="brk1" aria-label="Прослушать: конец обеда">▷</button></div>
+          <div class="sound-preview-row"><span>15 минут до конца</span><button type="button" class="ghost" data-sound-preview="soon" aria-label="Прослушать: 15 минут до конца">▷</button></div>
+          <div class="sound-preview-row"><span>конец работы</span><button type="button" class="ghost" data-sound-preview="end" aria-label="Прослушать: конец работы">▷</button></div>
+          <div class="sound-preview-row"><span>таймер</span><button type="button" class="ghost" data-sound-preview="countdown" aria-label="Прослушать: таймер">▷</button></div>
+        </div>
+      </div>
       <div class="widgets-ctl" style="position:relative">
         <button class="ghost" id="widgetsBtn" type="button">виджеты</button>
         <div class="widgets-panel" id="widgetsPanel" style="display:none;position:absolute;top:100%;left:50%;transform:translateX(-50%);background:rgba(20,20,20,.85);border:1px solid rgba(255,255,255,.15);border-radius:8px;padding:8px;min-width:140px;z-index:100">
@@ -4798,15 +4811,18 @@ body.theme5-active .fog{display:none!important}
     const sounds = {start:up,soon:soon,end:down,brk0:down,brk1:up};
     const audio = new Audio(up);
     audio.preload = "auto";
-    audio.volume = 0.85;
+    const soundOn = document.getElementById("soundOn"), soundVolume = document.getElementById("soundVolume");
+    try { soundOn.checked = localStorage.getItem("wd_sound_on") !== "0"; soundVolume.value = localStorage.getItem("wd_sound_volume") ?? "85"; } catch (_) {}
+    const soundLevel = () => Number(soundVolume.value)/100;
+    audio.volume = soundLevel();
     const queue = [];
     let active = null, priming = false, unlocked = false;
     function drainAudio() {
-      if (active || priming || !queue.length) return;
+      if (!soundOn.checked || active || priming || !queue.length) return;
       const item = queue[0];
       active = item;
       audio.src = item.url;
-      audio.volume = 0.85;
+      audio.volume = soundLevel();
       audio.play().then(() => {
         if (active !== item) return;
         unlocked = true;
@@ -4817,7 +4833,7 @@ body.theme5-active .fog{display:none!important}
     }
     audio.addEventListener("ended", () => { active = null; drainAudio(); });
     function unlockAudio() {
-      if (active || priming) return;
+      if (!soundOn.checked || active || priming) return;
       if (queue.length) { drainAudio(); return; }
       if (unlocked) return;
       priming = true;
@@ -4826,7 +4842,7 @@ body.theme5-active .fog{display:none!important}
       audio.play().then(() => {
         audio.pause(); audio.currentTime = 0; unlocked = true;
       }).catch(() => { unlocked = false; }).finally(() => {
-        audio.volume = 0.85; priming = false; drainAudio();
+        audio.volume = soundLevel(); priming = false; drainAudio();
       });
     }
     for (const event of ["pointerdown","click","keydown","touchend"])
@@ -4838,7 +4854,7 @@ body.theme5-active .fog{display:none!important}
     window.addEventListener("pageshow", () => { drainAudio(); tick(); });
     window.hmpgSound = {
       play(id,url,onStart) {
-        if (active?.id === id || queue.some(item => item.id === id)) return;
+        if (!soundOn.checked || active?.id === id || queue.some(item => item.id === id)) return;
         queue.push({id,url,onStart,started:false}); drainAudio();
       },
       stop(id) {
@@ -4848,6 +4864,20 @@ body.theme5-active .fog{display:none!important}
       retry: drainAudio,
       unlock: unlockAudio
     };
+    function syncSound() {
+      document.getElementById("soundVolumeVal").textContent = soundVolume.value + "%";
+      audio.volume = soundLevel();
+      try { localStorage.setItem("wd_sound_on",soundOn.checked?"1":"0"); localStorage.setItem("wd_sound_volume",soundVolume.value); } catch (_) {}
+      if (!soundOn.checked) { queue.length=0; active=null; audio.pause(); }
+      else unlockAudio();
+    }
+    soundOn.addEventListener("change",syncSound);
+    soundVolume.addEventListener("input",syncSound);
+    document.getElementById("soundVolumeVal").textContent=soundVolume.value+"%";
+    const soundBtn=document.getElementById("soundBtn"), soundPanel=document.getElementById("soundPanel");
+    soundBtn.addEventListener("click",e=>{e.stopPropagation();const open=soundPanel.style.display!=="block";soundPanel.style.display=open?"block":"none";soundBtn.setAttribute("aria-expanded",String(open));document.getElementById("widgetsPanel").style.display="none";});
+    document.addEventListener("click",e=>{if(!soundPanel.contains(e.target)&&e.target!==soundBtn){soundPanel.style.display="none";soundBtn.setAttribute("aria-expanded","false");}});
+    soundPanel.querySelectorAll("[data-sound-preview]").forEach(btn=>btn.addEventListener("click",()=>{const id=btn.dataset.soundPreview;if(!soundOn.checked)return;if(id==="countdown"){window.hmpgPreviewTimer?.();return;}window.hmpgSound.stop("preview");window.hmpgSound.play("preview",sounds[id]);}));
     function onceToday(key) {
       const id = `wd_bell_${new Date().toDateString()}_${key}`;
       try { if (sessionStorage.getItem(id)) return; } catch (_) {}
@@ -9769,6 +9799,7 @@ function ring(){
  if(!alarmUrl){const rate=22050,n=Math.ceil(rate*3.5),buf=new ArrayBuffer(44+n*2),v=new DataView(buf);const str=(o,s)=>{for(let i=0;i<s.length;i++)v.setUint8(o+i,s.charCodeAt(i))};str(0,'RIFF');v.setUint32(4,36+n*2,true);str(8,'WAVE');str(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,rate,true);v.setUint32(28,rate*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);str(36,'data');v.setUint32(40,n*2,true);for(let j=0;j<4;j++)for(let k=0;k<3;k++){const at=Math.round((j*.95+k*.18)*rate);for(let i=0;i<rate*.14&&at+i<n;i++){const t=i/rate,env=Math.max(0,Math.min(1,t/.008,(.13-t)/.04));v.setInt16(44+2*(at+i),Math.round(Math.sin(2*Math.PI*2200*t)*env*.22*32767),true)}}alarmUrl=URL.createObjectURL(new Blob([buf],{type:'audio/wav'}))}
  window.hmpgSound.play('countdown',alarmUrl);
 }
+window.hmpgPreviewTimer=()=>{window.hmpgSound.stop('countdown');ring()};
 function sync(){document.body.classList.toggle('no-timer',!sw.checked);try{localStorage.setItem('wd_timer',sw.checked?'1':'0')}catch(_){}if(!sw.checked)panel.hidden=true}try{sw.checked=localStorage.getItem('wd_timer')!=='0'}catch(_){}sw.addEventListener('change',sync);sync();
 function open(){clearTimeout(closeTimer);if(!sw.checked||document.body.classList.contains('drag-on'))return;panel.hidden=false;panel.style.left='auto';panel.style.right='0';panel.style.top='56px';let r=panel.getBoundingClientRect();if(r.left<8){panel.style.right='auto';panel.style.left='0'}r=panel.getBoundingClientRect();if(r.right>innerWidth-8){panel.style.right='auto';panel.style.left=(r.left-root.getBoundingClientRect().left+innerWidth-8-r.right)+'px'}if(r.bottom>innerHeight-8)panel.style.top=(-panel.offsetHeight-8)+'px'}
 root.addEventListener('mouseenter',open);root.addEventListener('mouseleave',()=>{closeTimer=setTimeout(()=>{if(!root.matches(':hover')&&!root.contains(document.activeElement))panel.hidden=true},250)});root.addEventListener('focusin',open);root.addEventListener('focusout',()=>{setTimeout(()=>{if(!root.matches(':hover')&&!root.contains(document.activeElement))panel.hidden=true},0)});$('timerOpen').onclick=open;
@@ -9794,5 +9825,5 @@ start.onclick=()=>{unlock();silence();if(end){remaining=Math.max(0,end-Date.now(
 })();
 </script>
 <style>#wxPanel .wx-section-divider{border-top:1px solid #ffffff38;margin-top:8px;padding-top:8px}#fuelBlock[hidden],#fuelBlock small[hidden]{display:none!important}#fuelText{white-space:pre-line}</style>
-<style>#timerPanel{opacity:1!important}#timerPanel::before,#timerPanel::after{content:"";position:absolute;left:0;right:0;height:22px}#timerPanel::before{top:-22px}#timerPanel::after{bottom:-22px}</style></body>
+<style>#timerPanel{opacity:1!important}#timerPanel::before,#timerPanel::after{content:"";position:absolute;left:0;right:0;height:22px}#timerPanel::before{top:-22px}#timerPanel::after{bottom:-22px}</style><style>.sound-preview-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:4px 0;border-top:1px solid #ffffff20;white-space:nowrap}.sound-preview-row button{min-width:28px}.sound-ctl #soundPanel .fade-ctl{width:100%;margin:8px 0}</style></body>
 </html>
