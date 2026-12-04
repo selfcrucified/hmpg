@@ -7856,7 +7856,7 @@ body.theme5-active .fog{display:none!important}
         const dv = bjVal(bjD);
         const html = bjHands.map((hand, i) => {
           const pv = bjVal(hand);
-          const cls = pv > 21 ? " lose" : (bjPhase === "done" ? (pv === dv ? " push" : (dv > 21 || pv > dv ? " win" : " lose")) : "");
+          const cls = pv > 21 ? " lose" : (bjColorReady && bjPhase === "done" ? (pv === dv ? " push" : (dv > 21 || pv > dv ? " win" : " lose")) : "");
           const on = i === bjHandIdx && bjPhase === "split" ? ' style="outline:1px solid rgba(255,210,74,.6);border-radius:10px;padding:6px"' : "";
           const cards = hand.map((c, ci) => {
             const key = "s" + i + ci + c.r + c.s;
@@ -7879,8 +7879,8 @@ body.theme5-active .fog{display:none!important}
         }));
         document.getElementById("bjPlayerVal").textContent = "";
         document.getElementById("bjBet").textContent = bjHandBets.reduce((sum, wager) => sum + wager, 0) || bjBet;
-        document.getElementById("bjDealerVal").textContent = bjPhase === "done" ? bjSoft(bjD) : (bjD.length ? bjSoft([bjD[0]]) : "");
-        const dCls = bjPhase === "done" ? (dv > 21 ? " lose" : "") : "";
+        document.getElementById("bjDealerVal").textContent = hideDealer ? (bjD.length ? bjSoft([bjD[0]]) : "") : (bjD.length ? bjSoft(bjD) : "");
+        const dCls = bjPhase === "done" && bjColorReady ? (dv > 21 ? " lose" : "") : "";
         document.getElementById("bjDealerVal").className = "val" + dCls;
 
         const playing = bjPhase === "split" && !bjActionBusy;
@@ -7891,7 +7891,7 @@ body.theme5-active .fog{display:none!important}
         document.getElementById("bjStand").style.display = "";
         document.getElementById("bjDouble").style.display = "";
         document.getElementById("bjHit").disabled = !playing;
-        document.getElementById("bjStand").disabled = !playing;
+        document.getElementById("bjStand").disabled = !playing || activeHand.length < 2;
         document.getElementById("bjDouble").disabled = !canDouble;
         document.getElementById("bjSplit").disabled = true;
         const betweenRounds = bjPhase === "done" && !bjDealerActing && !bjDealing;
@@ -7926,7 +7926,7 @@ body.theme5-active .fog{display:none!important}
         await bjSplitStand();
       }
       async function bjSplitStand() {
-        if (bjPhase !== "split") return;
+        if (bjPhase !== "split" || !bjHands[bjHandIdx] || bjHands[bjHandIdx].length < 2) return;
         bjHandIdx++;
         if (bjHandIdx >= bjHands.length) return await bjSplitFinish();
         bjP = bjHands[bjHandIdx];
@@ -7944,7 +7944,7 @@ body.theme5-active .fog{display:none!important}
         bjSplitRevealDealer = true;
         bjPaintSplit();
         await bjDelay(650);
-        while (bjVal(bjD) < 17) {
+        while (bjVal(bjD) < 17 && bjHands.some(hand => bjVal(hand) <= 21)) {
           dealerSay("dealerDraw");
           bjD.push(bjDeck.pop()); window.hmpgGameSound("card","bjPanel");
           bjPaintSplit();
@@ -8018,7 +8018,7 @@ body.theme5-active .fog{display:none!important}
           settleDealerBlackjack();
           return;
         }
-        if (bjD[0] && bjD[0].r === "A" && bank >= Math.floor(bjBet / 2)) {
+        if (bjD[0] && bjD[0].r === "A" && bank >= bjBet / 2) {
           bjInsurancePending = true;
           document.getElementById("bjInsure").style.display = "";
           document.getElementById("bjInsure").disabled = false;
@@ -8060,7 +8060,7 @@ body.theme5-active .fog{display:none!important}
       }
       async function bjInsure() {
         if (bjPhase !== "play" || !bjInsurancePending || !bjD[0] || bjD[0].r !== "A") return;
-        const cost = Math.floor(bjBet / 2);
+        const cost = bjBet / 2;
         if (bank < cost) return;
         bjInsurancePending = false;
         bank -= cost; saveBank();
@@ -8105,7 +8105,7 @@ body.theme5-active .fog{display:none!important}
           if (bjInsured && dv === 21 && bjD.length === 2) { bank += bjInsured * 3; saveBank(); text = "страховка"; }
           bjInsured = 0;
           const bj = true;
-          win = Math.floor(bjBet * 2.5);
+          win = bjBet * 2.5;
           text = `выиграно ${win}`;
           cls = "win";
           bank += win; saveBank();
@@ -8131,7 +8131,7 @@ body.theme5-active .fog{display:none!important}
         if (pv > 21) { text = "перебор"; cls = "lose"; }
         else if (dv > 21 || pv > dv) {
           const bj = pv === 21 && bjP.length === 2;
-          win = bj ? Math.floor(bjBet * 2.5) : bjBet * 2;
+          win = bj ? bjBet * 2.5 : bjBet * 2;
           text = `выиграно ${win}`;
           cls = "win";
         } else if (pv === dv) { win = bjBet; text = "ничья"; }
@@ -8266,7 +8266,7 @@ body.theme5-active .fog{display:none!important}
           chipRow(id, get, set);
         };
       }
-      document.getElementById("bjChips") && chipRow("bjChips", () => bjBet, (n) => { if (!bjActionBusy && !bjDealerActing && (bjPhase === "idle" || bjPhase === "done")) { bjBet = n; bjDoubled = false; document.getElementById("bjBet").textContent = bjBet; } });
+      document.getElementById("bjChips") && chipRow("bjChips", () => bjBet, (n) => { if (!bjActionBusy && !bjDealerActing && (bjPhase === "idle" || bjPhase === "done")) { bjBet = n; bjDoubled = false; document.getElementById("bjBet").textContent = bjBet; checkBroke(); } });
       // Serialize every asynchronous Blackjack action. This prevents rapid clicks
       // from charging a wager twice or mutating the same hand concurrently.
       async function runBjAction(action) {
@@ -8324,7 +8324,7 @@ body.theme5-active .fog{display:none!important}
       document.getElementById("pkRaise").onclick = pkRaise;
       function restartBlackjackTournament() {
         bjEpoch++; bank = 1000; saveBank();
-        bjPhase = "idle"; bjDealing = false; bjActionBusy = false; bjDoubled = false;
+        bjPhase = "idle"; bjDealing = false; bjActionBusy = false; bjDoubled = false; bjColorReady = false;
         bjInsurancePending = false; bjDealerActing = false; bjInsured = 0;
         bjP = []; bjD = []; bjHands = []; bjHandBets = []; bjHandDoubled = [];
         bjHandIdx = 0; bjSplitUsed = false; bjSplitRevealDealer = false; bjSeen.clear();
@@ -8374,10 +8374,10 @@ body.theme5-active .fog{display:none!important}
       function checkBroke() {
         const bjBetween = (bjPhase === "idle" || bjPhase === "done") && !bjDealerActing && !bjDealing && !bjActionBusy;
         const pkBetween = pkStreet === "idle" || pkStreet === "show";
-        const bjBroke = bjBetween && bank <= 0, pkBroke = pkBetween && pkBank <= 0;
+        const bjBroke = bjBetween && bank < Math.min(...CHIPS), pkBroke = pkBetween && pkBank <= 0;
         document.getElementById("bjLost").classList.toggle("show", bjBroke);
         document.getElementById("pkLost").classList.toggle("show", pkBroke);
-        document.getElementById("bjDeal").disabled = !bjBetween || bjBroke;
+        document.getElementById("bjDeal").disabled = !bjBetween || bjBroke || bank < bjBet;
         document.getElementById("pkNew").disabled = !pkBetween || pkBroke || !!pkTournamentOver;
       }
 
@@ -10021,6 +10021,6 @@ start.onclick=()=>{unlock();silence();if(end){remaining=Math.max(0,end-Date.now(
 .sound-preview-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:4px 0;border-top:1px solid #ffffff20;white-space:nowrap}.sound-preview-row button{min-width:28px}.sound-ctl #soundPanel .fade-ctl{width:100%;margin:8px 0}
 #hmpgBuildVersion{position:fixed;left:50%;bottom:calc(4px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:3;color:var(--ink,#fff);opacity:.38;font:10px/1.2 system-ui,sans-serif;font-variant-numeric:tabular-nums;letter-spacing:.04em;white-space:nowrap;pointer-events:none;user-select:none;text-shadow:0 1px 3px #000}
 </style>
-<div id="hmpgBuildVersion" aria-label="Версия HMPG 2026.12.04.22">v2026.12.04.22</div>
+<div id="hmpgBuildVersion" aria-label="Версия HMPG 2026.12.04.23">v2026.12.04.23</div>
 </body>
 </html>
