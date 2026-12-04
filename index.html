@@ -9892,19 +9892,45 @@ function dmFit(cells,w,h){
  const u=Math.max(.25,Math.min(29,(w-8)/cols,(h-8)/rows));
  return {u,ox:(w-cols*u)/2-minX*u,oy:(h-rows*u)/2-minY*u};
 }
-// Display-only compact serpentine. The ordered chain and legal moves are unchanged.
-function dmPackedLayout(count,w,h){
+// Display-only horizontal serpentine. The ordered chain and legal moves are unchanged.
+function dmPackedLayout(tiles,w,h){
  let best=null;
- for(let perRow=1;perRow<=count;perRow++){
-  const slots=[];let x=1,y=0,dir=1;
-  while(slots.length<count){
-   for(let i=0;i<perRow&&slots.length<count;i++){
-    slots.push([[x,y],[x+dir,y]]);x+=2*dir;
+ // Keep doubles perpendicular and leave clearance between adjacent rows.
+ for(let span=5;span<=tiles.length*2+2;span++){
+  let slots=[],occupied=[],dir=1,down=false,rowY=0,previous=null;
+  function next(t,dx,dy){
+   const dbl=t.a===t.b;let c=[0,0];
+   if(previous){
+    const [a,b]=previous.cells;
+    const end=previous.dbl?[(a[0]+b[0])/2+dx*Math.abs(b[0]-a[0])*.5,(a[1]+b[1])/2+dy*Math.abs(b[1]-a[1])*.5]:b;
+    c=[end[0]+dx,end[1]+dy];
    }
-   if(slots.length<count){slots.push([[x,y],[x,y+1]]);y++;dir=-dir;x+=dir;}
+   const cells=dbl?[[c[0]+dy*.5,c[1]-dx*.5],[c[0]-dy*.5,c[1]+dx*.5]]:[c,[c[0]+dx,c[1]+dy]];
+   if(cells.some(a=>occupied.some(b=>Math.abs(a[0]-b[0])<.999&&Math.abs(a[1]-b[1])<.999)))return null;
+   return {cells,dbl};
   }
-  const fit=dmFit(slots.flat(),w,h);
-  if(!best||fit.u>best.fit.u+.00001)best={slots,fit};
+  for(const t of tiles){
+   let p;
+   if(!previous)p=next(t,1,0);
+   else if(!down){
+    p=next(t,dir,0);
+    if(!p||p.cells.some(c=>c[0]<-1||c[0]>span)){p=next(t,0,1);down=true;}
+   }else{
+    p=next(t,-dir,0);
+    if(p&&p.cells.every(c=>c[1]>=rowY+2.5)){
+     dir=-dir;down=false;rowY=p.cells.reduce((sum,c)=>sum+c[1],0)/2;
+    }else p=next(t,0,1);
+   }
+   if(!p)break;
+   slots.push(p.cells);occupied.push(...p.cells);previous=p;
+  }
+  if(slots.length!==tiles.length)continue;
+  const fit=dmFit(occupied,w,h);
+  const xs=occupied.map(c=>c[0]),ys=occupied.map(c=>c[1]);
+  const width=Math.max(...xs)-Math.min(...xs)+1,height=Math.max(...ys)-Math.min(...ys)+1;
+  const useX=width*fit.u/w,useY=height*fit.u/h;
+  const score=fit.u*(.86+.14*useX)-Math.max(0,useY-useX)*1.8;
+  if(!best||score>best.score)best={slots,fit,score};
  }
  return best;
 }
@@ -9921,8 +9947,8 @@ function board(){
  if(!cells.length){el.innerHTML='';dmAnimSeen.delete('table');return;}
  let fit=dmFit(cells,w,h);
  if(chain.length&&fit.u<23){
-  const packed=dmPackedLayout(chain.length+2,w,h);
-  if(packed.fit.u>fit.u*1.08){
+  const packed=dmPackedLayout([{a:-1,b:-2},...layout,{a:-1,b:-2}],w,h);
+  if(packed&&packed.fit.u>fit.u*1.08){
    fit=packed.fit;
    display=layout.map((p,i)=>({...p,cells:packed.slots[i+1]}));
    opts=opts.map(p=>({...p,cells:packed.slots[p.side==='left'?0:packed.slots.length-1]}));
@@ -10287,7 +10313,7 @@ start.onclick=()=>{unlock();silence();if(end){remaining=Math.max(0,end-Date.now(
 .sound-preview-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:4px 0;border-top:1px solid #ffffff20;white-space:nowrap}.sound-preview-row button{min-width:28px}.sound-ctl #soundPanel .fade-ctl{width:100%;margin:8px 0}
 #hmpgBuildVersion{position:fixed;left:50%;bottom:calc(4px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:3;color:var(--ink,#fff);opacity:.38;font:10px/1.2 system-ui,sans-serif;font-variant-numeric:tabular-nums;letter-spacing:.04em;white-space:nowrap;pointer-events:none;user-select:none;text-shadow:0 1px 3px #000}
 </style>
-<div id="hmpgBuildVersion" aria-label="Версия HMPG 1.0">v1.0</div>
+<div id="hmpgBuildVersion" aria-label="Версия HMPG 1.0.1">v1.0.1</div>
 <style id="compact-dashboard">
 #compactDashboard{display:none}
 body.compact-hmpg #compactDashboard{position:fixed;inset:0;z-index:4;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;gap:clamp(10px,2.5vh,22px);overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;padding:calc(42px + env(safe-area-inset-top,0px)) max(12px,env(safe-area-inset-right,0px)) calc(30px + env(safe-area-inset-bottom,0px)) max(12px,env(safe-area-inset-left,0px));scrollbar-width:thin}
@@ -10445,6 +10471,51 @@ body.compact-hmpg #dmPanel #dmFelt .dm-bazaar>div{grid-template-columns:repeat(3
 body.compact-hmpg #dmPanel #dmFelt .dm-bazaar .dm-back{width:7px;height:13px}
 #dmPanel #dmChain .dm-target{min-width:0;min-height:0}
 </style>
+<style id="mobile-game-fit">
+@media(max-width:600px),(pointer:coarse) and (max-height:600px){
+ body.compact-hmpg :is(#pkPanel,#bjPanel,#dmPanel,#unoPanel){
+   left:var(--game-vv-x,50vw)!important;top:var(--game-vv-y,50dvh)!important;
+   width:calc(var(--game-vv-w,100vw) - max(8px,env(safe-area-inset-left,0px)) - max(8px,env(safe-area-inset-right,0px)))!important;
+   max-width:none!important;
+   height:calc(var(--game-vv-h,100dvh) - max(8px,env(safe-area-inset-top,0px)) - max(8px,env(safe-area-inset-bottom,0px)))!important;
+   max-height:none!important;padding:7px!important;min-height:0!important;gap:4px!important;
+ }
+ body.compact-hmpg :is(#pkPanel,#bjPanel,#dmPanel,#unoPanel) .compact-game-close{top:3px;right:3px;width:32px;height:32px}
+ body.compact-hmpg :is(#pkPanel,#bjPanel,#dmPanel) :is(.felt,.dm-wood),body.compact-hmpg #unoPanel #unoFelt{flex:1 1 0!important;min-height:0!important;min-width:0!important;overflow:hidden}
+ body.compact-hmpg :is(#pkPanel,#bjPanel,#dmPanel) .casino-msg,body.compact-hmpg #unoPanel #unoStatus{flex:0 0 16px!important;min-height:16px!important;height:16px!important;margin:0!important;font-size:10px!important}
+ body.compact-hmpg :is(#pkPanel,#bjPanel,#dmPanel) .casino-bar,body.compact-hmpg #unoPanel #unoScore{flex:0 0 auto!important;min-height:24px!important;height:auto!important;margin:0!important;padding:3px 4px!important;gap:3px!important;font-size:9px!important;min-width:0!important;width:100%!important;box-sizing:border-box}
+ body.compact-hmpg :is(#pkPanel,#bjPanel) .casino-bar b{font-size:clamp(14px,4vw,19px)!important}
+ body.compact-hmpg :is(#pkPanel,#bjPanel,#dmPanel) .casino-actions,body.compact-hmpg #unoPanel #unoActions{grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important;grid-template-rows:auto auto!important;flex:0 0 auto!important;height:auto!important;min-height:0!important;width:100%!important;margin:0!important;gap:3px!important;padding:4px!important;box-sizing:border-box}
+ body.compact-hmpg #pkPanel #pkActionBar>.main,body.compact-hmpg #bjPanel #bjActionBar>.main{grid-column:1/-1!important;width:100%!important;min-width:0!important;max-width:100%!important}
+ body.compact-hmpg :is(#pkPanel,#bjPanel,#dmPanel) .casino-actions>.main,body.compact-hmpg #unoPanel #unoActions>.main{grid-column:1/-1!important;grid-row:1!important;width:100%!important;max-width:100%!important;min-width:0!important;margin:0!important}
+ body.compact-hmpg :is(#pkPanel,#bjPanel,#dmPanel) .casino-actions>.corner.left,body.compact-hmpg #unoPanel #unoActions>div:first-child{grid-column:1!important;grid-row:2!important;min-width:0!important;max-width:100%!important}
+ body.compact-hmpg :is(#pkPanel,#bjPanel,#dmPanel) .casino-actions>.corner.right,body.compact-hmpg #unoPanel #unoActions>div:last-child{grid-column:2!important;grid-row:2!important;min-width:0!important;max-width:100%!important}
+ body.compact-hmpg #pkPanel #pkActionBar #pkActionSet,body.compact-hmpg #bjPanel #bjActionBar #bjActionSet{width:100%!important;min-width:0!important;max-width:100%!important;flex:0 1 100%!important;box-sizing:border-box!important}
+ body.compact-hmpg :is(#pkPanel,#bjPanel) .casino-actions .action-set{width:100%!important;min-width:0!important;max-width:100%!important;display:flex;flex-wrap:wrap!important;gap:3px!important;justify-content:center!important}
+ body.compact-hmpg :is(#pkPanel,#bjPanel) .casino-actions .action-set .act,body.compact-hmpg #unoPanel #unoActions>.main button{flex:1 1 0!important;width:auto!important;min-width:0!important;max-width:100%!important;padding:0 2px!important;letter-spacing:0!important;font-size:10px!important;height:36px!important;min-height:36px!important;white-space:nowrap}
+ body.compact-hmpg :is(#pkPanel,#bjPanel) .casino-actions :is(.pk-player-tools,.pk-tournament-tools,.tournament-tools){flex-wrap:wrap!important;gap:2px!important}
+ body.compact-hmpg :is(#pkPanel,#bjPanel) .casino-actions .side-btn{font-size:8px!important;padding:3px 4px!important;min-width:0!important;max-width:100%!important}
+ body.compact-hmpg :is(#pkPanel,#bjPanel) .casino-actions :is(#pkDealRow,#bjDealRow){position:static!important;transform:none!important;max-width:100%!important;min-height:38px!important;height:38px!important}
+ body.compact-hmpg :is(#pkPanel,#bjPanel) .casino-actions :is(#pkNew,#bjDeal){height:36px!important;min-height:36px!important;max-height:36px!important}
+ body.compact-hmpg #bjPanel #bjChips{gap:2px!important;min-width:0!important;flex:0 1 auto!important;display:flex!important}
+ body.compact-hmpg #bjPanel #bjChips .chip{width:clamp(24px,8vw,34px)!important;height:clamp(24px,8vw,34px)!important;min-width:0!important;margin:0!important;font-size:10px!important;flex:none!important}
+ body.compact-hmpg #pkPanel #pkSeats .pk-seat:not(.you){width:16%!important;min-width:0!important;height:auto!important;top:4%!important;transform:translateX(-50%)!important;gap:2px!important}
+ body.compact-hmpg #pkPanel #pkSeats .pk-seat:not(.you) .npc-name{width:100%;font-size:clamp(8px,2.3vw,10px)!important;letter-spacing:0!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center}
+ body.compact-hmpg #pkPanel #pkSeats .pk-seat:not(.you) .avatar{width:100%!important;max-width:100%!important;height:clamp(28px,12vw,54px)!important;flex:0 0 auto!important}
+ body.compact-hmpg #pkPanel #pkSeats .pk-seat:not(.you) .npc-meta{max-width:100%;font-size:9px!important;overflow:hidden;text-overflow:ellipsis}
+ body.compact-hmpg #pkPanel #pkSeats .pk-seat:not(.you) .mini{width:100%;min-height:0!important;height:auto!important;flex:0 0 auto!important;gap:2px!important;margin:0!important}
+ body.compact-hmpg #pkPanel #pkSeats .pk-seat:not(.you) .mini .card{width:min(42%,25px)!important;height:auto!important;aspect-ratio:5/7;min-width:0!important;flex:none!important}
+ body.compact-hmpg #pkPanel #pkSeats .pk-seat:not(.you) .mini .card :is(.rk,.st){font-size:9px!important}
+ body.compact-hmpg #pkPanel #pkSeats .pk-seat.you{top:auto!important;bottom:3%!important;height:auto!important;transform:translateX(-50%)!important;min-width:0!important;gap:2px!important}
+ body.compact-hmpg #pkPanel #pkSeats .pk-seat.you .avatar-spacer{display:none!important}
+ body.compact-hmpg #pkPanel #pkSeats .pk-seat.you .mini{margin:0!important;min-height:0!important;height:auto!important;flex:0 0 auto!important}
+ body.compact-hmpg #pkPanel #pkSeats .pk-seat.you .mini .card{width:clamp(32px,11vw,52px)!important;height:auto!important;aspect-ratio:5/7}
+ body.compact-hmpg #pkPanel .pk-board{top:51%!important;width:100%!important;gap:3px!important;max-width:100%!important}
+ body.compact-hmpg #pkPanel .pk-board .card{width:min(17%,44px)!important;height:auto!important;aspect-ratio:5/7;min-width:0!important}
+ body.compact-hmpg #pkPanel #pkTitle{top:40%!important}
+ body.compact-hmpg #bjPanel #bjFelt .dealer-ava{height:clamp(36px,12dvh,68px)!important;max-width:100%!important}
+}
+</style>
 <script id="compact-dashboard-controller">(() => {
  const body=document.body,$=id=>document.getElementById(id);
  const dashboard=document.createElement("div");dashboard.id="compactDashboard";dashboard.setAttribute("aria-label","Адаптивная раскладка");
@@ -10494,6 +10565,17 @@ body.compact-hmpg #dmPanel #dmFelt .dm-bazaar .dm-back{width:7px;height:13px}
    body.classList.remove("compact-hmpg");
   }
  }
+ // Use the visible Safari viewport, not the larger layout viewport, for game dialogs.
+ const gameViewport=matchMedia("(max-width:600px),(pointer:coarse) and (max-height:600px)");
+ const vv=window.visualViewport;
+ let viewportFrame=0;
+ function syncGameViewport(){viewportFrame=0;if(!gameViewport.matches)return;const w=vv?.width||innerWidth,h=vv?.height||innerHeight,x=(vv?.offsetLeft||0)+w/2,y=(vv?.offsetTop||0)+h/2;for(const [k,v] of Object.entries({w,h,x,y})){const key="--game-vv-"+k,value=v+"px";if(body.style.getPropertyValue(key)!==value)body.style.setProperty(key,value)}}
+ function queueGameViewport(){if(!viewportFrame)viewportFrame=requestAnimationFrame(syncGameViewport)}
+ gameViewport.addEventListener("change",queueGameViewport);
+ vv?.addEventListener("resize",queueGameViewport,{passive:true});
+ vv?.addEventListener("scroll",queueGameViewport,{passive:true});
+ window.addEventListener("resize",queueGameViewport,{passive:true});
+ syncGameViewport();
  window.addEventListener("resize",sync);
  sync();
 })();</script>
