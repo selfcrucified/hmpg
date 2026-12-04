@@ -1,0 +1,64 @@
+name: Compact browser QA
+on:
+  push:
+    branches: ['qa/compact-browser-20261204']
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install playwright
+      - run: python -m playwright install --with-deps chromium
+      - name: Test actual page in Chromium
+        run: |
+          python -m http.server 8765 > /tmp/hmpg-server.log 2>&1 &
+          python - <<'PY'
+          from playwright.sync_api import sync_playwright
+          from pathlib import Path
+          import json
+          Path('qa-shots').mkdir(exist_ok=True)
+          with sync_playwright() as p:
+              browser=p.chromium.launch()
+              page=browser.new_page(viewport={'width':1920,'height':1080})
+              errors=[]
+              page.on('pageerror',lambda e: errors.append(str(e)))
+              page.route('**/*',lambda r:r.continue_() if r.request.url.startswith('http://127.0.0.1:8765/') else r.abort())
+              page.add_init_script("""localStorage.setItem('wd_tasks',JSON.stringify([{text:'Тестовая заметка',done:false}]));localStorage.setItem('wd_favorite_sites_v1',JSON.stringify([{name:'Example',url:'https://example.com',x:.4,y:.7}]));localStorage.setItem('wd_fav_five_slots_layout_v1','1');""")
+              page.goto('http://127.0.0.1:8765/index.html',wait_until='domcontentloaded')
+              page.wait_for_timeout(1800)
+              print('BUILD',page.locator('#hmpgBuildVersion').text_content())
+              failures=[]
+              coords=lambda:page.evaluate("""()=>Object.fromEntries(['clock','date','browserSearch','pk','bj','dm','uno','cal','pageTimer'].map(id=>[id,document.getElementById(id).getAttribute('style')]))""")
+              baseline=coords()
+              for w,h in [(1920,1080),(384,1080),(320,720),(390,844),(812,375),(1280,720),(1920,1080)]:
+                  page.set_viewport_size({'width':w,'height':h})
+                  page.wait_for_timeout(350)
+                  report=page.evaluate("""()=>{let d=document.getElementById('compactDashboard'),compact=document.body.classList.contains('compact-hmpg');let nodes=[...d.querySelectorAll('.compact-group > *')].filter(x=>x.getClientRects().length&&getComputedStyle(x).display!=='none'&&x.getBoundingClientRect().height>0);let bounds=nodes.map(n=>{let r=n.getBoundingClientRect();return {id:n.id||n.className,x:r.x,y:r.y,w:r.width,h:r.height}});let overlaps=[];for(let i=0;i<bounds.length;i++)for(let j=i+1;j<bounds.length;j++){let a=bounds[i],b=bounds[j];if(Math.min(a.x+a.w,b.x+b.w)-Math.max(a.x,b.x)>1&&Math.min(a.y+a.h,b.y+b.h)-Math.max(a.y,b.y)>1)overlaps.push([a.id,b.id])}return {compact,overlaps,overflow:d.scrollWidth>d.clientWidth+1,visible:bounds.map(r=>r.id),scroll:d.scrollHeight,client:d.clientHeight}}""")
+                  print(w,h,json.dumps(report,ensure_ascii=False))
+                  if report['compact']!=(w<900 or h<540) or report['overlaps'] or (report['compact'] and report['overflow']): failures.append((w,h,report))
+                  page.screenshot(path=f'qa-shots/{w}x{h}.png',animations='disabled')
+              if coords()!=baseline: failures.append('desktop coordinates changed after round trip')
+              page.set_viewport_size({'width':384,'height':1080})
+              for game in ['pk','bj','dm','uno']:
+                  page.locator('#'+game+' .'+game+'-tab').click()
+                  panel=page.locator('#'+game+'Panel')
+                  assert 'show' in (panel.get_attribute('class') or ''),game
+                  page.screenshot(path=f'qa-shots/game-{game}.png',animations='disabled')
+                  panel.locator('.compact-game-close').click()
+                  assert 'show' not in (panel.get_attribute('class') or ''),game
+              print('PAGE ERRORS',errors)
+              print('FAILURES',failures)
+              browser.close()
+              assert not failures and not errors
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: compact-browser-screenshots
+          path: qa-shots
