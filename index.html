@@ -4948,8 +4948,25 @@ body.theme5-active .fog{display:none!important}
     const gameSwitch=document.getElementById("gameSoundOn");
     try{gameSwitch.checked=localStorage.getItem("wd_game_sound")!=="0"}catch(_){}
     const gamePlayers=new Set();
-    function stopGameSounds(){for(const a of gamePlayers)a.pause();gamePlayers.clear()}
+    const gameCleanups=new WeakMap();
+    function stopGameSounds(){for(const a of [...gamePlayers])gameCleanups.get(a)?.();}
+    function playGameAudio(url,volume){
+      const a=new Audio(url);a.volume=volume;gamePlayers.add(a);
+      let released=false,timer=0;
+      function clean(){
+        if(released)return;released=true;clearTimeout(timer);
+        gamePlayers.delete(a);gameCleanups.delete(a);
+        for(const event of ["ended","error","abort"])a.removeEventListener(event,clean);
+        a.pause();a.removeAttribute("src");a.load();
+      }
+      gameCleanups.set(a,clean);
+      for(const event of ["ended","error","abort"])a.addEventListener(event,clean,{once:true});
+      // All six game clips are under six seconds. Release a stalled channel.
+      timer=setTimeout(clean,15000);
+      try{Promise.resolve(a.play()).catch(clean)}catch(_){clean();}
+    }
     gameSwitch.addEventListener("change",()=>{try{localStorage.setItem("wd_game_sound",gameSwitch.checked?"1":"0")}catch(_){}if(!gameSwitch.checked)stopGameSounds()});
+    document.addEventListener("visibilitychange",()=>{if(document.hidden)stopGameSounds()});
     function impact(kind){
       const rate=22050,n=Math.floor(rate*.24),buf=new ArrayBuffer(44+n*2),v=new DataView(buf);
       const str=(o,s)=>{for(let k=0;k<s.length;k++)v.setUint8(o+k,s.charCodeAt(k))};
@@ -4966,7 +4983,7 @@ body.theme5-active .fog{display:none!important}
     window.hmpgGameSound=(kind,panel)=>{
       if(!gameSwitch.checked||!document.getElementById("soundOn").checked||document.hidden||!document.getElementById(panel)?.classList.contains("show")||!Object.hasOwn(gameFactories,kind)||gamePlayers.size>=4)return;
       const url=gameUrls[kind]||(gameUrls[kind]=gameFactories[kind]());
-      const a=new Audio(url);a.volume=Number(document.getElementById("soundVolume").value)/100*.38;gamePlayers.add(a);const clean=()=>gamePlayers.delete(a);a.addEventListener("ended",clean,{once:true});a.play().catch(clean);
+      playGameAudio(url,Number(document.getElementById("soundVolume").value)/100*.38);
     };
     const up=sounds.start;
     window.hmpgCountdownSound=sounds.countdown;
@@ -5015,6 +5032,10 @@ body.theme5-active .fog{display:none!important}
     audio.addEventListener("ended", () => {
       if(priming||!active||!active.started)return;
       active=null;drainAudio(true);
+    });
+    audio.addEventListener("error",()=>{
+      if(priming||!active||!active.started)return;
+      generation++;active=null;failedAudio();
     });
     function unlockAudio(force=false) {
       if (!soundOn.checked || active || priming) return;
@@ -9699,11 +9720,11 @@ const dmAnimSeen=new Map(), dmAnimTimes=new Map();
 function animateBones(root,key,mode){
  const nodes=[...root.querySelectorAll(mode==='back'?'.dm-back':'.dm-tile')];
  const prev=dmAnimSeen.get(key)||new Set(), next=new Set();
- nodes.forEach((e,i)=>{const id=e.dataset.id;next.add(id);const token=key+':'+id;const now=performance.now();if(!prev.has(id))dmAnimTimes.set(token,now+(prev.size?0:i*65));const start=dmAnimTimes.get(token);if(start===undefined||now-start>=280)return;
+ nodes.forEach((e,i)=>{const id=e.dataset.id;next.add(id);const token=key+':'+id;const now=performance.now();if(!prev.has(id))dmAnimTimes.set(token,now+(prev.size?0:i*65));const start=dmAnimTimes.get(token);if(start===undefined)return;if(now-start>=280){dmAnimTimes.delete(token);return;}
  if(!e.animate||!panel.classList.contains('show'))return;
  const target=mode==='table'?e.querySelector('svg'):e;
  const anim=target.animate([{opacity:0,transform:'translateY(-12px) scale(.86)'},{opacity:1,transform:'translateY(0) scale(1)'}],{duration:280,delay:0,easing:'ease-out',fill:'backwards'});anim.currentTime=now-start;
- });dmAnimSeen.set(key,next);
+ });for(const id of prev)if(!next.has(id))dmAnimTimes.delete(key+':'+id);dmAnimSeen.set(key,next);
 }
 const dirs=[[1,0],[0,1],[-1,0],[0,-1]];
 function candidates(t){
@@ -10059,8 +10080,10 @@ start.onclick=()=>{unlock();silence();if(end){remaining=Math.max(0,end-Date.now(
  let seq=0,active=-1;const attempts={};
  function paint(i,d,failed=false){if(i!==pick.selectedIndex)return;const rows=fuels.flatMap(([name,code])=>{const v=d?.out?.[code];return valid(v?.price)?[name.replace('АИ-','')+' - '+v.price.toFixed(2).replace('.',',')+' ₽']:[];});text.textContent=rows.join('\n');$('fuelBlock').hidden=!rows.length;text.title=rows.length?(d.source==='stations'?'Среднее по АЗС · Где бензин':'Средние цены Росстата · Roschart')+(d.out.ai100?.source==='stations'?' · 100: среднее по АЗС':'')+(failed?' · сохранённые данные':''):'';}
 
- async function load(){const i=pick.selectedIndex;if(i<0||!coords[i])return;const key='wd_fuel_v2_'+i;let cached;try{cached=JSON.parse(localStorage.getItem(key)||'null');}catch(_){} if(active===i)return;const token=++seq;active=i;paint(i,cached);if(cached&&Date.now()-cached.at<21600000||attempts[i]&&Date.now()-attempts[i]<1800000){active=-1;return;}attempts[i]=Date.now();try{let d;try{d=await ros(i);if(!d.out.ai100){try{const extra=await backup(i);if(extra.out.ai100)d.out.ai100={...extra.out.ai100,source:'stations'};}catch(_){}}}catch(_){d=await backup(i);}if(token!==seq)return;try{localStorage.setItem(key,JSON.stringify(d));}catch(_){}paint(i,d);}catch(_){if(token===seq)paint(i,cached,true);}finally{if(token===seq)active=-1;}}
- pick.addEventListener('change',load);$('jam').addEventListener('mouseenter',load);setTimeout(load,1500);setInterval(()=>{if(!document.hidden)load()},21600000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)load()});
+ async function load(){const i=pick.selectedIndex;if(i<0||!coords[i])return;const key='wd_fuel_v2_'+i;let cached;try{cached=JSON.parse(localStorage.getItem(key)||'null');}catch(_){} if(active===i)return;const token=++seq;active=i;paint(i,cached,cacheAge(cached)>=21600000);if(navigator.onLine===false||cacheAge(cached)<21600000||attempts[i]&&Date.now()-attempts[i]<1800000){active=-1;return;}attempts[i]=Date.now();try{let d;try{d=await ros(i);if(!d.out.ai100){try{const extra=await backup(i);if(extra.out.ai100)d.out.ai100={...extra.out.ai100,source:'stations'};}catch(_){}}}catch(_){d=await backup(i);}if(token!==seq)return;try{localStorage.setItem(key,JSON.stringify(d));}catch(_){}paint(i,d);}catch(_){if(token===seq)paint(i,cached,true);}finally{if(token===seq)active=-1;}}
+ const refresh=scheduleWidgetRefresh(load,21600000,()=>String(pick.selectedIndex));
+ pick.addEventListener('change',refresh);$('jam').addEventListener('mouseenter',refresh);
+ window.addEventListener('online',()=>{delete attempts[pick.selectedIndex]});
 })();
 </script>
 <style>
@@ -10069,6 +10092,6 @@ start.onclick=()=>{unlock();silence();if(end){remaining=Math.max(0,end-Date.now(
 .sound-preview-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:4px 0;border-top:1px solid #ffffff20;white-space:nowrap}.sound-preview-row button{min-width:28px}.sound-ctl #soundPanel .fade-ctl{width:100%;margin:8px 0}
 #hmpgBuildVersion{position:fixed;left:50%;bottom:calc(4px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:3;color:var(--ink,#fff);opacity:.38;font:10px/1.2 system-ui,sans-serif;font-variant-numeric:tabular-nums;letter-spacing:.04em;white-space:nowrap;pointer-events:none;user-select:none;text-shadow:0 1px 3px #000}
 </style>
-<div id="hmpgBuildVersion" aria-label="Версия HMPG 2026.12.04.29">v2026.12.04.29</div>
+<div id="hmpgBuildVersion" aria-label="Версия HMPG 2026.12.04.30">v2026.12.04.30</div>
 </body>
 </html>
