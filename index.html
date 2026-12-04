@@ -6719,12 +6719,8 @@ body.theme5-active .fog{display:none!important}
           else if ("JQK".includes(c.r)) v += 10;
           else v += +c.r;
         }
-        if (bjPhase === "done" || bjPhase === "idle") {
-          while (v > 21 && a) { v -= 10; a--; }
-          return String(v);
-        }
-        if (a && v <= 21) return (v - 10) + "/" + v;
-        if (a && v > 21) { while (v > 21 && a) { v -= 10; a--; } return String(v); }
+        while (v > 21 && a) { v -= 10; a--; }
+        if (bjPhase !== "done" && bjPhase !== "idle" && a && v <= 21) return (v - 10) + "/" + v;
         return String(v);
       }
       function bjVal(cards) {
