@@ -4581,22 +4581,35 @@ body.theme5-active .fog{display:none!important}
       apply();
       let x = innerWidth / 2, y = innerHeight / 2, rx = x, ry = y;
       const hotSel = ".cal, .jam, .weather, .uav, .khl, .one, .fx, .bj, .pk, button, a";
+      let cursorFrame = 0, cursorInside = true;
+      const cursorAllowed = () => cursorInside && !document.hidden && !document.body.classList.contains("no-cursor");
+      function stopCursor() { if (cursorFrame) cancelAnimationFrame(cursorFrame); cursorFrame = 0; }
+      function wakeCursor() { if (!cursorFrame && cursorAllowed()) cursorFrame = requestAnimationFrame(loop); }
+      function loop() {
+        cursorFrame = 0;
+        if (!cursorAllowed()) return;
+        rx += (x - rx) * 0.16;
+        ry += (y - ry) * 0.16;
+        const moving = Math.abs(x-rx) + Math.abs(y-ry) > .1;
+        if (!moving) { rx=x; ry=y; }
+        ring.style.transform = "translate(" + rx + "px," + ry + "px)";
+        if (moving) wakeCursor();
+      }
       document.addEventListener("mousemove", (e) => {
-        x = e.clientX; y = e.clientY;
-        if (!document.body.classList.contains("no-cursor")) {
+        x = e.clientX; y = e.clientY; cursorInside = true;
+        if (cursorAllowed()) {
           dot.style.transform = "translate(" + x + "px," + y + "px)";
           const t = e.target;
           cur.classList.toggle("hot", !!(t && t.closest && t.closest(hotSel)));
+          wakeCursor();
         }
       });
-      (function loop() {
-        rx += (x - rx) * 0.16;
-        ry += (y - ry) * 0.16;
-        if (!document.body.classList.contains("no-cursor")) ring.style.transform = "translate(" + rx + "px," + ry + "px)";
-        requestAnimationFrame(loop);
-      })();
-      document.addEventListener("mouseleave", () => { cur.style.opacity = "0"; });
-      document.addEventListener("mouseenter", () => { cur.style.opacity = "1"; });
+      document.addEventListener("mouseleave", () => { cursorInside=false; cur.style.opacity = "0"; stopCursor(); });
+      document.addEventListener("mouseenter", () => { cursorInside=true; cur.style.opacity = "1"; wakeCursor(); });
+      document.addEventListener("visibilitychange", () => { if(document.hidden) stopCursor(); else wakeCursor(); });
+      let cursorDisabled=document.body.classList.contains("no-cursor");
+      new MutationObserver(()=>{const disabled=document.body.classList.contains("no-cursor");if(disabled===cursorDisabled)return;cursorDisabled=disabled;if(disabled)stopCursor();else wakeCursor();}).observe(document.body,{attributes:true,attributeFilter:["class"]});
+      wakeCursor();
       requestAnimationFrame(() => requestAnimationFrame(() => document.body.classList.add("go")));
       setTimeout(() => document.body.classList.remove("boot", "go"), 1400);
     })();
@@ -6296,7 +6309,8 @@ body.theme5-active .fog{display:none!important}
     })();
 
     tick();
-    setInterval(tick, 250);
+    setInterval(tick, 1000);
+    document.addEventListener('visibilitychange',()=>{if(!document.hidden)tick();});
 
     (function layoutDrag() {
       const STEP = 20;
@@ -8648,17 +8662,27 @@ window.forestAnimation = (() => {
   window.__themeLeafWind=leafWind;
   const atmospherePointer={x:0,y:0,tx:0,ty:0};
   window.__atmospherePointer=atmospherePointer;
+  let atmosphereFrame=0;
+  const atmosphereAllowed=()=>!document.hidden&&!document.body.classList.contains('no-anim')&&!document.body.classList.contains('custom-bg')&&!matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function wakeAtmospherePointer(){if(!atmosphereFrame&&atmosphereAllowed())atmosphereFrame=requestAnimationFrame(easeAtmospherePointer);}
   window.addEventListener('pointermove', e=>{
     atmospherePointer.tx=(e.clientX/Math.max(1,innerWidth)-.5)*2;
     atmospherePointer.ty=(e.clientY/Math.max(1,innerHeight)-.5)*2;
+    wakeAtmospherePointer();
   },{passive:true});
-  window.addEventListener('pointerleave',()=>{atmospherePointer.tx=0;atmospherePointer.ty=0;});
+  window.addEventListener('pointerleave',()=>{atmospherePointer.tx=0;atmospherePointer.ty=0;wakeAtmospherePointer();});
   function easeAtmospherePointer(){
+    atmosphereFrame=0;
+    if(!atmosphereAllowed())return;
     atmospherePointer.x+=(atmospherePointer.tx-atmospherePointer.x)*.045;
     atmospherePointer.y+=(atmospherePointer.ty-atmospherePointer.y)*.045;
-    requestAnimationFrame(easeAtmospherePointer);
+    if(Math.abs(atmospherePointer.tx-atmospherePointer.x)+Math.abs(atmospherePointer.ty-atmospherePointer.y)>.001)wakeAtmospherePointer();
+    else {atmospherePointer.x=atmospherePointer.tx;atmospherePointer.y=atmospherePointer.ty;}
   }
-  requestAnimationFrame(easeAtmospherePointer);
+  function syncAtmospherePointer(){if(!atmosphereAllowed()){if(atmosphereFrame)cancelAnimationFrame(atmosphereFrame);atmosphereFrame=0;}else if(Math.abs(atmospherePointer.tx-atmospherePointer.x)+Math.abs(atmospherePointer.ty-atmospherePointer.y)>.001)wakeAtmospherePointer();}
+  document.addEventListener('visibilitychange',syncAtmospherePointer);
+  new MutationObserver(syncAtmospherePointer).observe(document.body,{attributes:true,attributeFilter:['class']});
+  matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change',syncAtmospherePointer);
 
   function animatePetals() {
     if (!petalCtx || !petalCanvas) return;
@@ -9533,7 +9557,9 @@ document.addEventListener('contextmenu',e=>{if(e.defaultPrevented||!toggle.check
  e.preventDefault();showContext(e.clientX,e.clientY,null);
 });
 window.addEventListener('scroll',hideContext,true);
-document.addEventListener('pointermove',e=>{pointer={x:e.clientX,y:e.clientY};refresh()},{passive:true});document.addEventListener('pointerleave',()=>{pointer=null;refresh()});window.addEventListener('blur',()=>{pointer=null;refresh()});window.addEventListener('resize',()=>{render()});new MutationObserver(refresh).observe(document.body,{attributes:true,attributeFilter:['class']});
+let favoriteFrame=0;
+function scheduleFavoriteRefresh(){if(!favoriteFrame&&toggle.checked&&root.children.length)favoriteFrame=requestAnimationFrame(()=>{favoriteFrame=0;refresh()});}
+document.addEventListener('pointermove',e=>{pointer={x:e.clientX,y:e.clientY};scheduleFavoriteRefresh()},{passive:true});document.addEventListener('pointerleave',()=>{pointer=null;refresh()});window.addEventListener('blur',()=>{pointer=null;refresh()});window.addEventListener('resize',()=>{render()});new MutationObserver(refresh).observe(document.body,{attributes:true,attributeFilter:['class']});
 // Track outbound clicks from this homepage only. Browser history and search-result destinations are inaccessible.
 document.addEventListener('click',e=>{const a=e.target.closest?.('a[href]');if(!a||root.contains(a))return;const u=normalizeUrl(a.href);if(u&&host(u)!==location.hostname)recordVisit(u)},true);
 apply();render();
@@ -9923,7 +9949,7 @@ $('unoHand').onclick=e=>{let b=e.target.closest('[data-card]');if(b&&turn===0&&!
 .timer-actions{display:flex;justify-content:center;gap:8px;border-top:1px solid rgba(255,255,255,.18);padding-top:5px}
 #timerOpen{position:relative;display:block;width:var(--hmpg-ui-icon-size);height:var(--hmpg-ui-icon-size);overflow:visible}
 #timerBadge{position:absolute;top:100%;left:50%;transform:translateX(-50%);white-space:nowrap;font-family:Oswald,sans-serif;font-size:12px;line-height:14px;font-variant-numeric:tabular-nums;letter-spacing:.02em;text-shadow:0 0 5px #000,0 0 10px #000;pointer-events:none}
-body.drag-on #timerPanel{display:none!important}body.no-timer .page-timer{display:none}</style><script>(()=>{const $=id=>document.getElementById(id), sw=$('timerOn'), panel=$('timerPanel'), start=$('timerStart'), root=$('pageTimer'), badge=$('timerBadge');let end=0,remaining=300000,shown=false,closeTimer=0;
+body.drag-on #timerPanel{display:none!important}body.no-timer .page-timer{display:none}</style><script>(()=>{const $=id=>document.getElementById(id), sw=$('timerOn'), panel=$('timerPanel'), start=$('timerStart'), root=$('pageTimer'), badge=$('timerBadge');let end=0,remaining=300000,shown=false,closeTimer=0,drawTimer=0;
 function silence(){window.hmpgSound.stop('countdown')}
 function unlock(){window.hmpgSound.unlock()}
 function ring(){window.hmpgSound.play('countdown',window.hmpgCountdownSound);}
@@ -9931,9 +9957,9 @@ window.hmpgPreviewTimer=()=>{window.hmpgSound.stop('countdown-preview');window.h
 function sync(){document.body.classList.toggle('no-timer',!sw.checked);try{localStorage.setItem('wd_timer',sw.checked?'1':'0')}catch(_){}if(!sw.checked)panel.hidden=true}try{sw.checked=localStorage.getItem('wd_timer')!=='0'}catch(_){}sw.addEventListener('change',sync);sync();
 function open(){clearTimeout(closeTimer);if(!sw.checked||document.body.classList.contains('drag-on'))return;panel.hidden=false;panel.style.left='auto';panel.style.right='0';panel.style.top='56px';let r=panel.getBoundingClientRect();if(r.left<8){panel.style.right='auto';panel.style.left='0'}r=panel.getBoundingClientRect();if(r.right>innerWidth-8){panel.style.right='auto';panel.style.left=(r.left-root.getBoundingClientRect().left+innerWidth-8-r.right)+'px'}if(r.bottom>innerHeight-8)panel.style.top=(-panel.offsetHeight-8)+'px'}
 root.addEventListener('mouseenter',open);root.addEventListener('mouseleave',()=>{closeTimer=setTimeout(()=>{if(!root.matches(':hover')&&!root.contains(document.activeElement))panel.hidden=true},250)});root.addEventListener('focusin',open);root.addEventListener('focusout',()=>{setTimeout(()=>{if(!root.matches(':hover')&&!root.contains(document.activeElement))panel.hidden=true},0)});$('timerOpen').onclick=open;
-function draw(){let ms=end?Math.max(0,end-Date.now()):remaining;let sec=Math.ceil(ms/1000);$('timerReadout').textContent=String(Math.floor(sec/60)).padStart(2,'0')+':'+String(sec%60).padStart(2,'0');badge.textContent=$('timerReadout').textContent;badge.hidden=!shown;if(end&&!ms){end=0;remaining=0;start.textContent='Старт';$('timerOpen').style.color='#ff7777';ring()}}
+function draw(){clearTimeout(drawTimer);drawTimer=0;let ms=end?Math.max(0,end-Date.now()):remaining;let sec=Math.ceil(ms/1000),label=String(Math.floor(sec/60)).padStart(2,'0')+':'+String(sec%60).padStart(2,'0');const readout=$('timerReadout');if(readout.textContent!==label)readout.textContent=label;if(badge.textContent!==label)badge.textContent=label;badge.hidden=!shown;if(end&&!ms){end=0;remaining=0;start.textContent='Старт';$('timerOpen').style.color='#ff7777';ring()}if(end)drawTimer=setTimeout(draw,Math.max(1,ms%1000||1000))}
 function read(){remaining=(Math.max(0,Math.min(999,Math.floor(Number($('timerMinutes').value)||0)))*60+Math.max(0,Math.min(59,Math.floor(Number($('timerSeconds').value)||0))))*1000;draw()}
-start.onclick=()=>{unlock();silence();if(end){remaining=Math.max(0,end-Date.now());end=0;start.textContent='Старт'}else{if(!remaining)read();if(remaining){shown=true;end=Date.now()+remaining;start.textContent='Пауза';$('timerOpen').style.color=''}}draw()};$('timerReset').onclick=()=>{silence();end=0;shown=false;start.textContent='Старт';$('timerOpen').style.color='';read()};for(const id of ['timerMinutes','timerSeconds'])$(id).onchange=()=>{if(!end)read()};setInterval(draw,200);document.addEventListener('visibilitychange',draw);window.addEventListener('focus',draw);window.addEventListener('pageshow',draw);draw()})();</script><script>
+start.onclick=()=>{unlock();silence();if(end){remaining=Math.max(0,end-Date.now());end=0;start.textContent='Старт'}else{if(!remaining)read();if(remaining){shown=true;end=Date.now()+remaining;start.textContent='Пауза';$('timerOpen').style.color=''}}draw()};$('timerReset').onclick=()=>{silence();end=0;shown=false;start.textContent='Старт';$('timerOpen').style.color='';read()};for(const id of ['timerMinutes','timerSeconds'])$(id).onchange=()=>{if(!end)read()};document.addEventListener('visibilitychange',draw);window.addEventListener('focus',draw);window.addEventListener('pageshow',draw);draw()})();</script><script>
 (function fuelWidget(){
  const $=id=>document.getElementById(id), pick=$('jamRegion'), text=$('fuelText'), link=$('fuelSource'), credit=$('fuelCredit');
  const regions=['Санкт-Петербург','Москва','Ленинградская область','Свердловская область','Новосибирская область','Нижегородская область','Республика Татарстан','Краснодарский край','Приморский край'];
@@ -9958,6 +9984,6 @@ start.onclick=()=>{unlock();silence();if(end){remaining=Math.max(0,end-Date.now(
 .sound-preview-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:4px 0;border-top:1px solid #ffffff20;white-space:nowrap}.sound-preview-row button{min-width:28px}.sound-ctl #soundPanel .fade-ctl{width:100%;margin:8px 0}
 #hmpgBuildVersion{position:fixed;left:50%;bottom:calc(4px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:3;color:var(--ink,#fff);opacity:.38;font:10px/1.2 system-ui,sans-serif;font-variant-numeric:tabular-nums;letter-spacing:.04em;white-space:nowrap;pointer-events:none;user-select:none;text-shadow:0 1px 3px #000}
 </style>
-<div id="hmpgBuildVersion" aria-label="Версия HMPG 2026.12.04.12">v2026.12.04.12</div>
+<div id="hmpgBuildVersion" aria-label="Версия HMPG 2026.12.04.13">v2026.12.04.13</div>
 </body>
 </html>
