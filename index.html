@@ -6680,25 +6680,15 @@ body.theme5-active .fog{display:none!important}
               }
       };
       function applyDefaults() {
-        if(compactViewport()){for(const t of targets)if(defaultPercentPositions[t.id])pct[t.id]={...defaultPercentPositions[t.id]};return;}
-        const { xs, ys } = gridLines();
-        const w = window.innerWidth, h = window.innerHeight;
-        targets.forEach(t => {
-          const point = defaultPercentPositions[t.id];
-          if (point) {
-            place(t.el, point.x * w, point.y * h);
-            pct[t.id] = {x:point.x,y:point.y};
-            return;
+        for(const t of targets){
+          const point=defaultPercentPositions[t.id];
+          if(point)pct[t.id]={...point};
+          else if(defaultPositions[t.id]){
+            const {xs,ys}=gridLines(),pos=defaultPositions[t.id];
+            if(xs[pos[0]]!==undefined&&ys[pos[1]]!==undefined)pct[t.id]={x:xs[pos[0]]/innerWidth,y:ys[pos[1]]/innerHeight};
           }
-          const pos = defaultPositions[t.id];
-          if (!pos) return;
-          const x = xs[pos[0]], y = ys[pos[1]];
-          if (x !== undefined && y !== undefined) {
-            place(t.el, x, y);
-            pct[t.id] = {x:x/w,y:y/h};
-          }
-        });
-        redrawDots();
+        }
+        applyFromPct();
       }
       window.applyGridDefaults = applyDefaults;
       function nearest(x, y) {
@@ -10134,7 +10124,7 @@ start.onclick=()=>{unlock();silence();if(end){remaining=Math.max(0,end-Date.now(
 .sound-preview-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:4px 0;border-top:1px solid #ffffff20;white-space:nowrap}.sound-preview-row button{min-width:28px}.sound-ctl #soundPanel .fade-ctl{width:100%;margin:8px 0}
 #hmpgBuildVersion{position:fixed;left:50%;bottom:calc(4px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:3;color:var(--ink,#fff);opacity:.38;font:10px/1.2 system-ui,sans-serif;font-variant-numeric:tabular-nums;letter-spacing:.04em;white-space:nowrap;pointer-events:none;user-select:none;text-shadow:0 1px 3px #000}
 </style>
-<div id="hmpgBuildVersion" aria-label="Версия HMPG 2026.12.04.32">v2026.12.04.32</div>
+<div id="hmpgBuildVersion" aria-label="Версия HMPG 2026.12.04.33">v2026.12.04.33</div>
 <style id="compact-dashboard">
 #compactDashboard{display:none}
 body.compact-hmpg #compactDashboard{position:fixed;inset:0;z-index:4;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;gap:clamp(10px,2.5vh,22px);overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;padding:calc(42px + env(safe-area-inset-top,0px)) max(12px,env(safe-area-inset-right,0px)) calc(30px + env(safe-area-inset-bottom,0px)) max(12px,env(safe-area-inset-left,0px));scrollbar-width:thin}
