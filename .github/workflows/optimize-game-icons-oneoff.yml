@@ -1,0 +1,58 @@
+name: Optimize game icons (one-off)
+on:
+  push:
+    branches: [optimize-game-icons-20261204]
+permissions:
+  contents: write
+jobs:
+  optimize:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install Pillow==11.3.0
+      - name: Resize and verify transparent game icons
+        run: |
+          python - <<'PY'
+          from PIL import Image
+          from pathlib import Path
+          import re
+          targets = {
+              'pk-tab': ('e6e99ecaa036e67a8433.webp', 'game-poker-256.webp'),
+              'bj-tab': ('c503782cb0f6a16f3839.webp', 'game-blackjack-256.webp'),
+              'dm-tab': ('cb30dcb6554baeaa0ec0.webp', 'game-domino-256.webp'),
+              'uno-tab': ('9c758dac8964e4bb718c.webp', 'game-uno-256.webp'),
+          }
+          page = Path('index.html')
+          html = page.read_text(encoding='utf-8')
+          assert html.count('2026.12.04.7') == 2
+          for cls, (old, new) in targets.items():
+              src, dst = Path('assets') / old, Path('assets') / new
+              assert not dst.exists()
+              with Image.open(src) as im:
+                  assert im.size == (1254, 1254)
+                  rgba = im.convert('RGBA')
+                  assert rgba.getchannel('A').getextrema()[0] == 0
+                  small = rgba.resize((256, 256), Image.Resampling.LANCZOS)
+                  small.save(dst, 'WEBP', quality=88, alpha_quality=100, method=6, exact=True)
+              with Image.open(dst) as result:
+                  assert result.format == 'WEBP' and result.size == (256,256)
+                  assert result.mode == 'RGBA' and result.getchannel('A').getextrema() == (0,255)
+              assert dst.stat().st_size < src.stat().st_size * 0.5
+              pattern = r'(class="' + re.escape(cls) + r'"[^>]*>\s*<img\b[^>]*\bsrc=")assets/' + re.escape(old) + r'(")'
+              html, count = re.subn(pattern, lambda m: m[1] + 'assets/' + new + m[2], html)
+              assert count == 1, (cls, count)
+              print(f'{cls}: {src.stat().st_size} -> {dst.stat().st_size} bytes')
+          assert 'class="dealer-ava" src="assets/c503782cb0f6a16f3839.webp"' in html
+          page.write_text(html.replace('2026.12.04.7', '2026.12.04.8'), encoding='utf-8')
+          PY
+      - name: Commit validated icon variants on temporary branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add index.html assets/game-*-256.webp
+          git commit -m "Optimize game launcher icons with preserved alpha"
+          git push origin HEAD
