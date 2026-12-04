@@ -9885,7 +9885,58 @@ function candidates(t){
  return out;
 }
 let dmBoardKey=null;
-function board(){const el=$('dmChain');const t=selected||hovered;const active=t&&!done&&!busy&&turn===0&&playable(0).some(v=>v.id===t.id);const key=JSON.stringify([round,el.clientWidth,el.clientHeight,layout.map(p=>[p.id,p.a,p.b,p.cells]),active?t.id:null]);if(key===dmBoardKey)return;dmBoardKey=key;const opts=active?candidates(t):[];const reserve=chain.length?[...new Set(ends())].flatMap(v=>[...candidates({a:v,b:v}),...candidates({a:v,b:(v+1)%7})]):[];const cells=[...layout,...reserve,...opts].flatMap(p=>p.cells);if(!cells.length){el.innerHTML='';dmAnimSeen.delete('table');return}const xs=cells.map(c=>c[0]),ys=cells.map(c=>c[1]),minX=Math.min(...xs),maxX=Math.max(...xs),minY=Math.min(...ys),maxY=Math.max(...ys);const u=Math.max(1,Math.min(29,(el.clientWidth-8)/(maxX-minX+1),(el.clientHeight-8)/(maxY-minY+1)));const ox=(el.clientWidth-(maxX-minX+1)*u)/2-minX*u,oy=(el.clientHeight-(maxY-minY+1)*u)/2-minY*u;function style(p){const [a,b]=p.cells;return `left:${ox+(a[0]+b[0]+1)*u/2-u+1}px;top:${oy+(a[1]+b[1]+1)*u/2-u/2+1}px;width:${2*u-2}px;height:${u-2}px;transform:rotate(${Math.round(Math.atan2(b[1]-a[1],b[0]-a[0])*2/Math.PI)*90}deg)`}el.innerHTML=layout.map(p=>tile(p).replace('data-id=',`style="${style(p)}" data-id=`)).join('')+opts.map((p,i)=>`<button class="dm-target" style="${style(p)}" data-target="${i}" aria-label="Положить кость"></button>`).join('');animateBones(el,'table','table');el.querySelectorAll('.dm-target').forEach(b=>b.onclick=()=>place(0,t,opts[+b.dataset.target].side,opts[+b.dataset.target]));}
+function dmFit(cells,w,h){
+ if(!cells.length)return null;
+ const xs=cells.map(c=>c[0]),ys=cells.map(c=>c[1]),minX=Math.min(...xs),maxX=Math.max(...xs),minY=Math.min(...ys),maxY=Math.max(...ys);
+ const cols=maxX-minX+1,rows=maxY-minY+1;
+ const u=Math.max(.25,Math.min(29,(w-8)/cols,(h-8)/rows));
+ return {u,ox:(w-cols*u)/2-minX*u,oy:(h-rows*u)/2-minY*u};
+}
+// Display-only compact serpentine. The ordered chain and legal moves are unchanged.
+function dmPackedLayout(count,w,h){
+ let best=null;
+ for(let perRow=1;perRow<=count;perRow++){
+  const slots=[];let x=1,y=0,dir=1;
+  while(slots.length<count){
+   for(let i=0;i<perRow&&slots.length<count;i++){
+    slots.push([[x,y],[x+dir,y]]);x+=2*dir;
+   }
+   if(slots.length<count){slots.push([[x,y],[x,y+1]]);y++;dir=-dir;x+=dir;}
+  }
+  const fit=dmFit(slots.flat(),w,h);
+  if(!best||fit.u>best.fit.u+.00001)best={slots,fit};
+ }
+ return best;
+}
+function board(){
+ const el=$('dmChain'),w=el.clientWidth,h=el.clientHeight;
+ if(w<=8||h<=8){dmBoardKey=null;return;}
+ const t=selected||hovered;
+ const active=t&&!done&&!busy&&turn===0&&playable(0).some(v=>v.id===t.id);
+ const key=JSON.stringify([round,w,h,layout.map(p=>[p.id,p.a,p.b,p.cells]),active?t.id:null]);
+ if(key===dmBoardKey)return;dmBoardKey=key;
+ let opts=active?candidates(t):[],display=layout;
+ const reserve=chain.length?[...new Set(ends())].flatMap(v=>[...candidates({a:v,b:v}),...candidates({a:v,b:(v+1)%7})]):[];
+ const cells=[...layout,...reserve,...opts].flatMap(p=>p.cells);
+ if(!cells.length){el.innerHTML='';dmAnimSeen.delete('table');return;}
+ let fit=dmFit(cells,w,h);
+ if(chain.length&&fit.u<23){
+  const packed=dmPackedLayout(chain.length+2,w,h);
+  if(packed.fit.u>fit.u*1.08){
+   fit=packed.fit;
+   display=layout.map((p,i)=>({...p,cells:packed.slots[i+1]}));
+   opts=opts.map(p=>({...p,cells:packed.slots[p.side==='left'?0:packed.slots.length-1]}));
+  }
+ }
+ const {u,ox,oy}=fit,gap=Math.min(2,u*.10);
+ function style(p){
+  const [a,b]=p.cells;
+  return `left:${ox+(a[0]+b[0]+1)*u/2-u+gap/2}px;top:${oy+(a[1]+b[1]+1)*u/2-u/2+gap/2}px;width:${2*u-gap}px;height:${u-gap}px;transform:rotate(${Math.round(Math.atan2(b[1]-a[1],b[0]-a[0])*2/Math.PI)*90}deg)`;
+ }
+ el.innerHTML=display.map(p=>tile(p).replace('data-id=',`style="${style(p)}" data-id=`)).join('')+opts.map((p,i)=>`<button class="dm-target" style="${style(p)}" data-target="${i}" aria-label="Положить кость"></button>`).join('');
+ animateBones(el,'table','table');
+ el.querySelectorAll('.dm-target').forEach(b=>b.onclick=()=>place(0,t,opts[+b.dataset.target].side));
+}
 new ResizeObserver(board).observe($('dmChain'));
 function render(){
  $("dmFelt").classList.toggle("human-turn", !done && turn===0 && !busy);
@@ -9894,7 +9945,7 @@ function render(){
  [1,2,3].forEach(i=>{const el=$('dmSeat'+i);el.hidden=i>=playerCount;if(el.hidden)return;el.classList.toggle('turn',!done&&turn===i);el.innerHTML=`<img class="dm-avatar" data-game-src="${dmPortraits[seatNames[i]]}" decoding="async" alt=""><span class="dm-name npc-name">${seatNames[i]}</span><span class="dm-backs">${hands[i].map(t=>done?tile(t,true):`<i class="dm-back" data-id="${t.id}"></i>`).join('')}</span>${dmFx[i]&&dmFx[i].words&&dmFx[i].until>Date.now()?`<span class="dm-speech npc-win-speech">${dmFx[i].words}</span>`:""}`;animateBones(el,'seat'+i+(done?'open':'closed'),done?'face':'back');el.classList.toggle("dm-flash-play",!!dmFx[i]&&dmFx[i].kind==="play");el.classList.toggle("dm-flash-pass",!!dmFx[i]&&dmFx[i].kind==="pass");el.classList.toggle("dm-flash-win",!!dmFx[i]&&dmFx[i].kind==="win")});
  hydrateGameImages(panel);
  board();
- const hand=$('dmHand');hand.closest('.dm-player').classList.toggle('dm-player-win',!!dmFx[0]&&dmFx[0].kind==='win');hand.innerHTML=hands[0].map(t=>tile(t,true)).join('');animateBones(hand,'hand','face');hand.querySelectorAll('.dm-tile').forEach(el=>{const t=hands[0].find(v=>String(v.id)===el.dataset.id);if(!done&&turn===0&&sides(t).length&&(opening===null||chain.length||t.id===opening))el.classList.add('selectable');el.addEventListener('pointerenter',()=>{if(el.classList.contains('selectable')&&!selected){hovered=t;board()}});el.addEventListener('click',()=>pick(t))});
+ const hand=$('dmHand');hand.style.setProperty('--dm-hand-count',Math.max(1,hands[0].length));hand.closest('.dm-player').classList.toggle('dm-player-win',!!dmFx[0]&&dmFx[0].kind==='win');hand.innerHTML=hands[0].map(t=>tile(t,true)).join('');animateBones(hand,'hand','face');hand.querySelectorAll('.dm-tile').forEach(el=>{const t=hands[0].find(v=>String(v.id)===el.dataset.id);if(!done&&turn===0&&sides(t).length&&(opening===null||chain.length||t.id===opening))el.classList.add('selectable');el.addEventListener('pointerenter',()=>{if(el.classList.contains('selectable')&&!selected){hovered=t;board()}});el.addEventListener('click',()=>pick(t))});
  $('dmPass').disabled=done||turn!==0||playable(0).length>0||bazaar.length>0||busy;
  $('dmResetTools').hidden=!done;$('dmNext').hidden=!done;$('dmPass').hidden=done;$('dmNext').textContent=round===0||matchOver?'НАЧАТЬ ПАРТИЮ':'НОВЫЙ КОН';$('dmAdd').hidden=$('dmRem').hidden=!done;$('dmAdd').disabled=playerCount>=4;$('dmRem').disabled=playerCount<=2;
 }
@@ -10236,7 +10287,7 @@ start.onclick=()=>{unlock();silence();if(end){remaining=Math.max(0,end-Date.now(
 .sound-preview-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:4px 0;border-top:1px solid #ffffff20;white-space:nowrap}.sound-preview-row button{min-width:28px}.sound-ctl #soundPanel .fade-ctl{width:100%;margin:8px 0}
 #hmpgBuildVersion{position:fixed;left:50%;bottom:calc(4px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:3;color:var(--ink,#fff);opacity:.38;font:10px/1.2 system-ui,sans-serif;font-variant-numeric:tabular-nums;letter-spacing:.04em;white-space:nowrap;pointer-events:none;user-select:none;text-shadow:0 1px 3px #000}
 </style>
-<div id="hmpgBuildVersion" aria-label="Версия HMPG 2026.12.04.38">v2026.12.04.38</div>
+<div id="hmpgBuildVersion" aria-label="Версия HMPG 2026.12.04.39">v2026.12.04.39</div>
 <style id="compact-dashboard">
 #compactDashboard{display:none}
 body.compact-hmpg #compactDashboard{position:fixed;inset:0;z-index:4;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;gap:clamp(10px,2.5vh,22px);overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;padding:calc(42px + env(safe-area-inset-top,0px)) max(12px,env(safe-area-inset-right,0px)) calc(30px + env(safe-area-inset-bottom,0px)) max(12px,env(safe-area-inset-left,0px));scrollbar-width:thin}
@@ -10371,6 +10422,28 @@ body.compact-hmpg #compactDashboard .compact-touch-reveal{display:none}
  .hotzone .favorites-ctl:is(:hover,:focus-within) .favorites-options{display:flex!important}
  .hotzone .menu-tab svg{opacity:.75}
 }
+</style>
+<style id="domino-compact-fit">
+/* Fit large hands even in the normal desktop panel. */
+#dmPanel #dmHand{width:100%;flex-wrap:nowrap;--dm-hand-gap:clamp(2px,.7vw,8px);gap:var(--dm-hand-gap);--dm-hand-size:min(34px,calc((100% - (var(--dm-hand-count,1) - 1)*var(--dm-hand-gap))/var(--dm-hand-count,1)))}
+#dmPanel #dmHand .dm-tile{width:var(--dm-hand-size);flex:0 0 var(--dm-hand-size);height:auto;aspect-ratio:1/2;max-height:68px;min-width:0}
+/* Keep the central playing area clear of compact NPC seats and the player's hand. */
+body.compact-hmpg #dmPanel #dmFelt .dm-center{left:clamp(50px,13%,108px);right:clamp(50px,13%,108px);top:clamp(76px,27%,116px);bottom:clamp(58px,23%,86px);height:auto}
+body.compact-hmpg #dmPanel #dmFelt .dm-seat{width:clamp(46px,12%,96px);min-width:0;min-height:0;gap:1px}
+body.compact-hmpg #dmPanel #dmFelt .dm-seat.left{left:2px;top:48%}
+body.compact-hmpg #dmPanel #dmFelt .dm-seat.right{right:2px;top:48%}
+body.compact-hmpg #dmPanel #dmFelt .dm-seat.top{top:3px}
+body.compact-hmpg #dmPanel #dmFelt .dm-avatar{width:clamp(32px,7vw,58px);height:clamp(30px,6vh,50px)}
+body.compact-hmpg #dmPanel #dmFelt .dm-seat .npc-name{font-size:clamp(8px,1.3vw,11px)!important}
+body.compact-hmpg #dmPanel #dmFelt .dm-backs{min-height:0;max-width:100%;gap:1px}
+body.compact-hmpg #dmPanel #dmFelt .dm-backs :is(.dm-back,.dm-tile){width:8px;height:16px;flex:0 0 8px}
+body.compact-hmpg #dmPanel #dmFelt .dm-player{bottom:5px;gap:0}
+body.compact-hmpg #dmPanel #dmHand{width:100%;flex-wrap:nowrap;gap:2px;--dm-hand-size:min(26px,calc((100% - (var(--dm-hand-count) - 1)*2px)/var(--dm-hand-count)))}
+body.compact-hmpg #dmPanel #dmHand .dm-tile{width:var(--dm-hand-size);flex:0 0 var(--dm-hand-size);height:auto;aspect-ratio:1/2;max-height:52px;min-width:0}
+body.compact-hmpg #dmPanel #dmFelt .dm-bazaar{bottom:58px;left:2px;font-size:8px}
+body.compact-hmpg #dmPanel #dmFelt .dm-bazaar>div{grid-template-columns:repeat(3,7px);gap:1px;min-height:0}
+body.compact-hmpg #dmPanel #dmFelt .dm-bazaar .dm-back{width:7px;height:13px}
+#dmPanel #dmChain .dm-target{min-width:0;min-height:0}
 </style>
 <script id="compact-dashboard-controller">(() => {
  const body=document.body,$=id=>document.getElementById(id);
