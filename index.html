@@ -6720,7 +6720,11 @@ body.theme5-active .fog{display:none!important}
         const storedPokerBank = JSON.parse(rawPokerBank === null ? "1000" : rawPokerBank);
         if (Number.isFinite(storedPokerBank) && storedPokerBank >= 0) pkBank = storedPokerBank;
         else if (rawPokerBank !== null) preserveCorruptValue("wd_poker_bank", rawPokerBank, "Некорректный покерный баланс");
-      } catch (_) { pkBank = 1000; }
+      } catch (_) {
+        const rawPokerBank = (() => { try { return localStorage.getItem("wd_poker_bank"); } catch (_) { return null; } })();
+        if (rawPokerBank !== null) preserveCorruptValue("wd_poker_bank", rawPokerBank, "Некорректный JSON покерного баланса");
+        pkBank = 1000;
+      }
       function savePokerBank() {
         try { localStorage.setItem("wd_poker_bank", String(pkBank)); return true; }
         catch (error) { console.warn("Не удалось сохранить покерный стек:", error); return false; }
@@ -8403,7 +8407,10 @@ window.forestAnimation = (() => {
       fog: !document.body.classList.contains("no-fog"),
       fontSize: Number(fontSizeInput && fontSizeInput.value || 50),
       fade: Number(fadeInput && fadeInput.value || 50),
-      bgDim: Number(bgDimInput && bgDimInput.value || 0)
+      bgDim: Number(bgDimInput && bgDimInput.value || 0),
+      colorR: Number(document.getElementById("colorR")?.value ?? 255),
+      colorG: Number(document.getElementById("colorG")?.value ?? 255),
+      colorB: Number(document.getElementById("colorB")?.value ?? 255)
     };
   }
 
@@ -8687,10 +8694,39 @@ window.forestAnimation = (() => {
   }
 
   function readPreset(id) {
+    const key = THEME_PREFIX + id;
+    let raw = null;
     try {
-      const raw = localStorage.getItem(THEME_PREFIX + id);
-      return raw ? JSON.parse(raw) : null;
+      raw = localStorage.getItem(key);
+      if (raw === null) return null;
+      const data = JSON.parse(raw);
+      if (!data || typeof data !== "object" || Array.isArray(data)) {
+        preserveCorruptValue(key, raw, "Некорректный формат настроек темы");
+        return null;
+      }
+      const valid = {};
+      let rejected = false;
+      if (Object.prototype.hasOwnProperty.call(data, "font")) {
+        if (typeof data.font === "string" && [...fontSelect.options].some(o => o.value === data.font)) valid.font = data.font;
+        else rejected = true;
+      }
+      if (Object.prototype.hasOwnProperty.call(data, "fog")) {
+        if (typeof data.fog === "boolean") valid.fog = data.fog;
+        else rejected = true;
+      }
+      for (const [name, min, max] of [["fontSize",20,100],["fade",10,100],["bgDim",0,70],["colorR",0,255],["colorG",0,255],["colorB",0,255]]) {
+        if (!Object.prototype.hasOwnProperty.call(data, name)) continue;
+        const v = data[name];
+        const n = typeof v === "number" || (typeof v === "string" && v.trim()) ? Number(v) : NaN;
+        if (Number.isFinite(n)) {
+          valid[name] = Math.max(min, Math.min(max, n));
+          if (valid[name] !== n) rejected = true;
+        } else rejected = true;
+      }
+      if (rejected) preserveCorruptValue(key, raw, "Часть настроек темы повреждена");
+      return valid;
     } catch (_) {
+      if (raw !== null) preserveCorruptValue(key, raw, "Некорректный JSON настроек темы");
       return null;
     }
   }
@@ -8701,7 +8737,9 @@ window.forestAnimation = (() => {
 
   function activeTheme() {
     const id = localStorage.getItem(ACTIVE_KEY);
-    return THEME_DEFINITIONS[id] ? id : "theme1";
+    if (Object.prototype.hasOwnProperty.call(THEME_DEFINITIONS, id)) return id;
+    if (id !== null) preserveCorruptValue(ACTIVE_KEY, id, "Неизвестная активная тема");
+    return "theme1";
   }
 
   function paintMenu() {
@@ -8716,8 +8754,8 @@ window.forestAnimation = (() => {
   }
 
   function selectTheme(id, initial = false) {
+    if (!Object.prototype.hasOwnProperty.call(THEME_DEFINITIONS, id)) return;
     const definition = THEME_DEFINITIONS[id];
-    if (!definition) return;
     const savedPreset = readPreset(id);
     const preset = { ...definition.defaults, ...(savedPreset || {}) };
     if (id === "theme2" && savedPreset &&
@@ -9920,6 +9958,6 @@ start.onclick=()=>{unlock();silence();if(end){remaining=Math.max(0,end-Date.now(
 .sound-preview-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:4px 0;border-top:1px solid #ffffff20;white-space:nowrap}.sound-preview-row button{min-width:28px}.sound-ctl #soundPanel .fade-ctl{width:100%;margin:8px 0}
 #hmpgBuildVersion{position:fixed;left:50%;bottom:calc(4px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:3;color:var(--ink,#fff);opacity:.38;font:10px/1.2 system-ui,sans-serif;font-variant-numeric:tabular-nums;letter-spacing:.04em;white-space:nowrap;pointer-events:none;user-select:none;text-shadow:0 1px 3px #000}
 </style>
-<div id="hmpgBuildVersion" aria-label="Версия HMPG 2026.12.04.11">v2026.12.04.11</div>
+<div id="hmpgBuildVersion" aria-label="Версия HMPG 2026.12.04.12">v2026.12.04.12</div>
 </body>
 </html>
