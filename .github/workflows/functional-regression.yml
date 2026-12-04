@@ -1,0 +1,160 @@
+name: HMPG functional regression
+on:
+  push:
+    branches: [functional-regression-20261204]
+permissions:
+  contents: read
+jobs:
+  functional:
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, webkit]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --no-package-lock playwright@1.51.1
+      - run: npx playwright install --with-deps ${{ matrix.browser }}
+      - name: Functional checks
+        env:
+          ENGINE: ${{ matrix.browser }}
+        run: |
+          node <<'JS'
+          const {chromium,webkit}=require('playwright'),http=require('http'),fs=require('fs'),path=require('path');
+          const mime={'.html':'text/html; charset=utf-8','.webp':'image/webp','.woff2':'font/woff2','.svg':'image/svg+xml','.mp3':'audio/mpeg'};
+          const server=http.createServer((req,res)=>{
+            let p=path.resolve('.'+new URL(req.url,'http://localhost').pathname);
+            if(p===process.cwd())p=path.join(p,'index.html');
+            if(!p.startsWith(process.cwd()+'/')||!fs.existsSync(p)||!fs.statSync(p).isFile()){res.writeHead(404);return res.end()}
+            res.setHeader('Content-Type',mime[path.extname(p)]||'application/octet-stream');fs.createReadStream(p).pipe(res)
+          });
+          (async()=>{
+            await new Promise(r=>server.listen(0,'127.0.0.1',r));
+            const origin='http://127.0.0.1:'+server.address().port;
+            const engine=process.env.ENGINE,browser=await ({chromium,webkit}[engine]).launch();
+            let passes=0,failures=0;
+            const check=(label,v,d='')=>{console.log((v?'PASS ':'FAIL ')+label+' '+JSON.stringify(d));v?passes++:failures++};
+            try {
+              for(const viewport of [{width:1440,height:900},{width:390,height:844}]){
+                const tag=engine+' '+viewport.width+'x'+viewport.height;
+                const ctx=await browser.newContext({viewport,locale:'ru-RU'});
+                // Accelerate NPC/deal timeouts, not the state transitions or rules.
+                await ctx.addInitScript(()=>{const real=window.setTimeout.bind(window);window.setTimeout=(fn,ms,...args)=>real(fn,ms>=100&&ms<=7000?Math.max(12,ms*.07):ms,...args)});
+                const p=await ctx.newPage(),errors=[];
+                p.on('pageerror',e=>errors.push(e.message));
+                await p.route('**/*',r=>r.request().url().startsWith(origin)?r.continue():r.fulfill({status:503,contentType:'application/json',body:'{}'}));
+                const click=sel=>p.locator(sel).first().evaluate(e=>e.click());
+                const visible=sel=>p.locator(sel).first().evaluate(e=>!!e.getClientRects().length&&getComputedStyle(e).visibility==='visible'&&!e.hidden&&!e.disabled).catch(()=>false);
+                const ready=sel=>p.locator(sel).count().then(n=>n?visible(sel):false);
+                const text=sel=>p.locator(sel).textContent();
+                const wait=ms=>p.waitForTimeout(ms);
+                const run=async(name,fn)=>{try{await fn()}catch(e){check(tag+' '+name,false,String(e.stack||e))}};
+                const load=async()=>{await p.goto(origin,{waitUntil:'domcontentloaded'});await wait(600)};
+                const open=async(g)=>{await click('#'+g+' .'+g+'-tab');await wait(250)};
+                const round=async(done,action,limit=500)=>{let turns=0;for(let i=0;i<limit;i++){if(await done())return {done:true,turns};if(await action())turns++;await wait(35)}return {done:false,turns}};
+                try{
+                  await load();
+                  await run('notes',async()=>{
+                    const add=async t=>p.locator('#taskInput').evaluate((e,t)=>{e.value=t;e.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}))},t);
+                    await add('Проверка <b> & 123');await add('Вторая запись');
+                    check(tag+' notes add',await p.locator('#taskList li').count()===2);
+                    check(tag+' notes literal text',(await text('#taskList li:first-child .txt'))==='Проверка <b> & 123');
+                    await click('#taskList li:first-child .txt');
+                    await p.reload({waitUntil:'domcontentloaded'});await wait(450);
+                    check(tag+' notes restored',await p.locator('#taskList li').count()===2);
+                    check(tag+' notes completion restored',await p.locator('#taskList li:first-child .txt').evaluate(e=>e.classList.contains('done')));
+                    await click('#taskList li:first-child button');
+                    await p.reload({waitUntil:'domcontentloaded'});await wait(450);
+                    check(tag+' notes deletion persisted',await p.locator('#taskList li').count()===1&&(await text('#taskList li .txt'))==='Вторая запись');
+                  });
+                  await run('theme presets',async()=>{
+                    const theme=id=>click('[data-theme="'+id+'"]');
+                    const range=async(id,v)=>p.locator('#'+id).evaluate((e,v)=>{e.value=String(v);e.dispatchEvent(new Event('input',{bubbles:true}))},v);
+                    const value=id=>p.locator('#'+id).inputValue();
+                    await theme('theme2');await range('fade',63);await range('bgDim',17);await click('#themeSaveBtn');await wait(150);
+                    await theme('theme5');await range('fade',72);await click('#themeSaveBtn');await wait(150);
+                    await theme('theme2');
+                    check(tag+' separate theme presets',await value('fade')==='63'&&await value('bgDim')==='17');
+                    await p.reload({waitUntil:'domcontentloaded'});await wait(450);
+                    check(tag+' active theme restored',await p.evaluate(()=>localStorage.getItem('wd_active_theme'))==='theme2');
+                    check(tag+' theme values restored',await value('fade')==='63'&&await value('bgDim')==='17');
+                    await p.evaluate(()=>window.resetActiveTheme());await theme('theme5');
+                    check(tag+' reset only active theme',await value('fade')==='72');
+                    await theme('theme2');
+                    check(tag+' theme default restored',await value('fade')==='50'&&await value('bgDim')==='0');
+                  });
+                  await run('grid drag',async()=>{
+                    await p.locator('#layoutOn').evaluate(e=>{e.checked=true;e.dispatchEvent(new Event('change',{bubbles:true}))});
+                    const before=await p.locator('#cal').boundingBox();
+                    const tx=viewport.width*.72,ty=viewport.height*.35;
+                    // Browser pointer events exercise the real grid handlers without hover-menu occlusion.
+                    await p.locator('#cal').evaluate((e,r)=>e.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,button:0,pointerId:1,clientX:r.x+r.width/2,clientY:r.y+r.height/2})),before);
+                    await p.evaluate(({tx,ty})=>{document.dispatchEvent(new PointerEvent('pointermove',{bubbles:true,pointerId:1,clientX:tx,clientY:ty}));document.dispatchEvent(new PointerEvent('pointerup',{bubbles:true,pointerId:1,clientX:tx,clientY:ty}))},{tx,ty});
+                    const after=await p.locator('#cal').boundingBox();
+                    const stored=await p.evaluate(()=>JSON.parse(localStorage.getItem('wd_layout4')||'{}').cal);
+                    check(tag+' grid coordinate saved',!!stored&&Math.hypot(after.x-before.x,after.y-before.y)>15,{before,after,stored});
+                    await p.locator('#layoutOn').evaluate(e=>{e.checked=false;e.dispatchEvent(new Event('change',{bubbles:true}))});
+                    await p.reload({waitUntil:'domcontentloaded'});await wait(600);
+                    const restored=await p.locator('#cal').boundingBox();
+                    check(tag+' grid coordinate restored',Math.hypot(after.x-restored.x,after.y-restored.y)<=2,{after,restored});
+                  });
+                  await run('game switching',async()=>{
+                    for(const g of ['pk','bj','dm','uno','pk']){
+                      await open(g);
+                      const a=await p.evaluate(()=>[...document.querySelectorAll('#pkPanel,#bjPanel,#dmPanel,#unoPanel')].filter(e=>e.classList.contains('show')).map(e=>e.id));
+                      check(tag+' switch '+g,a.length===1&&a[0]===g+'Panel',a);
+                    }
+                    await p.keyboard.press('Escape');
+                    check(tag+' escape closes games',await p.evaluate(()=>!document.querySelector('#pkPanel.show,#bjPanel.show,#dmPanel.show,#unoPanel.show')));
+                  });
+                  await run('poker',async()=>{
+                    await open('pk');await click('#pkNew');await wait(80);
+                    check(tag+' poker dealt two cards',await p.locator('#pkSeats .pk-seat.you .mini .card').count()===2);
+                    const r=await round(()=>p.locator('#pkDealRow').evaluate(e=>e.classList.contains('show')),async()=>{if(await ready('#pkCall')){await click('#pkCall');return true}return false});
+                    check(tag+' poker full hand',r.done,{...r,msg:await text('#pkMsg')});
+                    if(r.done&&await ready('#pkNew')){await click('#pkNew');await wait(60);const f=await round(()=>p.locator('#pkDealRow').evaluate(e=>e.classList.contains('show')),async()=>{if(await ready('#pkFold')){await click('#pkFold');return true}return false});check(tag+' poker fold hand',f.done,f)}
+                    await p.keyboard.press('Escape');
+                  });
+                  await run('blackjack',async()=>{
+                    await open('bj');
+                    for(let i=0;i<3;i++){
+                      await click('#bjDeal');await wait(350);
+                      const r=await round(()=>p.locator('#bjDealRow').evaluate(e=>e.classList.contains('show')),async()=>{for(const sel of ['#bjDecline','#bjStand'])if(await ready(sel)){await click(sel);return true}return false});
+                      check(tag+' blackjack round '+(i+1),r.done&&await p.locator('#bjPlayer .card').count()>=2,{...r,msg:await text('#bjMsg'),bank:await text('#bjBank')});
+                    }
+                    await p.keyboard.press('Escape');
+                  });
+                  await run('domino',async()=>{
+                    await open('dm');
+                    while(await ready('#dmAdd'))await click('#dmAdd');
+                    await click('#dmNext');await wait(100);
+                    check(tag+' domino 4 players no bazaar',await p.locator('#dmBazaar').evaluate(e=>e.hidden));
+                    const r=await round(()=>p.locator('#dmNext').evaluate(e=>!e.hidden),async()=>{
+                      if(await ready('#dmHand .dm-tile.selectable')){await click('#dmHand .dm-tile.selectable');if(await ready('#dmChain .dm-target')){await click('#dmChain .dm-target');return true}}
+                      if(await ready('#dmPass')){await click('#dmPass');return true}return false
+                    },850);
+                    check(tag+' domino full round',r.done,{...r,status:await text('#dmStatus'),score:await text('#dmScore')});
+                    if(r.done)check(tag+' domino revealed opponents',await p.locator('#dmPanel .dm-backs .dm-back').count()===0);
+                    await p.keyboard.press('Escape');
+                  });
+                  await run('uno',async()=>{
+                    await open('uno');await click('#unoNext');
+                    check(tag+' UNO seven initial cards',await p.locator('#unoHand .unoCard').count()===7);
+                    const r=await round(()=>p.locator('#unoNext').evaluate(e=>!e.hidden),async()=>{
+                      for(const sel of ['#unoColors button[data-color]','#unoCall','#unoHand button.legal','#unoPass','#unoDraw'])if(await ready(sel)){await click(sel);return true}return false
+                    },1000);
+                    check(tag+' UNO full round',r.done,{...r,status:await text('#unoStatus'),score:await text('#unoScore')});
+                    if(r.done)check(tag+' UNO revealed opponents',await p.locator('#unoSeats .unoBacks:not(.revealed)').count()===0);
+                    await p.keyboard.press('Escape');
+                  });
+                  check(tag+' runtime exceptions',errors.length===0,errors.slice(0,20));
+                }finally{await ctx.close()}
+              }
+            }finally{await browser.close();server.close()}
+            console.log('RESULT '+engine+' '+passes+' passed '+failures+' failed');process.exitCode=failures?1:0
+          })().catch(e=>{console.error(e);server.close();process.exitCode=1});
+          JS
