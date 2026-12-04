@@ -8578,7 +8578,7 @@ window.forestAnimation = (() => {
  const effectsAllowed=()=>!reduced.matches&&!document.body.classList.contains('no-anim')&&!document.body.classList.contains('custom-bg');
  function release(j){for(const c of j.canvases){if(c.width!==1)c.width=1;if(c.height!==1)c.height=1;}j.allocated=false;}
  function ensureSize(j){
-   const size=innerWidth+'x'+innerHeight+'@'+(devicePixelRatio||1);
+   const size=innerWidth+'x'+innerHeight+'@'+(devicePixelRatio||1)+(j.sizeKey?'#'+j.sizeKey():'');
    if(j.allocated&&j.size===size)return;
    j.resize();j.size=size;j.allocated=true;
  }
@@ -8602,8 +8602,8 @@ window.forestAnimation = (() => {
  new MutationObserver(sync).observe(document.body,{attributes:true,attributeFilter:['class']});
  document.addEventListener('visibilitychange',sync);reduced.addEventListener('change',sync);
  window.addEventListener('resize',sync,{passive:true});
- return {add(enabled,draw,clear,resize,canvases){
-   const j={enabled,draw,clear,resize,canvases,active:false,allocated:false,size:null};
+ return {add(enabled,draw,clear,resize,canvases,sizeKey=null){
+   const j={enabled,draw,clear,resize,canvases,sizeKey,active:false,allocated:false,size:null};
    release(j);jobs.push(j);sync();
  },dpr(w,h){return Math.min(devicePixelRatio||1,2,Math.sqrt(8294400/Math.max(1,w*h)));}};
 })();
@@ -9294,7 +9294,7 @@ window.forestAnimation = (() => {
   let width=0,height=0,last=0,frame=0;
   function resize() {
     width=window.innerWidth; height=window.innerHeight;
-    const dpr=forestAnimation.dpr(width,height);
+    const dpr=Math.min(1,forestAnimation.dpr(width,height)*.5);
     canvas.width=Math.round(width*dpr); canvas.height=Math.round(height*dpr);
     ctx.setTransform(dpr,0,0,dpr,0,0);
   }
@@ -9527,7 +9527,7 @@ body:has(.favorite-editor:not([hidden])) ,body:has(.favorite-manager:not([hidden
    rx:.055+(i%4)*.017,ry:.014+(i%3)*.007,
    phase:i*2.13,alpha:.036+(i%4)*.011
  }));
- function resize(){w=innerWidth;h=innerHeight;const dpr=forestAnimation.dpr(w,h);
+ function resize(){w=innerWidth;h=innerHeight;const dpr=document.body.classList.contains('theme4-active')?Math.min(1,forestAnimation.dpr(w,h)*.5):forestAnimation.dpr(w,h);
    canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);
    ctx.setTransform(dpr,0,0,dpr,0,0);}
  function canopy(t,isGreen){
@@ -9558,7 +9558,7 @@ body:has(.favorite-editor:not([hidden])) ,body:has(.favorite-manager:not([hidden
    
    if(theme3||theme4)canopy(now*.001,theme4);
  }
- forestAnimation.add(()=>{const c=document.body.classList;return c.contains('theme3-active')||c.contains('theme4-active');},frame,()=>ctx.clearRect(0,0,w,h),resize,[canvas]);
+ forestAnimation.add(()=>{const c=document.body.classList;return c.contains('theme3-active')||c.contains('theme4-active');},frame,()=>ctx.clearRect(0,0,w,h),resize,[canvas],()=>document.body.classList.contains('theme4-active')?'forest':'morning');
 })();
 </script>
 <script>
@@ -10287,7 +10287,7 @@ start.onclick=()=>{unlock();silence();if(end){remaining=Math.max(0,end-Date.now(
 .sound-preview-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:4px 0;border-top:1px solid #ffffff20;white-space:nowrap}.sound-preview-row button{min-width:28px}.sound-ctl #soundPanel .fade-ctl{width:100%;margin:8px 0}
 #hmpgBuildVersion{position:fixed;left:50%;bottom:calc(4px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:3;color:var(--ink,#fff);opacity:.38;font:10px/1.2 system-ui,sans-serif;font-variant-numeric:tabular-nums;letter-spacing:.04em;white-space:nowrap;pointer-events:none;user-select:none;text-shadow:0 1px 3px #000}
 </style>
-<div id="hmpgBuildVersion" aria-label="Версия HMPG 2026.12.04.39">v2026.12.04.39</div>
+<div id="hmpgBuildVersion" aria-label="Версия HMPG 2026.12.04.40">v2026.12.04.40</div>
 <style id="compact-dashboard">
 #compactDashboard{display:none}
 body.compact-hmpg #compactDashboard{position:fixed;inset:0;z-index:4;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;gap:clamp(10px,2.5vh,22px);overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;padding:calc(42px + env(safe-area-inset-top,0px)) max(12px,env(safe-area-inset-right,0px)) calc(30px + env(safe-area-inset-bottom,0px)) max(12px,env(safe-area-inset-left,0px));scrollbar-width:thin}
