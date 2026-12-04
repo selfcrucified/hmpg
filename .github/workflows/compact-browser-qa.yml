@@ -70,6 +70,27 @@ jobs:
                   page.screenshot(path=f'qa-shots/game-{game}.png',animations='disabled')
                   panel.locator('.compact-game-close').click()
                   assert 'show' not in (panel.get_attribute('class') or ''),game
+              # Exercise the actual reconciler functions from the loaded document in real DOM.
+              result=page.evaluate("""()=>{
+                const source=[...document.scripts].map(s=>s.textContent).join('\\n');
+                const take=(a,b)=>source.slice(source.indexOf(a),source.indexOf(b,source.indexOf(a)));
+                const run=new Function(take('const cardRowKeys = new WeakMap();','function cardHTML')+take('const pokerSeatNodes=new WeakMap();','function pkPaint()')+take('const unoHandKeys=new WeakMap();','function render(){$("unoFelt")')+'return {syncPokerSeat,syncUnoHand};')();
+                const root=document.createElement('div'),p={you:false,name:'Волк'};
+                const cards=[{key:'a',fresh:true,html:'<div class="card in">A</div>'},{key:'b',fresh:true,html:'<div class="card in">B</div>'}];
+                const st={cards,pos:{x:20,y:30},avatar:'assets/game-poker-256.webp',line:'',who:'who',combo:'',glow:0,cls:'pk-seat',meta:'1000 · —'};
+                run.syncPokerSeat(root,p,0,st);const seat=root.firstElementChild,avatar=seat.querySelector('img'),first=seat.querySelector('.mini').firstElementChild;
+                cards.forEach(c=>c.fresh=false);run.syncPokerSeat(root,p,0,{...st,meta:'975 · колл',line:'Ход',cls:'pk-seat pulse pulse-call',glow:1});
+                const pokerStable=root.firstElementChild===seat&&seat.querySelector('img')===avatar&&seat.querySelector('.mini').firstElementChild===first&&seat.querySelector('.meta').textContent==='975 · колл'&&seat.querySelector('.speech').textContent==='Ход';
+                run.syncPokerSeat(root,p,0,{...st,line:'',cards:[{...cards[0]},{key:'c',fresh:true,html:'<div class="card">C</div>'}]});
+                const pokerReveal=seat.querySelector('.mini').firstElementChild===first&&seat.querySelector('.mini').lastElementChild.textContent==='C'&&!seat.querySelector('.speech');
+                const u=document.createElement('div'),entry=(id,legal,fresh=false)=>({id,legal,fresh,html:legal?'<button data-card="'+id+'">'+id+'</button>':'<div>'+id+'</div>'});
+                run.syncUnoHand(u,[entry(1,false,true),entry(2,false,true),entry(3,true,true)]);const one=u.children[0],two=u.children[1],three=u.children[2];
+                run.syncUnoHand(u,[entry(1,false),entry(2,false),entry(3,true)]);const unoStable=u.children[0]===one&&u.children[1]===two&&u.children[2]===three;
+                run.syncUnoHand(u,[entry(2,false),entry(3,false),entry(4,true,true)]);const unoChange=u.children[0]===two&&u.children[1]!==three&&u.children[1].tagName==='DIV'&&u.children[2].dataset.card==='4'&&u.children.length===3;
+                return {pokerStable,pokerReveal,unoStable,unoChange};
+              }""")
+              print('DOM REUSE',result)
+              if not all(result.values()): failures.append(('DOM reuse',result))
               touch=browser.new_page(viewport={'width':390,'height':844},has_touch=True,is_mobile=True)
               touch.route('**/*',lambda r:r.continue_() if r.request.url.startswith('http://127.0.0.1:8765/') else r.abort())
               touch.goto('http://127.0.0.1:8765/index.html',wait_until='domcontentloaded')
