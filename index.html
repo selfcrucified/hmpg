@@ -8404,9 +8404,10 @@ window.forestAnimation = (() => {
      const selected=allowed&&j.enabled(),active=selected&&!document.hidden;
      if(j.active&&!active)j.clear();
      if(!selected&&j.allocated)release(j);
-     if(active)ensureSize(j);
      j.active=active;
    }
+   // Release outgoing theme buffers before allocating incoming ones.
+   for(const j of jobs)if(j.active)ensureSize(j);
    schedule();
  }
  function tick(now){raf=0;try{for(const j of jobs)if(j.active){try{j.draw(now);}catch(error){console.error("Animation layer failed",error);}}}finally{schedule();}}
@@ -9968,6 +9969,6 @@ start.onclick=()=>{unlock();silence();if(end){remaining=Math.max(0,end-Date.now(
 .sound-preview-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:4px 0;border-top:1px solid #ffffff20;white-space:nowrap}.sound-preview-row button{min-width:28px}.sound-ctl #soundPanel .fade-ctl{width:100%;margin:8px 0}
 #hmpgBuildVersion{position:fixed;left:50%;bottom:calc(4px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:3;color:var(--ink,#fff);opacity:.38;font:10px/1.2 system-ui,sans-serif;font-variant-numeric:tabular-nums;letter-spacing:.04em;white-space:nowrap;pointer-events:none;user-select:none;text-shadow:0 1px 3px #000}
 </style>
-<div id="hmpgBuildVersion" aria-label="Версия HMPG 2026.12.04.15">v2026.12.04.15</div>
+<div id="hmpgBuildVersion" aria-label="Версия HMPG 2026.12.04.16">v2026.12.04.16</div>
 </body>
 </html>
