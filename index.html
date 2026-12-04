@@ -5712,6 +5712,9 @@ body.theme5-active .fog{display:none!important}
       };
       const LAT = () => place().lat;
       const LON = () => place().lon;
+      const locationKey = () => LAT()+","+LON();
+      let weatherRequest = 0;
+      const currentRequest = req => req.id === weatherRequest && req.location === locationKey();
       const icons = {
         sun: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>',
         cloud: '<svg viewBox="0 0 24 24"><path d="M7 18h10a4 4 0 0 0 0-8 6 6 0 0 0-11.2-1.6A3.5 3.5 0 0 0 7 18z"/></svg>',
@@ -5828,7 +5831,8 @@ body.theme5-active .fog{display:none!important}
         ].join("\n");
         return { kind: car ? "car" : "moto", why };
       }
-      function paint(temp, desc, code, shift, wind) {
+      function paint(temp, desc, code, shift, wind, save = true) {
+        if (temp === null || temp === undefined || String(temp).trim() === "") return false;
         const n = Math.round(Number(temp));
         if (Number.isNaN(n) || n < -60 || n > 50) return false;
         const clean = String(desc || "погода").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim().toLowerCase();
@@ -5836,18 +5840,20 @@ body.theme5-active .fog{display:none!important}
         tempEl.textContent = `${n > 0 ? "+" : ""}${n}°`;
         iconEl.innerHTML = pickIcon(code || 0, clean);
         box.hidden = false;
-        try { localStorage.setItem("wd_weather", JSON.stringify({ t: n, d: clean, c: code || 0, s: shift || "", w: wind || 0, at: Date.now() })); } catch (_) {}
+        if (save) try { localStorage.setItem("wd_weather", JSON.stringify({ t: n, d: clean, c: code || 0, s: shift || "", w: wind || 0, at: Date.now(), location: locationKey() })); } catch (_) {}
         return true;
       }
-      function grab(url, ms) {
+      async function grab(url, ms) {
         const ctrl = new AbortController();
         const t = setTimeout(() => ctrl.abort(), ms);
-        return fetch(url, { signal: ctrl.signal, cache: "no-store" }).finally(() => clearTimeout(t));
+        try { return await fetch(url, { signal: ctrl.signal, cache: "no-store" }); }
+        finally { clearTimeout(t); }
       }
-      async function fromOpenMeteo() {
+      async function fromOpenMeteo(req) {
         const r = await grab(`https://api.open-meteo.com/v1/forecast?latitude=${LAT()}&longitude=${LON()}&current=temperature_2m,weather_code,wind_speed_10m&hourly=temperature_2m,weather_code,wind_speed_10m,precipitation&daily=sunrise,sunset&timezone=Europe%2FMoscow&forecast_days=2`, 7000);
         if (!r.ok) throw new Error("om");
         const d = await r.json();
+        if (!currentRequest(req)) return;
         if(d.daily?.sunrise?.[0] && d.daily?.sunset?.[0]) solar={day:d.daily.time[0],place:LAT()+","+LON(),rise:d.daily.sunrise[0].slice(11,16),set:d.daily.sunset[0].slice(11,16)};
         const shift = shiftsFromHours(d.hourly && d.hourly.time, d.hourly && d.hourly.weather_code);
         const ride = commuteFromHours(d.hourly);
@@ -5857,9 +5863,10 @@ body.theme5-active .fog{display:none!important}
         else setRide(badRide(d.current.weather_code, d.current.temperature_2m, d.current.wind_speed_10m, 0) ? "car" : "moto", `${head}\n\n${badRide(d.current.weather_code, d.current.temperature_2m, d.current.wind_speed_10m, 0) ? "Лучше на машине" : "Можно на мотоцикле"}`);
         if (!paint(d.current.temperature_2m, fromCode(d.current.weather_code), d.current.weather_code, shift, d.current.wind_speed_10m)) throw new Error("bad");
       }
-      async function fromWttr() {
+      async function fromWttr(req) {
         const r = await grab(`https://wttr.in/${LAT()},${LON()}?format=j1&lang=ru`, 7000);
         const raw = await r.text();
+        if (!currentRequest(req)) return;
         if (!r.ok || /<\/?[a-z]|\bhtml\b/i.test(raw)) throw new Error("wttr");
         const d = JSON.parse(raw);
         const cur = d.current_condition && d.current_condition[0];
@@ -5870,10 +5877,11 @@ body.theme5-active .fog{display:none!important}
         const car = badRide(0, cur.temp_C, wind, cur.precipMM) || /дожд|снег|туман|гроза/i.test(desc);
         setRide(car ? "car" : "moto", `${desc || "погода"}, ветер ${Math.round(wind)} м/с\n\n${car ? "Лучше на машине" : "Можно на мотоцикле"}`);
       }
-      async function fromMet() {
+      async function fromMet(req) {
         const r = await grab(`https://api.met.no/weatherapi/locationforecast/2.0/compact?lat=${LAT()}&lon=${LON()}`, 7000);
         if (!r.ok) throw new Error("met");
         const d = await r.json();
+        if (!currentRequest(req)) return;
         const first = (d.properties.timeseries || [])[0];
         if (!first) throw new Error("empty");
         const wind = first.data.instant.details.wind_speed;
@@ -5887,15 +5895,26 @@ body.theme5-active .fog{display:none!important}
       function showCached() {
         try {
           const saved = JSON.parse(localStorage.getItem("wd_weather") || "null");
-          if (!saved || Date.now() - saved.at > 12 * 3600 * 1000 || saved.p || saved.lat) return false;
-          return paint(saved.t, saved.d, saved.c, saved.s || "", saved.w || 0);
+          const age = saved ? Date.now() - saved.at : NaN;
+          if (!saved || saved.location !== locationKey() || !Number.isFinite(age) || age < 0 || age > 12 * 3600 * 1000) return false;
+          if (!paint(saved.t, saved.d, saved.c, saved.s || "", saved.w || 0, false)) return false;
+          const time = new Date(saved.at).toLocaleTimeString("ru-RU", {hour:"2-digit",minute:"2-digit",timeZone:"Europe/Moscow"});
+          setRide("car", saved.d + ", ветер " + Math.round(saved.w || 0) + " м/с\nПоследние данные: " + time);
+          return true;
         } catch (_) { return false; }
       }
       async function load() {
-        showCached();
-        try { await fromOpenMeteo(); return; } catch (_) {}
-        try { await fromWttr(); return; } catch (_) {}
-        try { await fromMet(); } catch (_) {}
+        const req = { id: ++weatherRequest, location: locationKey() };
+        if (!showCached()) {
+          box.hidden = true;
+          tempEl.textContent = "";
+          iconEl.innerHTML = "";
+          $("wxPanel").replaceChildren();
+        }
+        for (const provider of [fromOpenMeteo, fromWttr, fromMet]) {
+          if (!currentRequest(req)) return;
+          try { await provider(req); return; } catch (_) {}
+        }
       }
       load();
       setInterval(load, 60 * 1000);
@@ -9901,6 +9920,6 @@ start.onclick=()=>{unlock();silence();if(end){remaining=Math.max(0,end-Date.now(
 .sound-preview-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:4px 0;border-top:1px solid #ffffff20;white-space:nowrap}.sound-preview-row button{min-width:28px}.sound-ctl #soundPanel .fade-ctl{width:100%;margin:8px 0}
 #hmpgBuildVersion{position:fixed;left:50%;bottom:calc(4px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:3;color:var(--ink,#fff);opacity:.38;font:10px/1.2 system-ui,sans-serif;font-variant-numeric:tabular-nums;letter-spacing:.04em;white-space:nowrap;pointer-events:none;user-select:none;text-shadow:0 1px 3px #000}
 </style>
-<div id="hmpgBuildVersion" aria-label="Версия HMPG 2026.12.04.10">v2026.12.04.10</div>
+<div id="hmpgBuildVersion" aria-label="Версия HMPG 2026.12.04.11">v2026.12.04.11</div>
 </body>
 </html>
