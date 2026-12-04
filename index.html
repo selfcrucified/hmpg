@@ -4605,49 +4605,83 @@ body.theme5-active .fog{display:none!important}
       }
     }
     (function uavWidget() {
-      const box = $("uav");
-      const panel = $("uavPanel");
-      const pages = [
-        "https://bplaalert.ru/region/saint-petersburg",
-        "https://bplaalert.ru/region/leningrad-oblast"
-      ];
-      function read(html) {
-        const doc = new DOMParser().parseFromString(html, "text/html");
-        const status = (doc.querySelector(".rp-status")?.textContent || "").trim().toLowerCase();
-        if (!status) return null;
-        if (/отбой|спокойн|нет угроз|угроз[ыа]? нет|нет опасност|опасност[ьи] нет|не объявлен|не зафиксирован|отсутств|без угроз|снят|отмен/.test(status)) return {active:false};
-        if (/угроз|опасност|тревог/.test(status) && !/неизвест|недоступ|не подтверж|нет данных/.test(status)) return {active:true};
-        return null;
+      const box = $("uav"), panel = $("uavPanel");
+      const names = {"RU-SPE":"Санкт-Петербург","RU-LEN":"Ленинградская область"};
+      const key = "wd_uav_confirmed_v2";
+      const primary = "https://pulse.errata.page/api/alerts/?series=0&region=RU-LEN,RU-SPE";
+      const fallback = "https://raw.githubusercontent.com/selfcrucified/hmpg/hmpg-uav-feed/uav-status.json";
+      let saved = {}, busy = false, lastTry = 0, lastUpdated = 0, lastData = null;
+      try { saved = JSON.parse(localStorage.getItem(key) || "{}") || {}; } catch (_) {}
+      const stamp = v => typeof v === "string" ? Date.parse(v) : NaN;
+      const time = v => Number.isFinite(stamp(v)) ? new Date(v).toLocaleString("ru-RU",{timeZone:"Europe/Moscow",day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"})+" МСК" : "";
+      function parse(data, limit) {
+        const age = Date.now()-stamp(data?.updated);
+        if (data?.schema!==2 || !Number.isFinite(age) || age < -60000 || age > limit ||
+            !Array.isArray(data.sources) || !data.sources.length || data.unknown_regions?.length ||
+            !data.active || Array.isArray(data.active) || typeof data.active!=="object" ||
+            !data.cleared || Array.isArray(data.cleared) || typeof data.cleared!=="object") throw Error("Неполные или устаревшие данные");
+        return data;
       }
-      async function one(url) {
-        const fresh = url + "?t=" + Date.now();
-        const targets = [fresh, "https://api.allorigins.win/raw?url=" + encodeURIComponent(fresh), "https://corsproxy.io/?url=" + encodeURIComponent(fresh)];
-        const results = await Promise.all(targets.map(async target => {
-          const controller = new AbortController();
-          const timeout = setTimeout(() => controller.abort(), 7000);
-          try {
-            const r = await fetch(target, {cache:"no-store", signal:controller.signal});
-            return r.ok ? read(await r.text()) : null;
-          } catch (_) { return null; } finally { clearTimeout(timeout); }
-        }));
-        return results[0] || (results.filter(Boolean).some(x => x.active) && results.filter(Boolean).some(x => !x.active) ? null : results.find(Boolean)) || null;
-      }
-      let busy = false;
-      box.hidden = true;
-      async function load() {
-        if (busy) return;
-        busy = true;
+      async function get(url,limit) {
+        const c=new AbortController(), timer=setTimeout(()=>c.abort(),8000);
         try {
-          const hits = await Promise.all(pages.map(one));
-          const active = hits.some(h => h?.active === true);
-          box.hidden = !active;
-          box.dataset.status = active ? "alert" : hits.every(h => h?.active === false) ? "clear" : "unknown";
-          panel.textContent = active ? "Угроза атаки БПЛА. Следите за официальными сообщениями МЧС." : "";
-        } finally { busy = false; }
+          const response=await fetch(url,{cache:"no-store",signal:c.signal});
+          if(!response.ok) throw Error("HTTP "+response.status);
+          return parse(await response.json(),limit);
+        } finally { clearTimeout(timer); }
       }
-      window.refreshUav = load;
-      load();
-      setInterval(load, 60 * 1000);
+      function apply(data) {
+        if(stamp(data.updated)<lastUpdated) return;
+        lastUpdated=stamp(data.updated); lastData=data;
+        for (const id of Object.keys(names)) {
+          const a=data.active[id], clear=data.cleared[id];
+          const prev=saved[id], at=a?.last || a?.since;
+          if (a?.uav===true && Number.isFinite(stamp(at)) &&
+              (!prev || stamp(at)>=stamp(prev.at))) {
+            saved[id]={status:"alert",at,stale:a.stale===true};
+          } else if (Number.isFinite(stamp(clear)) &&
+                     (!prev || stamp(clear)>=stamp(prev.at)) && a?.uav!==true) {
+            saved[id]={status:"clear",at:clear};
+          }
+        }
+        try { localStorage.setItem(key,JSON.stringify(saved)); } catch (_) {}
+      }
+      function render() {
+        if(document.body.classList.contains("preview-on")) return;
+        const rows=[];
+        let live=false;
+        for(const id of Object.keys(names)) {
+          const prev=saved[id];
+          if(prev?.status!=="alert") continue;
+          const a=lastData?.active[id];
+          const fresh=lastData && Date.now()-lastUpdated<=180000 && a?.uav===true && a.stale!==true;
+          live ||= !!fresh;
+          rows.push(names[id]+": "+(fresh?"Опасность БПЛА":"Последняя угроза, актуальность не подтверждена")+" ("+time(prev.at)+")");
+        }
+        box.hidden=!rows.length;
+        box.dataset.status=live?"alert":rows.length?"stale":lastData && Date.now()-lastUpdated<=180000?"no-active":"unknown";
+        box.title=rows.length?rows.join(" / "):"";
+        panel.textContent=rows.length?rows.join("\n")+"\nИсточник: Пульс хаоса (errata.page). Проверяйте официальные оповещения МЧС.":"";
+        panel.style.whiteSpace="pre-line";
+      }
+      async function load() {
+        if(busy) return;
+        if(Date.now()-lastTry<55000){render();return;}
+        busy=true; lastTry=Date.now();
+        try {
+          let data;
+          try { data=await get(primary,180000); }
+          catch (_) { data=await get(fallback,1200000); }
+          apply(data);
+        } catch (_) { /* отсутствие связи не является отбоем */ }
+        finally { busy=false; render(); }
+      }
+      window.refreshUav=load;
+      render(); load();
+      setInterval(load,60000);
+      document.addEventListener("visibilitychange",()=>{if(!document.hidden)load();});
+      window.addEventListener("focus",load);
+      window.addEventListener("online",load);
     })();
     (function arrowHint() {
       const tab = document.querySelector(".menu-tab");
