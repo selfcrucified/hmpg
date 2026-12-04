@@ -1,0 +1,69 @@
+name: Canvas buffer regression
+on:
+  push:
+    branches: [canvas-regression-20261204]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, webkit]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - run: git show 7ec57c34fa81fd9d05e55934814dbff6c27fdcc2:index.html > baseline.html
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --no-package-lock playwright@1.51.1
+      - run: npx playwright install --with-deps ${{ matrix.engine }}
+      - name: Test themes and measure backing store sizes
+        env:
+          ENGINE: ${{ matrix.engine }}
+        run: |
+          node <<'JS'
+          const {chromium,webkit}=require('playwright'),http=require('http'),fs=require('fs'),path=require('path');
+          const types={'.html':'text/html; charset=utf-8','.webp':'image/webp','.woff2':'font/woff2','.svg':'image/svg+xml'};
+          const server=http.createServer((req,res)=>{const f=path.resolve('.'+new URL(req.url,'http://localhost').pathname);if(!f.startsWith(process.cwd()+'/')||!fs.existsSync(f)||!fs.statSync(f).isFile()){res.writeHead(404);return res.end()}res.setHeader('Content-Type',types[path.extname(f)]||'application/octet-stream');fs.createReadStream(f).pipe(res)});
+          (async()=>{
+            await new Promise(r=>server.listen(0,'127.0.0.1',r));
+            const origin='http://127.0.0.1:'+server.address().port,engine=process.env.ENGINE,browser=await ({chromium,webkit}[engine]).launch();
+            let pass=0,fail=0;const check=(name,v,d)=>{console.log((v?'PASS ':'FAIL ')+name+' '+JSON.stringify(d));v?pass++:fail++};
+            const themes=[['theme1',['darkNight']],['theme2',['sakuraPetals']],['theme3',['sunRays','leafCanvas','ambientAtmosphere']],['theme4',['forestSunlight','forestParticles','ambientAtmosphere']],['theme5',['winterSnow']],['theme6',['cityRain']]];
+            try{
+              for(const viewport of [{width:1440,height:900},{width:390,height:844}]){
+                const ctx=await browser.newContext({viewport,deviceScaleFactor:viewport.width<1000?3:1});
+                const p=await ctx.newPage(),errors=[];
+                p.on('pageerror',e=>errors.push(e.message));p.on('console',m=>{if(m.type()==='error'&&m.text().includes('Animation layer failed'))errors.push(m.text())});
+                await p.route('**/*',r=>r.request().url().startsWith(origin)?r.continue():r.fulfill({status:503,contentType:'application/json',headers:{'access-control-allow-origin':'*'},body:'{}'}));
+                const stats=()=>p.evaluate(()=>[...document.querySelectorAll('canvas')].map(c=>({id:c.id,w:c.width,h:c.height})));
+                await p.goto(origin+'/baseline.html');await p.waitForTimeout(500);const old=await stats(),oldBytes=old.reduce((a,c)=>a+4*c.w*c.h,0);
+                await p.goto(origin+'/index.html');await p.waitForTimeout(500);
+                for(const [theme,ids] of themes){
+                  await p.locator('[data-theme="'+theme+'"]').evaluate(e=>e.click());
+                  await p.waitForFunction(ids=>ids.every(id=>{const c=document.getElementById(id);if(c.width<=1||getComputedStyle(c).display==='none')return false;const data=c.getContext('2d').getImageData(0,0,c.width,c.height).data;for(let i=3;i<data.length;i+=4)if(data[i])return true;return false}),ids,{timeout:5000,polling:250}).catch(()=>{});
+                  const state=await stats();const bytes=state.reduce((a,c)=>a+4*c.w*c.h,0);
+                  const actual=state.filter(c=>c.w>1&&c.h>1).map(c=>c.id);
+                  const drawn=await p.evaluate(ids=>ids.every(id=>{const c=document.getElementById(id),d=c.getContext('2d').getImageData(0,0,c.width,c.height).data;for(let i=3;i<d.length;i+=4)if(d[i])return true;return false}),ids);
+                  check(engine+' '+viewport.width+' '+theme,drawn&&actual.length===ids.length&&ids.every(id=>actual.includes(id))&&bytes<oldBytes,{actual,drawn,oldBytes,bytes});
+                }
+                await p.evaluate(()=>document.body.classList.add('no-anim'));await p.waitForTimeout(200);
+                check(engine+' '+viewport.width+' effects off',(await stats()).every(c=>c.w===1&&c.h===1));
+                await p.evaluate(()=>document.body.classList.remove('no-anim'));await p.waitForTimeout(250);
+                check(engine+' '+viewport.width+' effects restored',(await stats()).filter(c=>c.w>1).map(c=>c.id).join()==='cityRain');
+                await p.setViewportSize({width:viewport.height,height:viewport.width});await p.waitForTimeout(400);
+                check(engine+' '+viewport.width+' orientation',(await stats()).filter(c=>c.w>1).length===1&&(await stats()).find(c=>c.id==='cityRain').w>1);
+                await p.emulateMedia({reducedMotion:'reduce'});await p.waitForTimeout(250);
+                check(engine+' '+viewport.width+' reduced motion',(await stats()).every(c=>c.w===1&&c.h===1));
+                check(engine+' '+viewport.width+' runtime',errors.length===0,errors);
+                await ctx.close();
+              }
+            }finally{await browser.close();server.close()}
+            console.log('RESULT '+engine+' '+pass+' passed '+fail+' failed');process.exitCode=fail?1:0;
+          })().catch(e=>{console.error(e);server.close();process.exitCode=1});
+          JS
