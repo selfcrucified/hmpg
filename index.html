@@ -5331,7 +5331,6 @@ body.theme5-active .fog{display:none!important}
     }
     $("bgPick").addEventListener("click", () => bgFile.click());
     $("bgReset").addEventListener("click", async () => {
-      try { localStorage.removeItem("wd_layout4"); } catch (_) {}
       if (window.resetActiveTheme && window.resetActiveTheme()) {
         startEl.value = "07:30";
         endEl.value = "16:00";
@@ -5417,19 +5416,40 @@ body.theme5-active .fog{display:none!important}
 
     const taskListEl = $("taskList");
     const taskInput = $("taskInput");
-    // Preserve malformed user data before falling back to an empty safe state.
-    function preserveCorruptValue(key, raw, reason) {
-      try {
-        const backupKey = key + "_recovery_backup";
-        if (localStorage.getItem(backupKey) === null) {
-          localStorage.setItem(backupKey, JSON.stringify({ savedAt: new Date().toISOString(), reason, raw }));
-        }
-      } catch (_) {}
+    // Preserve the first and latest corrupt records; never overwrite an unbacked original.
+    const protectedStorageKeys = new Set();
+    function readProtected(key) {
+      try { return localStorage.getItem(key); }
+      catch(error) { protectedStorageKeys.add(key); console.warn("Хранилище недоступно:",key,error); throw error; }
     }
-    let tasks = [];
+    function writeProtected(key,value) {
+      if(protectedStorageKeys.has(key))return false;
+      try{localStorage.setItem(key,value);return true}
+      catch(error){console.warn("Не удалось сохранить:",key,error);return false}
+    }
+    function removeProtected(key) {
+      if(protectedStorageKeys.has(key))return false;
+      try{localStorage.removeItem(key);return true}
+      catch(error){console.warn("Не удалось удалить:",key,error);return false}
+    }
+    function preserveCorruptValue(key, raw, reason) {
+      if(raw===null)return false;
+      try {
+        const backupKey=key+"_recovery_backup",previous=localStorage.getItem(backupKey);
+        if(previous!==null){try{if(JSON.parse(previous).raw===raw)return true}catch(_){}}
+        const target=previous===null?backupKey:backupKey+"_latest";
+        localStorage.setItem(target,JSON.stringify({savedAt:new Date().toISOString(),reason,raw}));
+        return true;
+      } catch(error) {
+        protectedStorageKeys.add(key);
+        console.warn("Повреждённая исходная запись защищена от перезаписи:",key,error);
+        return false;
+      }
+    }
+    let tasks = [], rawTasks = null, taskSaveFailed = false;
     try {
-      const rawTasks = localStorage.getItem("wd_tasks");
-      const parsedTasks = JSON.parse(rawTasks || "[]");
+      rawTasks = readProtected("wd_tasks");
+      const parsedTasks = JSON.parse(rawTasks ?? "[]");
       if (!Array.isArray(parsedTasks)) {
         preserveCorruptValue("wd_tasks", rawTasks, "Ожидался массив задач");
       } else {
@@ -5441,18 +5461,15 @@ body.theme5-active .fog{display:none!important}
         tasks = validTasks.map((item) => ({ text: item.text, done: item.done === true }));
       }
     } catch (error) {
-      const rawTasks = (() => { try { return localStorage.getItem("wd_tasks"); } catch (_) { return null; } })();
       preserveCorruptValue("wd_tasks", rawTasks, "Некорректный JSON задач");
       tasks = [];
     }
     function saveTasks() {
-      try {
-        localStorage.setItem("wd_tasks", JSON.stringify(tasks));
-        return true;
-      } catch (error) {
-        console.warn("Не удалось сохранить задачи. Изменения пока остаются только в текущей сессии:", error);
-        return false;
-      }
+      const ok=writeProtected("wd_tasks",JSON.stringify(tasks));
+      taskInput.title=ok?"":"Заметки не сохранены: изменения только в текущей вкладке";
+      if(!ok&&!taskSaveFailed)alert("Не удалось сохранить заметки. Изменения останутся только в этой вкладке до её закрытия или перезагрузки.");
+      taskSaveFailed=!ok;
+      return ok;
     }
     function renderTasks() {
       taskListEl.innerHTML = "";
@@ -6633,7 +6650,9 @@ body.theme5-active .fog{display:none!important}
         };
       }
       function save() {
-        try { localStorage.setItem("wd_layout4", JSON.stringify(pct)); } catch (_) {}
+        const ok=writeProtected("wd_layout4",JSON.stringify(pct));
+        const control=$("layoutOn");if(control)control.title=ok?"":"Координаты не сохранены";
+        return ok;
       }
       function applyFromPct() {
         const w = window.innerWidth;
@@ -6659,18 +6678,10 @@ body.theme5-active .fog{display:none!important}
         let raw = null;
         let data = null;
         try {
-          raw = localStorage.getItem("wd_layout4");
-          data = JSON.parse(raw || "null");
+          raw = readProtected("wd_layout4");
+          data = JSON.parse(raw ?? "null");
         } catch (error) {
-          try {
-            if (raw !== null && localStorage.getItem("wd_layout4_recovery_backup") === null) {
-              localStorage.setItem("wd_layout4_recovery_backup", JSON.stringify({
-                savedAt: new Date().toISOString(),
-                reason: "Некорректный JSON расположения виджетов",
-                raw
-              }));
-            }
-          } catch (_) {}
+          preserveCorruptValue("wd_layout4",raw,"Некорректный JSON расположения виджетов");
           return false;
         }
         if (data === null) return false;
@@ -6694,17 +6705,7 @@ body.theme5-active .fog{display:none!important}
             if (valid[key].x !== point.x || valid[key].y !== point.y) rejected = true;
           });
         }
-        if (rejected) {
-          try {
-            if (localStorage.getItem("wd_layout4_recovery_backup") === null) {
-              localStorage.setItem("wd_layout4_recovery_backup", JSON.stringify({
-                savedAt: new Date().toISOString(),
-                reason: "Часть координат расположения виджетов повреждена или неизвестна",
-                raw
-              }));
-            }
-          } catch (_) {}
-        }
+        if(rejected)preserveCorruptValue("wd_layout4",raw,"Часть координат расположения виджетов повреждена или неизвестна");
 
         if (!valid.pageTimer) valid.pageTimer = {...defaultPercentPositions.pageTimer};
         for (const id of ["pk","bj","dm","uno"]) {
@@ -6716,7 +6717,7 @@ body.theme5-active .fog{display:none!important}
         return true;
       }
       function resetLayout() {
-        try { localStorage.removeItem("wd_layout4"); localStorage.removeItem("wd_layout3"); localStorage.removeItem("wd_layout"); } catch (_) {}
+        for(const key of ["wd_layout4","wd_layout3","wd_layout"])removeProtected(key);
         Object.keys(pct).forEach((k) => delete pct[k]);
         targets.forEach((t) => {
           t.el.classList.remove("drag-item", "dragging");
@@ -6811,7 +6812,7 @@ body.theme5-active .fog{display:none!important}
       let bank = 1000;
       let pkBank = 1000;
       try {
-        const rawPokerBank = localStorage.getItem("wd_poker_bank");
+        const rawPokerBank = readProtected("wd_poker_bank");
         const storedPokerBank = JSON.parse(rawPokerBank === null ? "1000" : rawPokerBank);
         if (Number.isFinite(storedPokerBank) && storedPokerBank >= 0) pkBank = storedPokerBank;
         else if (rawPokerBank !== null) preserveCorruptValue("wd_poker_bank", rawPokerBank, "Некорректный покерный баланс");
@@ -6821,7 +6822,7 @@ body.theme5-active .fog{display:none!important}
         pkBank = 1000;
       }
       function savePokerBank() {
-        try { localStorage.setItem("wd_poker_bank", String(pkBank)); return true; }
+        try { return writeProtected("wd_poker_bank",String(pkBank)); }
         catch (error) { console.warn("Не удалось сохранить покерный стек:", error); return false; }
       }
       // Epoch invalidates every in-flight Blackjack sequence when the casino is reset.
@@ -6833,7 +6834,7 @@ body.theme5-active .fog{display:none!important}
         });
       }
       try {
-        const rawBank = localStorage.getItem("wd_casino");
+        const rawBank = readProtected("wd_casino");
         const storedBank = JSON.parse(rawBank === null ? "1000" : rawBank);
         if (Number.isFinite(storedBank) && storedBank >= 0) bank = storedBank;
         else if (rawBank !== null) preserveCorruptValue("wd_casino", rawBank, "Некорректный игровой баланс");
@@ -6843,8 +6844,7 @@ body.theme5-active .fog{display:none!important}
       }
       function saveBank() {
         try {
-          localStorage.setItem("wd_casino", String(bank));
-          return true;
+          return writeProtected("wd_casino",String(bank));
         } catch (error) {
           console.warn("Не удалось сохранить игровой баланс. Изменения пока остаются только в текущей сессии:", error);
           return false;
@@ -8796,7 +8796,7 @@ window.forestAnimation = (() => {
     const key = THEME_PREFIX + id;
     let raw = null;
     try {
-      raw = localStorage.getItem(key);
+      raw = readProtected(key);
       if (raw === null) return null;
       const data = JSON.parse(raw);
       if (!data || typeof data !== "object" || Array.isArray(data)) {
@@ -8831,14 +8831,16 @@ window.forestAnimation = (() => {
   }
 
   function writePreset(id, settings) {
-    localStorage.setItem(THEME_PREFIX + id, JSON.stringify(settings));
+    return writeProtected(THEME_PREFIX + id,JSON.stringify(settings));
   }
 
+  let selectedThemeId=null;
   function activeTheme() {
-    const id = localStorage.getItem(ACTIVE_KEY);
-    if (Object.prototype.hasOwnProperty.call(THEME_DEFINITIONS, id)) return id;
-    if (id !== null) preserveCorruptValue(ACTIVE_KEY, id, "Неизвестная активная тема");
-    return "theme1";
+    if(selectedThemeId!==null)return selectedThemeId;
+    let id=null;try{id=readProtected(ACTIVE_KEY)}catch(_){}
+    if(Object.prototype.hasOwnProperty.call(THEME_DEFINITIONS,id))return selectedThemeId=id;
+    if(id!==null)preserveCorruptValue(ACTIVE_KEY,id,"Неизвестная активная тема");
+    return selectedThemeId="theme1";
   }
 
   function paintMenu() {
@@ -8874,7 +8876,8 @@ window.forestAnimation = (() => {
     }
     if (!initial && window.useThemeWallpaper) window.useThemeWallpaper();
     definition.apply(preset);
-    localStorage.setItem(ACTIVE_KEY, id);
+    selectedThemeId=id;
+    writeProtected(ACTIVE_KEY,id);
     paintMenu();
     themeRoot.classList.remove("open");
     themeButton.setAttribute("aria-expanded", "false");
@@ -8915,8 +8918,8 @@ window.forestAnimation = (() => {
     }
     if (window.useThemeWallpaper) window.useThemeWallpaper();
     definition.apply(defaults);
-    writePreset(id, defaults);
-    localStorage.setItem(ACTIVE_KEY, id);
+    const saved=writePreset(id,defaults), activeSaved=writeProtected(ACTIVE_KEY,id);
+    if(!saved||!activeSaved)alert("Не удалось сохранить сброс темы. Изменения действуют только в текущей вкладке.");
     paintMenu();
     updatePetalVisibility();
     return true;
@@ -8951,8 +8954,7 @@ window.forestAnimation = (() => {
     const id = activeTheme();
     const settings = currentThemeSettings();
     try {
-      writePreset(id, settings);
-      localStorage.setItem(ACTIVE_KEY, id);
+      if(!writePreset(id,settings)||!writeProtected(ACTIVE_KEY,id))throw Error("Хранилище недоступно или запись защищена");
       paintMenu();
       const previous = saveButton.textContent;
       saveButton.textContent = "ГОТОВО";
@@ -10051,6 +10053,6 @@ start.onclick=()=>{unlock();silence();if(end){remaining=Math.max(0,end-Date.now(
 .sound-preview-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:4px 0;border-top:1px solid #ffffff20;white-space:nowrap}.sound-preview-row button{min-width:28px}.sound-ctl #soundPanel .fade-ctl{width:100%;margin:8px 0}
 #hmpgBuildVersion{position:fixed;left:50%;bottom:calc(4px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:3;color:var(--ink,#fff);opacity:.38;font:10px/1.2 system-ui,sans-serif;font-variant-numeric:tabular-nums;letter-spacing:.04em;white-space:nowrap;pointer-events:none;user-select:none;text-shadow:0 1px 3px #000}
 </style>
-<div id="hmpgBuildVersion" aria-label="Версия HMPG 2026.12.04.27">v2026.12.04.27</div>
+<div id="hmpgBuildVersion" aria-label="Версия HMPG 2026.12.04.28">v2026.12.04.28</div>
 </body>
 </html>
