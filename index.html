@@ -9892,19 +9892,45 @@ function dmFit(cells,w,h){
  const u=Math.max(.25,Math.min(29,(w-8)/cols,(h-8)/rows));
  return {u,ox:(w-cols*u)/2-minX*u,oy:(h-rows*u)/2-minY*u};
 }
-// Display-only compact serpentine. The ordered chain and legal moves are unchanged.
-function dmPackedLayout(count,w,h){
+// Display-only horizontal serpentine. The ordered chain and legal moves are unchanged.
+function dmPackedLayout(tiles,w,h){
  let best=null;
- for(let perRow=1;perRow<=count;perRow++){
-  const slots=[];let x=1,y=0,dir=1;
-  while(slots.length<count){
-   for(let i=0;i<perRow&&slots.length<count;i++){
-    slots.push([[x,y],[x+dir,y]]);x+=2*dir;
+ // Keep doubles perpendicular and leave clearance between adjacent rows.
+ for(let span=5;span<=tiles.length*2+2;span++){
+  let slots=[],occupied=[],dir=1,down=false,rowY=0,previous=null;
+  function next(t,dx,dy){
+   const dbl=t.a===t.b;let c=[0,0];
+   if(previous){
+    const [a,b]=previous.cells;
+    const end=previous.dbl?[(a[0]+b[0])/2+dx*Math.abs(b[0]-a[0])*.5,(a[1]+b[1])/2+dy*Math.abs(b[1]-a[1])*.5]:b;
+    c=[end[0]+dx,end[1]+dy];
    }
-   if(slots.length<count){slots.push([[x,y],[x,y+1]]);y++;dir=-dir;x+=dir;}
+   const cells=dbl?[[c[0]+dy*.5,c[1]-dx*.5],[c[0]-dy*.5,c[1]+dx*.5]]:[c,[c[0]+dx,c[1]+dy]];
+   if(cells.some(a=>occupied.some(b=>Math.abs(a[0]-b[0])<.999&&Math.abs(a[1]-b[1])<.999)))return null;
+   return {cells,dbl};
   }
-  const fit=dmFit(slots.flat(),w,h);
-  if(!best||fit.u>best.fit.u+.00001)best={slots,fit};
+  for(const t of tiles){
+   let p;
+   if(!previous)p=next(t,1,0);
+   else if(!down){
+    p=next(t,dir,0);
+    if(!p||p.cells.some(c=>c[0]<-1||c[0]>span)){p=next(t,0,1);down=true;}
+   }else{
+    p=next(t,-dir,0);
+    if(p&&p.cells.every(c=>c[1]>=rowY+2.5)){
+     dir=-dir;down=false;rowY=p.cells.reduce((sum,c)=>sum+c[1],0)/2;
+    }else p=next(t,0,1);
+   }
+   if(!p)break;
+   slots.push(p.cells);occupied.push(...p.cells);previous=p;
+  }
+  if(slots.length!==tiles.length)continue;
+  const fit=dmFit(occupied,w,h);
+  const xs=occupied.map(c=>c[0]),ys=occupied.map(c=>c[1]);
+  const width=Math.max(...xs)-Math.min(...xs)+1,height=Math.max(...ys)-Math.min(...ys)+1;
+  const useX=width*fit.u/w,useY=height*fit.u/h;
+  const score=fit.u*(.86+.14*useX)-Math.max(0,useY-useX)*1.8;
+  if(!best||score>best.score)best={slots,fit,score};
  }
  return best;
 }
@@ -9921,8 +9947,8 @@ function board(){
  if(!cells.length){el.innerHTML='';dmAnimSeen.delete('table');return;}
  let fit=dmFit(cells,w,h);
  if(chain.length&&fit.u<23){
-  const packed=dmPackedLayout(chain.length+2,w,h);
-  if(packed.fit.u>fit.u*1.08){
+  const packed=dmPackedLayout([{a:-1,b:-2},...layout,{a:-1,b:-2}],w,h);
+  if(packed&&packed.fit.u>fit.u*1.08){
    fit=packed.fit;
    display=layout.map((p,i)=>({...p,cells:packed.slots[i+1]}));
    opts=opts.map(p=>({...p,cells:packed.slots[p.side==='left'?0:packed.slots.length-1]}));
