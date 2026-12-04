@@ -4615,6 +4615,40 @@ body.theme5-active .fog{display:none!important}
     })();
 
     const $ = (id) => document.getElementById(id);
+    // Background refreshes are optional; explicit refreshes still run immediately.
+    // Keep only one current request per widget/region and resume stale feeds on return.
+    function scheduleWidgetRefresh(load, interval, key = () => "") {
+      let active = null, lastKey = null, lastStart = -Infinity;
+      function refresh() {
+        const k = key();
+        if (active && active.key === k) return active.promise;
+        const job = {key:k, promise:null};
+        active = job; lastKey = k; lastStart = Date.now();
+        job.promise = Promise.resolve().then(load).catch(() => {}).finally(() => {
+          if (active === job) active = null;
+        });
+        return job.promise;
+      }
+      function periodic() { if (!document.hidden) refresh(); }
+      function resume() {
+        if (!document.hidden && (key() !== lastKey || Date.now()-lastStart >= interval)) refresh();
+      }
+      setInterval(periodic, interval);
+      document.addEventListener("visibilitychange", resume);
+      window.addEventListener("online", periodic);
+      refresh();
+      return refresh;
+    }
+    // Include response-body consumption in the deadline, not just headers.
+    async function fetchWidgetData(url, format = "json", timeout = 10000) {
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), timeout);
+      try {
+        const response = await fetch(url, {cache:"no-store", signal:ctrl.signal});
+        if (!response.ok) throw new Error("HTTP " + response.status);
+        return await response[format]();
+      } finally { clearTimeout(timer); }
+    }
     const startEl = $("start");
     const endEl = $("end");
     const breakStartEl = $("breakStart");
@@ -5544,7 +5578,9 @@ body.theme5-active .fog{display:none!important}
         panel.textContent = hint || (n >= 7 ? "Серьёзные пробки" : n >= 4 ? "Местами затруднения" : "Дороги свободны");
         box.hidden = false;
       }
+      let request = 0;
       async function load() {
+        const token = ++request;
         const id = ($("jamRegion") && $("jamRegion").value) || "38";
         const cacheKey = "wd_jam2_" + id;
         try {
@@ -5556,37 +5592,30 @@ body.theme5-active .fog{display:none!important}
         } catch (_) {}
         const url = "https://jam.api.2gis.com/meta?reg=" + encodeURIComponent(id) + "&time&score";
         try {
-          const r = await fetch(url, { cache: "no-store" });
-          if (!r.ok) { box.hidden = true; return; }
-          const data = await r.json();
+          const data = await fetchWidgetData(url);
+          if (token !== request || id !== (($("jamRegion") && $("jamRegion").value) || "38")) return;
           const row = Array.isArray(data) ? (data.find((x) => String(x.id) === String(id)) || data[0]) : null;
           if (!row || row.score == null) { box.hidden = true; return; }
           const level = Number(row.score);
           const hint = level >= 7 ? "Серьёзные пробки" : level >= 4 ? "Местами затруднения" : "Дороги свободны";
           localStorage.setItem(cacheKey, JSON.stringify({ level, hint, at: Date.now() }));
           paint(level, hint);
-        } catch (_) { box.hidden = true; }
+        } catch (_) { if (token === request && id === (($("jamRegion") && $("jamRegion").value) || "38")) box.hidden = true; }
       }
-      window.refreshJam = load;
-      load();
-      setInterval(load, 60 * 1000);
+      window.refreshJam = scheduleWidgetRefresh(load, 60 * 1000, () => ($("jamRegion") && $("jamRegion").value) || "38");
     })();
     (function fxWidget() {
       const el = $("fx");
       async function load() {
         try {
-          const r = await fetch("https://www.cbr-xml-daily.ru/daily_json.js");
-          if (!r.ok) return;
-          const data = await r.json();
+          const data = await fetchWidgetData("https://www.cbr-xml-daily.ru/daily_json.js");
           const usd = data.Valute.USD.Value;
           const eur = data.Valute.EUR.Value;
           $("fxUsd").textContent = `$ ${usd.toFixed(1)}`;
           $("fxEur").textContent = `€ ${eur.toFixed(1)}`;
         } catch (_) {}
       }
-      window.refreshFx = load;
-      load();
-      setInterval(load, 30 * 60 * 1000);
+      window.refreshFx = scheduleWidgetRefresh(load, 30 * 60 * 1000);
     })();
 
     (function fitPops() {
@@ -5856,16 +5885,8 @@ body.theme5-active .fog{display:none!important}
         if (save) try { localStorage.setItem("wd_weather", JSON.stringify({ t: n, d: clean, c: code || 0, s: shift || "", w: wind || 0, at: Date.now(), location: locationKey() })); } catch (_) {}
         return true;
       }
-      async function grab(url, ms) {
-        const ctrl = new AbortController();
-        const t = setTimeout(() => ctrl.abort(), ms);
-        try { return await fetch(url, { signal: ctrl.signal, cache: "no-store" }); }
-        finally { clearTimeout(t); }
-      }
       async function fromOpenMeteo(req) {
-        const r = await grab(`https://api.open-meteo.com/v1/forecast?latitude=${LAT()}&longitude=${LON()}&current=temperature_2m,weather_code,wind_speed_10m&hourly=temperature_2m,weather_code,wind_speed_10m,precipitation&daily=sunrise,sunset&timezone=Europe%2FMoscow&forecast_days=2`, 7000);
-        if (!r.ok) throw new Error("om");
-        const d = await r.json();
+        const d = await fetchWidgetData(`https://api.open-meteo.com/v1/forecast?latitude=${LAT()}&longitude=${LON()}&current=temperature_2m,weather_code,wind_speed_10m&hourly=temperature_2m,weather_code,wind_speed_10m,precipitation&daily=sunrise,sunset&timezone=Europe%2FMoscow&forecast_days=2`, "json", 7000);
         if (!currentRequest(req)) return;
         if(d.daily?.sunrise?.[0] && d.daily?.sunset?.[0]) solar={day:d.daily.time[0],place:LAT()+","+LON(),rise:d.daily.sunrise[0].slice(11,16),set:d.daily.sunset[0].slice(11,16)};
         const shift = shiftsFromHours(d.hourly && d.hourly.time, d.hourly && d.hourly.weather_code);
@@ -5877,10 +5898,9 @@ body.theme5-active .fog{display:none!important}
         if (!paint(d.current.temperature_2m, fromCode(d.current.weather_code), d.current.weather_code, shift, d.current.wind_speed_10m)) throw new Error("bad");
       }
       async function fromWttr(req) {
-        const r = await grab(`https://wttr.in/${LAT()},${LON()}?format=j1&lang=ru`, 7000);
-        const raw = await r.text();
+        const raw = await fetchWidgetData(`https://wttr.in/${LAT()},${LON()}?format=j1&lang=ru`, "text", 7000);
         if (!currentRequest(req)) return;
-        if (!r.ok || /<\/?[a-z]|\bhtml\b/i.test(raw)) throw new Error("wttr");
+        if (/<\/?[a-z]|\bhtml\b/i.test(raw)) throw new Error("wttr");
         const d = JSON.parse(raw);
         const cur = d.current_condition && d.current_condition[0];
         if (!cur) throw new Error("empty");
@@ -5891,9 +5911,7 @@ body.theme5-active .fog{display:none!important}
         setRide(car ? "car" : "moto", `${desc || "погода"}, ветер ${Math.round(wind)} м/с\n\n${car ? "Лучше на машине" : "Можно на мотоцикле"}`);
       }
       async function fromMet(req) {
-        const r = await grab(`https://api.met.no/weatherapi/locationforecast/2.0/compact?lat=${LAT()}&lon=${LON()}`, 7000);
-        if (!r.ok) throw new Error("met");
-        const d = await r.json();
+        const d = await fetchWidgetData(`https://api.met.no/weatherapi/locationforecast/2.0/compact?lat=${LAT()}&lon=${LON()}`, "json", 7000);
         if (!currentRequest(req)) return;
         const first = (d.properties.timeseries || [])[0];
         if (!first) throw new Error("empty");
@@ -5929,9 +5947,7 @@ body.theme5-active .fog{display:none!important}
           try { await provider(req); return; } catch (_) {}
         }
       }
-      load();
-      setInterval(load, 60 * 1000);
-      window.refreshWeather = load;
+      window.refreshWeather = scheduleWidgetRefresh(load, 60 * 1000, locationKey);
     })();
 
     function pinSport(box) {
@@ -6117,17 +6133,13 @@ body.theme5-active .fog{display:none!important}
         const now = Math.floor(Date.now() / 1000);
         const url = `https://khl.api.webcaster.pro/api/khl_mobile/events_v2.json?q[start_at_gt_time_from_unixtime]=${now - 42 * 3600}&q[start_at_lt_time_from_unixtime]=${now + 42 * 3600}&order_direction=asc`;
         try {
-          const r = await fetch(url, { cache: "no-store" });
-          if (!r.ok) return;
-          const rows = pick(await r.json());
+          const rows = pick(await fetchWidgetData(url));
           if (!rows.length) return;
           localStorage.setItem("wd_khl", JSON.stringify({ rows, at: Date.now() }));
           paint(rows);
         } catch (_) {}
       }
-      window.refreshKhl = load;
-      load();
-      setInterval(load, 60 * 1000);
+      window.refreshKhl = scheduleWidgetRefresh(load, 60 * 1000);
     })();
 
     (function oneWidget() {
@@ -6271,9 +6283,7 @@ body.theme5-active .fog{display:none!important}
         return rows.slice(0, 6);
       }
       async function raw(url) {
-        const r = await fetch(`https://api.allorigins.win/raw?url=${encodeURIComponent(url)}`);
-        if (!r.ok) throw new Error("bad");
-        return r.text();
+        return fetchWidgetData(`https://api.allorigins.win/raw?url=${encodeURIComponent(url)}`, "text");
       }
       async function load() {
         try {
@@ -6291,7 +6301,7 @@ body.theme5-active .fog{display:none!important}
             let results = "";
             if (id) {
               try {
-                const meta = await fetch(`https://www.onefc.com/wp-json/public/v2/events/${id}`).then((r) => r.json());
+                const meta = await fetchWidgetData(`https://www.onefc.com/wp-json/public/v2/events/${id}`);
                 if (meta.utc_start) at = meta.utc_start * 1000;
                 results = meta.live_results || "";
               } catch (_) {}
@@ -6303,9 +6313,7 @@ body.theme5-active .fog{display:none!important}
           paint(rows.sort((a, b) => a.at - b.at));
         } catch (_) {}
       }
-      window.refreshOne = load;
-      load();
-      setInterval(load, 60 * 1000);
+      window.refreshOne = scheduleWidgetRefresh(load, 60 * 1000);
     })();
 
     tick();
@@ -9967,7 +9975,7 @@ start.onclick=()=>{unlock();silence();if(end){remaining=Math.max(0,end-Date.now(
  const fuels=[['АИ-92','ai92',/92/],['АИ-95','ai95',/95/],['АИ-98','ai98',/98/],['АИ-100','ai100',/(?:аи[ -]*100|бензин[^,;]*\b100\b)/i],['ДТ','dt',/дизель/i]];
  const norm=x=>String(x||'').toLowerCase().replace(/ё/g,'е').replace(/[–—−]/g,'-');
  const valid=v=>typeof v==='number'&&Number.isFinite(v)&&v>=20&&v<=300;
- async function get(url){const r=await fetch(url,{signal:AbortSignal.timeout(10000),cache:'no-store'});if(!r.ok)throw Error(r.status);return r.json();}
+ async function get(url){return fetchWidgetData(url);}
  async function ros(i){const region=norm(regions[i]);const api='https://roschart.ru/api/';const found=await get(api+'catalog?limit=15&q='+encodeURIComponent('средние потребительские цены бензин'));const items=(found.items||[]).filter(x=>/цен/i.test(x.title||'')&&!/индекс/i.test(x.title||''));
  for(const item of items.slice(0,3)){const d=(await get(api+'dataset/'+encodeURIComponent(item.ds_id))).dataset;if(!d||!Array.isArray(d.periods)||!Array.isArray(d.series))continue;const out={};for(const [name,code,pattern] of fuels){for(const row of d.series){const label=norm([row.label,row.row,row.col].join(' '));if(!label.includes(region)||!pattern.test(label)||!Array.isArray(row.values))continue;for(let j=row.values.length-1;j>=0;j--){if(valid(row.values[j])){out[code]={price:row.values[j],date:String(d.periods[j])};break;}}if(out[code])break;}}if(Object.keys(out).length)return {source:'ros',out,at:Date.now()};}throw Error('no matching rows');}
  async function backup(i){const [lat,lon]=coords[i], dy=.09, dx=.09/Math.cos(lat*Math.PI/180);const d=await get('https://gde-benzin.ru/api/stations?bbox='+[lat-dy,lon-dx,lat+dy,lon+dx].join(','));if(d.truncated||!Array.isArray(d.stations))throw Error('incomplete');const out={};for(const [name,code] of fuels){const prices=d.stations.map(s=>s.prices?.[code]).filter(p=>p&&valid(p.price)&&Number.isFinite(p.freshness_seconds)&&p.freshness_seconds>=0&&p.freshness_seconds<=86400);if(prices.length)out[code]={price:prices.reduce((a,p)=>a+p.price,0)/prices.length,n:prices.length};}if(!Object.keys(out).length)throw Error('no fresh prices');return {source:'stations',out,at:Date.now()};}
@@ -9975,7 +9983,7 @@ start.onclick=()=>{unlock();silence();if(end){remaining=Math.max(0,end-Date.now(
  function paint(i,d,failed=false){if(i!==pick.selectedIndex)return;const rows=fuels.flatMap(([name,code])=>{const v=d?.out?.[code];return valid(v?.price)?[name.replace('АИ-','')+' - '+v.price.toFixed(2).replace('.',',')+' ₽']:[];});text.textContent=rows.join('\n');$('fuelBlock').hidden=!rows.length;text.title=rows.length?(d.source==='stations'?'Среднее по АЗС · Где бензин':'Средние цены Росстата · Roschart')+(d.out.ai100?.source==='stations'?' · 100: среднее по АЗС':'')+(failed?' · сохранённые данные':''):'';}
 
  async function load(){const i=pick.selectedIndex;if(i<0||!coords[i])return;const key='wd_fuel_v2_'+i;let cached;try{cached=JSON.parse(localStorage.getItem(key)||'null');}catch(_){} if(active===i)return;const token=++seq;active=i;paint(i,cached);if(cached&&Date.now()-cached.at<21600000||attempts[i]&&Date.now()-attempts[i]<1800000){active=-1;return;}attempts[i]=Date.now();try{let d;try{d=await ros(i);if(!d.out.ai100){try{const extra=await backup(i);if(extra.out.ai100)d.out.ai100={...extra.out.ai100,source:'stations'};}catch(_){}}}catch(_){d=await backup(i);}if(token!==seq)return;try{localStorage.setItem(key,JSON.stringify(d));}catch(_){}paint(i,d);}catch(_){if(token===seq)paint(i,cached,true);}finally{if(token===seq)active=-1;}}
- pick.addEventListener('change',load);$('jam').addEventListener('mouseenter',load);setTimeout(load,1500);setInterval(load,21600000);
+ pick.addEventListener('change',load);$('jam').addEventListener('mouseenter',load);setTimeout(load,1500);setInterval(()=>{if(!document.hidden)load()},21600000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)load()});
 })();
 </script>
 <style>
@@ -9984,6 +9992,6 @@ start.onclick=()=>{unlock();silence();if(end){remaining=Math.max(0,end-Date.now(
 .sound-preview-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:4px 0;border-top:1px solid #ffffff20;white-space:nowrap}.sound-preview-row button{min-width:28px}.sound-ctl #soundPanel .fade-ctl{width:100%;margin:8px 0}
 #hmpgBuildVersion{position:fixed;left:50%;bottom:calc(4px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:3;color:var(--ink,#fff);opacity:.38;font:10px/1.2 system-ui,sans-serif;font-variant-numeric:tabular-nums;letter-spacing:.04em;white-space:nowrap;pointer-events:none;user-select:none;text-shadow:0 1px 3px #000}
 </style>
-<div id="hmpgBuildVersion" aria-label="Версия HMPG 2026.12.04.13">v2026.12.04.13</div>
+<div id="hmpgBuildVersion" aria-label="Версия HMPG 2026.12.04.14">v2026.12.04.14</div>
 </body>
 </html>
