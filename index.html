@@ -10236,12 +10236,13 @@ start.onclick=()=>{unlock();silence();if(end){remaining=Math.max(0,end-Date.now(
 .sound-preview-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:4px 0;border-top:1px solid #ffffff20;white-space:nowrap}.sound-preview-row button{min-width:28px}.sound-ctl #soundPanel .fade-ctl{width:100%;margin:8px 0}
 #hmpgBuildVersion{position:fixed;left:50%;bottom:calc(4px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:3;color:var(--ink,#fff);opacity:.38;font:10px/1.2 system-ui,sans-serif;font-variant-numeric:tabular-nums;letter-spacing:.04em;white-space:nowrap;pointer-events:none;user-select:none;text-shadow:0 1px 3px #000}
 </style>
-<div id="hmpgBuildVersion" aria-label="Версия HMPG 2026.12.04.37">v2026.12.04.37</div>
+<div id="hmpgBuildVersion" aria-label="Версия HMPG 2026.12.04.38">v2026.12.04.38</div>
 <style id="compact-dashboard">
 #compactDashboard{display:none}
 body.compact-hmpg #compactDashboard{position:fixed;inset:0;z-index:4;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;gap:clamp(10px,2.5vh,22px);overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;padding:calc(42px + env(safe-area-inset-top,0px)) max(12px,env(safe-area-inset-right,0px)) calc(30px + env(safe-area-inset-bottom,0px)) max(12px,env(safe-area-inset-left,0px));scrollbar-width:thin}
 #compactDashboard .compact-group{box-sizing:border-box;width:min(100%,640px);min-width:0;flex:none;display:flex;justify-content:center;align-items:center;flex-wrap:wrap;gap:12px 18px}
 #compactDashboard .compact-clock{flex-direction:column;gap:8px}
+body.compact-hmpg #compactDashboard .compact-clock{opacity:var(--ui-opacity,1)}
 body.compact-hmpg #compactDashboard :is(#clock,#date,.floor,#browserSearch,#favoriteLinks,.task-hot,.wx-wrap,#jam,#fx,#cal,#pageTimer,#uav,#khl,#one,#pk,#bj,#dm,#uno){position:relative!important;inset:auto!important;transform:none!important;margin:0!important;z-index:auto!important;min-width:0!important;max-width:100%!important}
 body.compact-hmpg #clock{font-size:clamp(44px,20vw,132px)!important;line-height:1!important;letter-spacing:0!important}
 body.compact-hmpg #date{font-size:clamp(15px,4.6vw,25px)!important;text-align:center;white-space:normal!important}
