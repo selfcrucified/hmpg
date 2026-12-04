@@ -4028,6 +4028,7 @@ body.drag-on:not(.no-dm) #dm > .dm-tab,body.grid-visible .dm-tab,body.grid-activ
 
 </style>
 <style>
+
 #dmPanel{box-sizing:border-box;width:min(900px,calc(100vw - 24px));height:min(800px,calc(100dvh - 24px));max-width:calc(100vw - 24px);max-height:calc(100dvh - 24px);padding:clamp(8px,1.8vw,18px);color:#fff;z-index:2147483647!important}
 #dmPanel .dm-head{position:absolute;top:0;left:0;right:0;height:24px;min-height:24px;z-index:8;pointer-events:none}#dmPanel .dm-head strong{font-size:12px}#dmPanel .dm-subtitle{display:none}#dmPanel #dmClose{pointer-events:auto;padding:2px 8px;background:#292d30;border-color:#cdd4da40;color:white}
 #dmPanel .dm-wood{width:100%;box-sizing:border-box;margin:0;flex:1;border:1px solid #cdd4da40;border-radius:14px;min-height:0}
@@ -4040,19 +4041,24 @@ body.drag-on:not(.no-dm) #dm > .dm-tab,body.grid-visible .dm-tab,body.grid-activ
 #dmPanel .dm-chain .dm-tile{position:absolute;display:flex;flex-direction:row;transform-origin:center;overflow:hidden;margin:0}#dmPanel .dm-chain .dm-half{width:50%;height:100%}#dmPanel .dm-chain .dm-pips{width:75%;height:75%}#dmPanel .dm-chain .dm-pip{width:17%;height:17%}
 #dmPanel .dm-chain .dm-target{position:absolute;box-sizing:border-box;border:2px dashed #e7eec9;border-radius:5px;background:#f4f9c326;box-shadow:0 0 9px #e7ff8b88;cursor:pointer;z-index:3;padding:0}#dmPanel .dm-chain .dm-target:hover{background:#e7ff8b66;border-style:solid}#dmPanel .dm-hand .dm-tile.chosen{outline:2px solid #fff;transform:translateY(-4px)}
 @media(max-width:600px){#dmPanel{padding:7px}#dmPanel .dm-center{left:20%;right:20%;top:27%;height:47%}#dmPanel .casino-actions{flex-basis:48px;min-height:48px}#dmPanel .casino-actions .act{width:112px;height:40px}#dmPanel .casino-bar{font-size:9px}#dmPanel .dm-seat .npc-name{font-size:10px}}
-</style><style>#dmPanel .dm-bazaar{position:absolute;left:3%;bottom:3%;z-index:3;display:flex;flex-direction:column;gap:5px;color:#e9dfce;font-size:11px;letter-spacing:1px;pointer-events:none;text-shadow:0 1px 3px #000}#dmPanel .dm-bazaar>div{display:grid;grid-template-columns:repeat(4,12px);gap:3px;min-height:40px}#dmPanel .dm-bazaar .dm-back{width:12px;height:22px;display:block}#dmPanel .dm-bazaar.drawing{animation:dmBazaarFlash .65s ease-out}@keyframes dmBazaarFlash{0%{filter:drop-shadow(0 0 8px #fff0b0)}100%{filter:none}}</style><style>#dmPanel .dm-actions{position:relative;display:grid;grid-template-columns:1fr 1fr 1fr;align-items:center;width:100%}#dmPanel .dm-actions .main{display:flex;justify-content:center;align-items:center}#dmPanel .dm-player-tools{display:flex;gap:5px;align-items:center}#dmPanel .dm-player-tools .side-btn{width:auto;min-width:0;height:28px;min-height:28px;padding:4px 8px;font-size:10px;white-space:nowrap}#dmPanel .dm-actions .act{width:112px;height:44px;min-height:44px}#dmPanel #dmPass{background:#ff7a7a}#dmPanel #dmPass:disabled{opacity:.35;box-shadow:none;cursor:default}#dmPanel [hidden]{display:none!important}</style><style>
+
+#dmPanel .dm-bazaar{position:absolute;left:3%;bottom:3%;z-index:3;display:flex;flex-direction:column;gap:5px;color:#e9dfce;font-size:11px;letter-spacing:1px;pointer-events:none;text-shadow:0 1px 3px #000}#dmPanel .dm-bazaar>div{display:grid;grid-template-columns:repeat(4,12px);gap:3px;min-height:40px}#dmPanel .dm-bazaar .dm-back{width:12px;height:22px;display:block}#dmPanel .dm-bazaar.drawing{animation:dmBazaarFlash .65s ease-out}@keyframes dmBazaarFlash{0%{filter:drop-shadow(0 0 8px #fff0b0)}100%{filter:none}}
+#dmPanel .dm-actions{position:relative;display:grid;grid-template-columns:1fr 1fr 1fr;align-items:center;width:100%}#dmPanel .dm-actions .main{display:flex;justify-content:center;align-items:center}#dmPanel .dm-player-tools{display:flex;gap:5px;align-items:center}#dmPanel .dm-player-tools .side-btn{width:auto;min-width:0;height:28px;min-height:28px;padding:4px 8px;font-size:10px;white-space:nowrap}#dmPanel .dm-actions .act{width:112px;height:44px;min-height:44px}#dmPanel #dmPass{background:#ff7a7a}#dmPanel #dmPass:disabled{opacity:.35;box-shadow:none;cursor:default}#dmPanel [hidden]{display:none!important}
+
 #dmPanel .dm-seat.top{top:43px}
 #dmPanel .dm-seat.top .dm-speech{top:-2px;left:50%;transform:translate(-50%,-100%)}
 #dmPanel .table-name{font-family:"Oswald",sans-serif;font-weight:800;font-size:clamp(64px,10vw,140px);letter-spacing:.1em;color:rgba(255,255,255,.1)}
 #dmPanel .dm-player-tools .side-btn,#dmPanel #dmNext{background:linear-gradient(180deg,#686e72,#393e42)!important;border:1px solid rgba(225,230,234,.38)!important;color:#f0f1f2!important;box-shadow:inset 0 1px 2px rgba(255,255,255,.25),inset 0 -3px 5px rgba(0,0,0,.25),0 2px 5px rgba(0,0,0,.3)!important}
-</style><style>#dmPanel .dm-seat.dm-flash-win .dm-avatar{animation:dmGlowPass 1.3s ease-out}#dmPanel .dm-player.dm-player-win .dm-name,#dmPanel .dm-player.dm-player-win .dm-hand{animation:dmPlayerWin 1.6s ease-out}@keyframes dmPlayerWin{0%,100%{filter:none}35%{filter:drop-shadow(0 0 9px #73f8a2) drop-shadow(0 0 18px #46dd87)}}</style>
-<style>#dmFelt.flash-win{animation:flashWin .7s ease}#dmFelt.flash-lose{animation:flashLose .7s ease}#dmPanel .dm-seat.dm-flash-win .dm-avatar,#dmPanel .dm-player.dm-player-win .dm-name,#dmPanel .dm-player.dm-player-win .dm-hand{animation:none}</style><style>
+
+#dmPanel .dm-seat.dm-flash-win .dm-avatar{animation:dmGlowPass 1.3s ease-out}#dmPanel .dm-player.dm-player-win .dm-name,#dmPanel .dm-player.dm-player-win .dm-hand{animation:dmPlayerWin 1.6s ease-out}@keyframes dmPlayerWin{0%,100%{filter:none}35%{filter:drop-shadow(0 0 9px #73f8a2) drop-shadow(0 0 18px #46dd87)}}
+#dmFelt.flash-win{animation:flashWin .7s ease}#dmFelt.flash-lose{animation:flashLose .7s ease}#dmPanel .dm-seat.dm-flash-win .dm-avatar,#dmPanel .dm-player.dm-player-win .dm-name,#dmPanel .dm-player.dm-player-win .dm-hand{animation:none}
+
 #dmPanel .dm-tile{border:0;background:none;overflow:visible;box-shadow:none;border-radius:4px}
 #dmPanel .dm-tile .dm-vector{display:block;width:100%;height:100%;flex:1 1 auto;overflow:visible;shape-rendering:geometricPrecision;pointer-events:none}
 #dmPanel .dm-chain .dm-tile{overflow:visible;box-shadow:none;filter:none}
 #dmPanel .dm-hand .dm-tile.selectable{outline:1px solid #f5dc9b;box-shadow:0 0 8px #ffda7b66}
-</style>
-<style>
+
+
 #dmPanel #dmNext:not([hidden]){display:flex!important;align-items:center!important;justify-content:center!important;text-align:center!important;padding:0 5px!important;line-height:1.1!important}
 #dmPanel .dm-seat .npc-name{font-family:inherit;font-size:12px;font-weight:600;letter-spacing:.05em;color:#f0e6d3;text-shadow:0 2px 4px #000;text-transform:none;margin-bottom:2px}
 #dmPanel .dm-seat .dm-speech{box-sizing:border-box;width:max-content;min-width:0;max-width:min(145px,35vw);white-space:normal;overflow-wrap:anywhere;line-height:1.2;text-align:center;font-size:10px;letter-spacing:normal;padding:5px 8px;z-index:30;background:#17191aee;border:1px solid #ffffff35;color:#f0e6d3;box-shadow:0 2px 5px #0006;animation:none;top:0;transform:translateY(-100%)}
@@ -4062,6 +4068,7 @@ body.drag-on:not(.no-dm) #dm > .dm-tab,body.grid-visible .dm-tab,body.grid-activ
 #pkFelt,#bjFelt{background-color:#174c38!important;background-image:radial-gradient(ellipse at 50% 35%,#ffffff12,transparent 65%,#0005),url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22180%22%20height%3D%22180%22%3E%3Cfilter%20id%3D%22n%22%3E%3CfeTurbulence%20type%3D%22fractalNoise%22%20baseFrequency%3D%22.85%22%20numOctaves%3D%223%22%20stitchTiles%3D%22stitch%22%2F%3E%3CfeColorMatrix%20type%3D%22saturate%22%20values%3D%220%22%2F%3E%3C%2Ffilter%3E%3Crect%20width%3D%22100%25%22%20height%3D%22100%25%22%20filter%3D%22url%28%23n%29%22%20opacity%3D%22.27%22%2F%3E%3C%2Fsvg%3E")!important;background-size:100% 100%,180px 180px!important;border:8px solid #183e2e!important;border-radius:14px!important;box-sizing:border-box;box-shadow:inset 0 0 0 1px #7caa8a,inset 0 0 28px #0005;opacity:1!important}
 #bjFelt{background-color:#21486d!important;border-color:#183653!important;box-shadow:inset 0 0 0 1px #779bbd,inset 0 0 28px #0005}
 @media(max-width:600px){#dmPanel .dm-seat .npc-name{font-size:10px}#dmPanel .dm-seat.top{top:48px}#dmFelt,#pkFelt,#bjFelt{border-width:5px!important}}
+
 </style>
 <style id="casino-ui-shared">
 :is(#pkPanel,#bjPanel,#dmPanel){--casino-text:#f0e6d3;--casino-neutral:rgba(255,255,255,.4);--casino-win:#7dff7a;--casino-lose:#ff7a7a;--casino-radius:14px;box-sizing:border-box;width:min(900px,calc(100vw - 24px));height:min(800px,calc(100dvh - 24px));max-width:calc(100vw - 24px);max-height:calc(100dvh - 24px);padding:clamp(8px,1.8vw,18px);font-family:Montserrat,Arial,sans-serif;color:#fff;}
@@ -9832,16 +9839,17 @@ $('unoHand').onclick=e=>{let b=e.target.closest('[data-card]');if(b&&turn===0&&!
 #unoPanel #unoHand .unoCard{border-width:0!important}#unoPanel .unoCard:before{display:none!important}
 @media(max-width:600px){#unoPanel #unoActions .main button{flex:1 1 0!important;width:auto!important;max-width:none!important;height:40px!important;min-height:40px!important;font-size:10px!important;padding:0 3px!important}#unoPanel #unoActions>div:not(.main) button{font-size:8px!important;height:24px!important;min-height:24px!important;padding:3px 5px!important}}
 </style><style>
+
 #unoPanel #unoMark{z-index:0;overflow:visible;isolation:isolate}
-#unoPanel #unoDirection{position:absolute;left:50%;right:auto;top:50%;width:150%;height:auto;overflow:visible;transform:translate(-50%,-50%);color:inherit;pointer-events:none;filter:none;text-shadow:none;z-index:-1}
-#unoDirectionRing{transform-origin:170px 100px}
+#unoPanel #unoDirection{position:absolute;left:50%;right:auto;top:50%;overflow:visible;transform:translate(-50%,-50%);pointer-events:none;text-shadow:none;z-index:-1}
 #unoDirection.counterclockwise #unoDirectionRing{transform:scaleX(-1)}
 #unoPanel #unoDirection.reverseFlash{animation:unoRingFlash .35s ease-out}
 @keyframes unoRingFlash{0%{color:#ffffff90;filter:drop-shadow(0 0 5px #ffffff55)}100%{color:inherit;filter:none}}
-</style><style>
-#unoPanel #unoDirection{width:clamp(150px, 36cqh, 300px);max-width:none;height:auto;aspect-ratio:1;opacity:1;transition:opacity 100ms linear;animation:none!important;filter:none!important}
-#unoPanel #unoDirection.ringFade{opacity:0}
+
+
+#unoPanel #unoDirection{height:auto;aspect-ratio:1;transition:opacity 100ms linear;animation:none!important;filter:none!important}
 #unoDirectionRing{transform-origin:150px 150px}
+
 </style><style id="uno-ring-clearance">
 #unoPanel #unoMark{color:#ffffff20!important;font-size:clamp(36px,7cqw,90px);white-space:nowrap}
 #unoPanel #unoDirection{width:180%;max-width:none;opacity:.48; color:#fff;}
