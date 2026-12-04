@@ -4618,12 +4618,21 @@ body.theme5-active .fog{display:none!important}
     // Background refreshes are optional; explicit refreshes still run immediately.
     // Keep only one current request per widget/region and resume stale feeds on return.
     function scheduleWidgetRefresh(load, interval, key = () => "") {
-      let active = null, lastKey = null, lastStart = -Infinity;
+      let active = null, lastKey = null, lastStart = -Infinity, timer = 0;
+      function disarm() { if (timer) clearTimeout(timer); timer = 0; }
+      function arm(delay) {
+        disarm();
+        if (!document.hidden) timer = setTimeout(() => { timer = 0; periodic(); }, delay);
+      }
       function refresh() {
         const k = key();
-        if (active && active.key === k) return active.promise;
+        if (active && active.key === k) {
+          if (!timer) arm(interval);
+          return active.promise;
+        }
         const job = {key:k, promise:null};
         active = job; lastKey = k; lastStart = Date.now();
+        arm(interval);
         job.promise = Promise.resolve().then(load).catch(() => {}).finally(() => {
           if (active === job) active = null;
         });
@@ -4631,12 +4640,14 @@ body.theme5-active .fog{display:none!important}
       }
       function periodic() { if (!document.hidden) refresh(); }
       function resume() {
-        if (!document.hidden && (key() !== lastKey || Date.now()-lastStart >= interval)) refresh();
+        if (document.hidden) { disarm(); return; }
+        const elapsed = Date.now()-lastStart;
+        if (key() !== lastKey || elapsed >= interval) refresh();
+        else arm(Math.max(1, interval-elapsed));
       }
-      setInterval(periodic, interval);
       document.addEventListener("visibilitychange", resume);
       window.addEventListener("online", periodic);
-      refresh();
+      resume();
       return refresh;
     }
     // Include response-body consumption in the deadline, not just headers.
@@ -4841,6 +4852,7 @@ body.theme5-active .fog{display:none!important}
       $("colorGVal").textContent = String(g);
       $("colorBVal").textContent = String(b);
     }
+    function setTextIfChanged(el, text) { if (el.textContent !== text) el.textContent = text; }
     function setFloorMsg(mode, leftMs) {
       floorEl.classList.toggle("show-msg", mode !== "off");
       leftWarnEl.classList.toggle("last", mode === "last" || (mode === "before" && leftMs <= 60 * 60 * 1000));
@@ -4850,18 +4862,18 @@ body.theme5-active .fog{display:none!important}
       leftWarnEl.classList.toggle("before", mode === "before");
       if (mode === "before") {
         const total = Math.max(0, Math.ceil(leftMs / 60000));
-        leftWarnEl.textContent = total >= 60
+        setTextIfChanged(leftWarnEl, total >= 60
           ? `НАЧАЛО РАБОТЫ ЧЕРЕЗ ${Math.floor(total / 60)} Ч ${total % 60} МИН`
-          : `НАЧАЛО РАБОТЫ ЧЕРЕЗ ${total} МИН`;
+          : `НАЧАЛО РАБОТЫ ЧЕРЕЗ ${total} МИН`);
       }
       if (mode === "clock") {
         const total = Math.max(0, Math.floor(leftMs / 60000));
-        leftWarnEl.textContent = `${remainVerb(Math.floor(total / 60), total % 60)} ${Math.floor(total / 60)} Ч ${total % 60} МИН`;
+        setTextIfChanged(leftWarnEl, `${remainVerb(Math.floor(total / 60), total % 60)} ${Math.floor(total / 60)} Ч ${total % 60} МИН`);
       }
-      if (mode === "last") leftWarnEl.textContent = `${remainVerb(0, Math.max(0, Math.ceil(leftMs / 60000)))} ${Math.max(0, Math.ceil(leftMs / 60000))} МИН`;
-      if (mode === "home") leftWarnEl.textContent = "ПОРА ДОМОЙ";
-      if (mode === "offday") leftWarnEl.textContent = "ВЫХОДНОЙ";
-      if (mode === "break") leftWarnEl.textContent = "ПЕРЕРЫВ";
+      if (mode === "last") setTextIfChanged(leftWarnEl, `${remainVerb(0, Math.max(0, Math.ceil(leftMs / 60000)))} ${Math.max(0, Math.ceil(leftMs / 60000))} МИН`);
+      if (mode === "home") setTextIfChanged(leftWarnEl, "ПОРА ДОМОЙ");
+      if (mode === "offday") setTextIfChanged(leftWarnEl, "ВЫХОДНОЙ");
+      if (mode === "break") setTextIfChanged(leftWarnEl, "ПЕРЕРЫВ");
     }
     function hmToMin(val) {
       if (!val || !val.includes(":")) return null;
@@ -5042,32 +5054,32 @@ body.theme5-active .fog{display:none!important}
     }
     function tick() {
       const now = new Date();
-      hhEl.textContent = pad(now.getHours());
-      mmEl.textContent = pad(now.getMinutes());
-      dateEl.textContent = prettyDate(now);
+      setTextIfChanged(hhEl, pad(now.getHours()));
+      setTextIfChanged(mmEl, pad(now.getMinutes()));
+      setTextIfChanged(dateEl, prettyDate(now));
       if (now.getDay() === 0 || now.getDay() === 6) {
-        pctEl.textContent = "";
+        setTextIfChanged(pctEl, "");
         barEl.style.width = "0%";
         barEl.classList.remove("done");
         setFloorMsg("offday");
         return;
       }
       if (!startEl.value || !endEl.value) {
-        pctEl.textContent = "";
+        setTextIfChanged(pctEl, "");
         setFloorMsg("off");
         return;
       }
       const { start, end } = bounds();
       pingShift(now, start, end);
       if (now < start) {
-        pctEl.textContent = "0%";
+        setTextIfChanged(pctEl, "0%");
         barEl.style.width = "0%";
         barEl.classList.remove("done");
         setFloorMsg("before", start - now);
         return;
       }
       if (now >= end) {
-        pctEl.textContent = "100%";
+        setTextIfChanged(pctEl, "100%");
         barEl.style.width = "100%";
         barEl.classList.add("done");
         setFloorMsg("home");
@@ -5075,7 +5087,7 @@ body.theme5-active .fog{display:none!important}
       }
       const leftMs = end - now;
       const pct = Math.min(100, Math.max(0, ((now - start) / (end - start)) * 100));
-      pctEl.textContent = `${Math.round(pct)}%`;
+      setTextIfChanged(pctEl, `${Math.round(pct)}%`);
       if (isLunch(now)) setFloorMsg("break");
       else if (leftMs <= 60 * 60 * 1000) setFloorMsg("last", leftMs);
       else setFloorMsg("clock", leftMs);
@@ -9969,6 +9981,6 @@ start.onclick=()=>{unlock();silence();if(end){remaining=Math.max(0,end-Date.now(
 .sound-preview-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:4px 0;border-top:1px solid #ffffff20;white-space:nowrap}.sound-preview-row button{min-width:28px}.sound-ctl #soundPanel .fade-ctl{width:100%;margin:8px 0}
 #hmpgBuildVersion{position:fixed;left:50%;bottom:calc(4px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:3;color:var(--ink,#fff);opacity:.38;font:10px/1.2 system-ui,sans-serif;font-variant-numeric:tabular-nums;letter-spacing:.04em;white-space:nowrap;pointer-events:none;user-select:none;text-shadow:0 1px 3px #000}
 </style>
-<div id="hmpgBuildVersion" aria-label="Версия HMPG 2026.12.04.16">v2026.12.04.16</div>
+<div id="hmpgBuildVersion" aria-label="Версия HMPG 2026.12.04.17">v2026.12.04.17</div>
 </body>
 </html>
