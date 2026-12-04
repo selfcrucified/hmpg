@@ -5550,14 +5550,14 @@ body.theme5-active .fog{display:none!important}
         snap.uavHidden = $("uav").hidden;
         snap.uavPanel = $("uavPanel").textContent;
         snap.khlHidden = $("khl").hidden;
-        snap.khl = $("khlList").innerHTML;
+        snap.khl = [...$("khlList").childNodes].map(node=>node.cloneNode(true));
         snap.oneHidden = $("one").hidden;
-        snap.one = $("oneList").innerHTML;
+        snap.one = [...$("oneList").childNodes].map(node=>node.cloneNode(true));
         snap.fxU = $("fxUsd").textContent;
         snap.fxE = $("fxEur").textContent;
         snap.wxPanel = $("wxPanel").textContent;
         snap.wTemp = $("wTemp").textContent;
-        snap.wIcon = $("wIcon").innerHTML;
+        snap.wIcon = [...$("wIcon").childNodes].map(node=>node.cloneNode(true));
         snap.wAlert = $("wAlert").textContent;
         snap.wAlertHidden = $("wAlert").hidden;
         snap.leftWarn = $("leftWarn").textContent;
@@ -5614,7 +5614,7 @@ body.theme5-active .fog{display:none!important}
         document.body.classList.remove("preview-on");
         if (snap.wxHidden != null) $("weather").hidden = snap.wxHidden;
         if (snap.wTemp != null) $("wTemp").textContent = snap.wTemp;
-        if (snap.wIcon != null) $("wIcon").innerHTML = snap.wIcon;
+        if (snap.wIcon != null) $("wIcon").replaceChildren(...snap.wIcon);
         if (snap.wAlert != null) $("wAlert").textContent = snap.wAlert;
         if (snap.wAlertHidden != null) $("wAlert").hidden = snap.wAlertHidden;
         if (snap.wxPanel != null) $("wxPanel").textContent = snap.wxPanel;
@@ -5625,9 +5625,9 @@ body.theme5-active .fog{display:none!important}
         if (snap.uavHidden != null) $("uav").hidden = snap.uavHidden;
         if (snap.uavPanel != null) $("uavPanel").textContent = snap.uavPanel;
         if (snap.khlHidden != null) $("khl").hidden = snap.khlHidden;
-        if (snap.khl != null) $("khlList").innerHTML = snap.khl;
+        if (snap.khl != null) $("khlList").replaceChildren(...snap.khl);
         if (snap.oneHidden != null) $("one").hidden = snap.oneHidden;
-        if (snap.one != null) $("oneList").innerHTML = snap.one;
+        if (snap.one != null) $("oneList").replaceChildren(...snap.one);
         if (snap.fxU != null) $("fxUsd").textContent = snap.fxU;
         if (snap.fxE != null) $("fxEur").textContent = snap.fxE;
         if (snap.leftWarn != null) $("leftWarn").textContent = snap.leftWarn;
@@ -6091,6 +6091,35 @@ body.theme5-active .fog{display:none!important}
       panel.style.transform = "translate(-50%, -50%)";
     }
 
+    // Treat remote feeds and their cached copies as untrusted input.
+    function safeSportLink(value,kind){
+      if(typeof value!=="string")return null;
+      try{
+        const u=new URL(value);
+        if(u.protocol!=="https:"||u.username||u.password||u.port)return null;
+        if(kind==="one"&&u.hostname==="www.onefc.com"&&/^\/events\/one-[a-z0-9-]+\/$/.test(u.pathname))return u.origin+u.pathname;
+        if(kind==="khl"&&u.hostname==="www.khl.ru"&&/^\/game\/\d+\/$/.test(u.pathname))return u.origin+u.pathname;
+      }catch(_){}
+      return null;
+    }
+    function safeSportImage(value){
+      if(typeof value!=="string"||!value.trim())return null;
+      try{
+        const u=new URL(value);
+        if((u.protocol==="https:"||u.protocol==="http:")&&!u.username&&!u.password)return u.href;
+      }catch(_){}
+      return null;
+    }
+    function setSportImage(img,value){
+      const url=safeSportImage(value);
+      img.referrerPolicy="no-referrer";
+      if(url)img.src=url;else img.removeAttribute("src");
+    }
+    function safeSportRows(rows,kind){
+      if(!Array.isArray(rows))return [];
+      return rows.filter(g=>g&&typeof g.a==="string"&&typeof g.b==="string"&&typeof g.day==="string"&&
+        (kind==="one"?safeSportLink(g.href,"one"): /^\d+$/.test(String(g.id)))).slice(0,200);
+    }
     (function khlWidget() {
       const box = $("khl");
       const list = $("khlList");
@@ -6110,7 +6139,7 @@ body.theme5-active .fog{display:none!important}
         const wrap = document.createElement("span");
         wrap.className = "side";
         const img = document.createElement("img");
-        img.src = logo;
+        setSportImage(img,logo);
         img.alt = name;
         const nm = document.createElement("span");
         nm.className = "nm";
@@ -6141,7 +6170,8 @@ body.theme5-active .fog{display:none!important}
         vrange.value = String(list.scrollTop);
       }, { passive: false });
       function paint(rows) {
-        list.innerHTML = "";
+        rows=safeSportRows(rows,"khl");
+        list.replaceChildren();
         const order = ["вчера", "сегодня", "завтра"];
         const groups = order.map((name) => rows.filter((g) => g.day === name)).filter((g) => g.length);
         if (!groups.length) { box.hidden = true; return; }
@@ -6154,17 +6184,19 @@ body.theme5-active .fog{display:none!important}
           col.append(h);
           games.forEach((g) => {
             const a = document.createElement("a");
-            a.href = `https://www.khl.ru/game/${g.id}/`;
+            const href=safeSportLink(`https://www.khl.ru/game/${g.id}/`,"khl");
+            if(!href)return;
+            a.href=href;
             a.target = "_blank";
             a.rel = "noopener";
             if (g.state === "in_progress") a.classList.add("onair");
             const imgA = document.createElement("img");
             imgA.className = "ia";
-            imgA.src = g.aLogo;
+            setSportImage(imgA,g.aLogo);
             imgA.alt = g.a;
             const imgB = document.createElement("img");
             imgB.className = "ib";
-            imgB.src = g.bLogo;
+            setSportImage(imgB,g.bLogo);
             imgB.alt = g.b;
             const dash = document.createElement("span");
             dash.className = "dash";
@@ -6215,9 +6247,10 @@ body.theme5-active .fog{display:none!important}
       }
       function pick(events) {
         const byId = new Map();
+        if(!Array.isArray(events))return [];
         events.forEach((row) => {
-          const e = row.event || row;
-          if (!e.team_a || !e.team_b || !e.khl_id) return;
+          const e = row?.event || row;
+          if (!e?.team_a || !e.team_b || !/^\d+$/.test(String(e.khl_id)) || !Number.isFinite(Number(e.start_at))) return;
           if (e.type_id !== 24 && e.type_id !== 18 && e.type_id !== 2) return;
           const prev = byId.get(e.khl_id);
           if (!prev || (e.score && e.score !== "0:0" && prev.score === "0:0")) byId.set(e.khl_id, e);
@@ -6317,7 +6350,8 @@ body.theme5-active .fog{display:none!important}
         return `${Number(parts.find((p) => p.type === "day").value)} ${months[Number(parts.find((p) => p.type === "month").value) - 1]}`;
       }
       function paint(rows) {
-        list.innerHTML = "";
+        rows=safeSportRows(rows,"one");
+        list.replaceChildren();
         const groups = [];
         rows.forEach((g) => {
           let col = groups.find((c) => c.day === g.day);
@@ -6334,17 +6368,19 @@ body.theme5-active .fog{display:none!important}
           col.append(h);
           group.games.forEach((g) => {
             const a = document.createElement("a");
-            a.href = g.href;
+            const href=safeSportLink(g.href,"one");
+            if(!href)return;
+            a.href=href;
             a.target = "_blank";
             a.rel = "noopener";
             if (g.live) a.classList.add("onair");
             const imgA = document.createElement("img");
             imgA.className = "ia";
-            imgA.src = g.aLogo;
+            setSportImage(imgA,g.aLogo);
             imgA.alt = g.a;
             const imgB = document.createElement("img");
             imgB.className = "ib";
-            imgB.src = g.bLogo;
+            setSportImage(imgB,g.bLogo);
             imgB.alt = g.b;
             const dash = document.createElement("span");
             dash.className = "dash";
@@ -6375,7 +6411,7 @@ body.theme5-active .fog{display:none!important}
       }
       function fightsFrom(html, href, at, results) {
         const imgs = [...html.matchAll(/<img[^>]+src="(https:\/\/cdn\.onefc\.com\/wp-content\/uploads\/[^"]+avatar[^"]+)"/g)].map((m) => m[1]);
-        const names = [...html.matchAll(/\/athletes\/([^/"']+)\//g)].map((m) => m[1]);
+        const names = [...html.matchAll(/\/athletes\/([a-z0-9-]{1,100})\//gi)].map((m) => m[1]);
         const uniq = [];
         names.forEach((n) => { if (!uniq.includes(n)) uniq.push(n); });
         const rows = [];
@@ -9501,7 +9537,7 @@ body:has(.favorite-editor:not([hidden])) ,body:has(.favorite-manager:not([hidden
         duckduckgo: 'https://duckduckgo.com/?q=',
         brave: 'https://search.brave.com/search?q='
       };
-      window.location.href = (endpoints[engine] || endpoints.google) + encodeURIComponent(query);
+      window.location.href = (Object.hasOwn(endpoints,engine)?endpoints[engine]:endpoints.google) + encodeURIComponent(query);
     });
     // On a fresh tab, printable typing goes to search until the user interacts
     // elsewhere. No initial focus: the search remains invisible until approached
@@ -10092,6 +10128,6 @@ start.onclick=()=>{unlock();silence();if(end){remaining=Math.max(0,end-Date.now(
 .sound-preview-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:4px 0;border-top:1px solid #ffffff20;white-space:nowrap}.sound-preview-row button{min-width:28px}.sound-ctl #soundPanel .fade-ctl{width:100%;margin:8px 0}
 #hmpgBuildVersion{position:fixed;left:50%;bottom:calc(4px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:3;color:var(--ink,#fff);opacity:.38;font:10px/1.2 system-ui,sans-serif;font-variant-numeric:tabular-nums;letter-spacing:.04em;white-space:nowrap;pointer-events:none;user-select:none;text-shadow:0 1px 3px #000}
 </style>
-<div id="hmpgBuildVersion" aria-label="Версия HMPG 2026.12.04.30">v2026.12.04.30</div>
+<div id="hmpgBuildVersion" aria-label="Версия HMPG 2026.12.04.31">v2026.12.04.31</div>
 </body>
 </html>
