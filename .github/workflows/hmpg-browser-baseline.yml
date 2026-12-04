@@ -98,13 +98,16 @@ jobs:
                  if(b>6)vertices.push(stack.pop());else{used.add(Math.min(a,b)*7+Math.max(a,b));stack.push(b);}}
                 const tiles=vertices.slice(1).map((b,i)=>({a:vertices[i],b,id:Math.min(vertices[i],b)*7+Math.max(vertices[i],b)}));
                 for(const t of tiles.slice(0,count)){const p=candidates(t).find(p=>p.side==='right');if(!p)throw Error('fixture chain '+chain.length);layout.push({...p,id:t.id});chain.push({id:t.id,a:p.a,b:p.b});}
-                hands=[tiles.slice(count),[],[],[]];selected=hands[0][0]||null;hovered=selected;dmBoardKey=null;
+                hands=[tiles.slice(count,count+(count===7?21:7)),[],[],[]];selected=hands[0][0]||null;hovered=selected;dmBoardKey=null;
                 open();render();return {count:chain.length,remaining:hands[0].length,legal:selected?candidates(selected).length:0};
               };`;
               const testSource=source.replace(marker,seam+'\n'+marker);
-              const dp=await context.newPage();dp.on('pageerror',e=>report.errors.push(e.message));
+              await context.close();
+              const dc=await browser.newContext({viewport:{width:1920,height:1080}});
+              await dc.route('**/*',r=>r.request().url().startsWith(origin)?r.continue():r.abort());
+              const dp=await dc.newPage();dp.on('pageerror',e=>report.errors.push(e.message));
               await dp.route(origin+'/?domino-test=1',r=>r.fulfill({status:200,contentType:'text/html; charset=utf-8',body:testSource}));
-              await dp.goto(origin+'/?domino-test=1',{waitUntil:'load'});await dp.waitForTimeout(1000);
+              await dp.goto(origin+'/?domino-test=1',{waitUntil:'domcontentloaded'});await dp.waitForTimeout(1000);
               report.domino=[];
               for(const [w,h] of [[1920,1080],[1280,720],[800,500],[844,390],[390,844],[360,640]]){
                 await dp.setViewportSize({width:w,height:h});await dp.waitForTimeout(250);
@@ -122,8 +125,7 @@ jobs:
                   report.domino.push({w,h,n,fixture,...state});check('domino '+w+'x'+h+' '+n,state.tiles===n&&state.targets===fixture.legal&&state.inside&&state.overlap===0&&state.reachable&&state.handClear,state);
                 }
               }
-              await dp.close();
-              await context.close();
+              await dc.close();
             }finally{await browser.close();server.close();console.log('HMPG_REPORT '+JSON.stringify(report));fs.writeFileSync('hmpg-'+engine+'.json',JSON.stringify(report,null,2));if(report.errors.length||report.failed.length)process.exitCode=1;}
           })().catch(e=>{console.error(e);server.close();process.exitCode=1});
           NODE
