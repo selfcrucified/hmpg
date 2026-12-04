@@ -1,33 +1,52 @@
-name: UAV source probe
+name: UAV regional feed
 on:
   workflow_dispatch:
+  schedule:
+    - cron: '3-59/5 * * * *'
   push:
     paths:
       - '.github/workflows/uav-probe.yml'
+concurrency:
+  group: hmpg-uav-feed
+  cancel-in-progress: false
 permissions:
-  contents: read
+  contents: write
 jobs:
-  probe:
+  publish:
     runs-on: ubuntu-latest
-    timeout-minutes: 3
+    timeout-minutes: 4
     steps:
-      - name: Verify current regional JSON
+      - uses: actions/checkout@v4
+      - name: Fetch and validate public regional alert feed
         run: |
-          curl -fsSL --max-time 20 -H 'Origin: https://selfcrucified.github.io' -D /tmp/headers 'https://alerts.errata.page/api/v1/regions?lang=ru' -o /tmp/regions.json
-          curl -fsSL --max-time 20 'https://alerts.errata.page/api/v1/status' -o /tmp/status.json
-          curl -fsSL --max-time 20 'https://pulse.errata.page/api/alerts/?series=0&region=RU-LEN,RU-SPE' -o /tmp/alerts.json
+          curl -fsSL --max-time 25 'https://pulse.errata.page/api/alerts/?series=0&region=RU-LEN,RU-SPE' -o /tmp/uav-status.json
           python3 - <<'PY'
           import json
           from datetime import datetime, timezone
           from pathlib import Path
-          d=json.loads(Path('/tmp/alerts.json').read_text())
-          print('STATUS',Path('/tmp/status.json').read_text()[:2000])
-          print('REGIONS',Path('/tmp/regions.json').read_text()[:500])
-          print('HEADERS',Path('/tmp/headers').read_text())
-          print('ALERTS',json.dumps(d,ensure_ascii=False)[:4000])
+          p=Path('/tmp/uav-status.json')
+          d=json.loads(p.read_text())
           age=(datetime.now(timezone.utc)-datetime.fromisoformat(d['updated'].replace('Z','+00:00'))).total_seconds()
-          assert -60 <= age <= 600, age
+          assert -60 <= age <= 180 and d['schema']==2 and d['sources'] and not d.get('unknown_regions')
           assert isinstance(d['active'],dict) and isinstance(d['cleared'],dict)
-          assert not d.get('unknown_regions')
-          assert 'access-control-allow-origin: *' in Path('/tmp/headers').read_text().lower()
+          keep=['schema','updated','sources','active','cleared','official_sources','official_regions']
+          p.write_text(json.dumps({k:d[k] for k in keep if k in d},ensure_ascii=False))
+          print('Regional feed validated; age seconds:',round(age))
           PY
+      - name: Publish snapshot to dedicated branch
+        run: |
+          git config user.name 'hmpg-alerts[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          if git ls-remote --exit-code --heads origin hmpg-uav-feed >/dev/null; then
+            git fetch origin hmpg-uav-feed
+            git checkout -B hmpg-uav-feed FETCH_HEAD
+          else
+            git checkout --orphan hmpg-uav-feed
+            git rm -rf .
+          fi
+          cp /tmp/uav-status.json uav-status.json
+          git add uav-status.json
+          if ! git diff --cached --quiet; then
+            git commit -m 'Refresh regional alert snapshot'
+            git push origin HEAD:refs/heads/hmpg-uav-feed
+          fi
