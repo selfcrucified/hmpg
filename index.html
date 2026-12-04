@@ -4615,6 +4615,7 @@ body.theme5-active .fog{display:none!important}
     })();
 
     const $ = (id) => document.getElementById(id);
+    const compactViewport=()=>innerWidth<900||innerHeight<540;
     // Background refreshes are optional; explicit refreshes still run immediately.
     // Keep only one current request per widget/region and resume stale feeds on return.
     function scheduleWidgetRefresh(load, interval, key = () => "") {
@@ -6679,6 +6680,7 @@ body.theme5-active .fog{display:none!important}
               }
       };
       function applyDefaults() {
+        if(compactViewport()){for(const t of targets)if(defaultPercentPositions[t.id])pct[t.id]={...defaultPercentPositions[t.id]};return;}
         const { xs, ys } = gridLines();
         const w = window.innerWidth, h = window.innerHeight;
         targets.forEach(t => {
@@ -6728,6 +6730,7 @@ body.theme5-active .fog{display:none!important}
         return ok;
       }
       function applyFromPct() {
+        if(compactViewport())return;
         const w = window.innerWidth;
         const h = window.innerHeight;
         targets.forEach((t) => {
@@ -6742,7 +6745,7 @@ body.theme5-active .fog{display:none!important}
           const anchor = nearest(x, y);
           if (anchor) {
             place(t.el, anchor.x, anchor.y);
-            pct[t.id] = { x: anchor.x / w, y: anchor.y / h };
+            // Rendering at a different viewport must not change the saved desktop anchor.
           }
         });
         redrawDots();
@@ -6814,13 +6817,14 @@ body.theme5-active .fog{display:none!important}
       window.resetLayout = resetLayout;
 
       requestAnimationFrame(() => {
-        captureHomes();
+        if(!compactViewport())captureHomes();
         if (!applySaved()) applyDefaults();
       });
 
       const sw = $("layoutOn");
       if (sw) {
         sw.addEventListener("change", () => {
+          if(compactViewport()){sw.checked=false;return;}
           document.body.classList.toggle("drag-on", sw.checked);
           if (sw.checked) {
             if (window.showHudPreview) window.showHudPreview();
@@ -6869,9 +6873,11 @@ body.theme5-active .fog{display:none!important}
         drag = null;
         save();
       });
-      window.addEventListener("resize", () => {
-        drawGrid();
-        applyFromPct();
+      let layoutResizeFrame=0;
+      window.addEventListener("resize",()=>{
+        if(compactViewport()&&drag){drag.el.classList.remove("dragging");drag=null;}
+        if(layoutResizeFrame)return;
+        layoutResizeFrame=requestAnimationFrame(()=>{layoutResizeFrame=0;if(compactViewport())return;drawGrid();applyFromPct();});
       });
     })();
   </script>
@@ -9580,7 +9586,7 @@ const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const MAX_FAVORITES=5;
 // Five user-approved default positions below the search field.
 const FAVORITE_SLOTS=[.385,.442,.498,.554,.610].map(x=>({x,y:.708}));
-function slotPosition(index){const p=FAVORITE_SLOTS[Math.min(Math.max(index,0),4)];return favoriteGridSnap(p.x*innerWidth,p.y*innerHeight)}
+function slotPosition(index){const p=FAVORITE_SLOTS[Math.min(Math.max(index,0),4)];return compactViewport()?{...p}:favoriteGridSnap(p.x*innerWidth,p.y*innerHeight)}
 
 const favoriteBlockedKeys=new Set();
 function favRead(key,fallback){try{return localStorage.getItem(key)??fallback}catch(error){favoriteBlockedKeys.add(key);console.warn("Не удалось прочитать избранное:",key,error);return fallback}}
@@ -9678,7 +9684,7 @@ function favicon(url){return 'https://www.google.com/s2/favicons?domain='+encode
 function labelFromHost(h){return h.split('.')[0].replace(/[-_]/g,' ').slice(0,32)||h}
 function recordVisit(url){const h=host(url);if(!h)return;const item=visits[h]||{count:0,url,name:labelFromHost(h)};item.count=Math.min(100000,(Number(item.count)||0)+1);item.url=url;item.last=Date.now();visits[h]=item;saveVisits();render()}
 function addSite(name,url){const h=host(url);if(!h)return false;if(sites.some(s=>host(s.url)===h)){alert('Этот сайт уже добавлен');return false}if(sites.length+getAutoSites().length>=MAX_FAVORITES){alert('Максимум 5 сайтов. Удалите один из существующих.');return false}
-const n=sites.length+getAutoSites().length;const pos=slotPosition(n);const site={name:name.trim(),url,x:pos.x,y:pos.y};addPosition=null;snapSite(site);sites.push(site);save();render();return true}
+const n=sites.length+getAutoSites().length;const pos=slotPosition(n);const site={name:name.trim(),url,x:pos.x,y:pos.y};addPosition=null;if(!compactViewport())snapSite(site);sites.push(site);save();render();return true}
 function showEditor(){hideContext();if(!editing)modal.querySelector('.favorite-editor-title').textContent='Добавить сайт';if(!toggle.checked){toggle.checked=true;apply()}modal.hidden=false;form.reset();setTimeout(()=>nameInput.focus(),0)}
 function hideEditor(){modal.hidden=true;editing=null;addPosition=null}
 function apply(){document.body.classList.toggle('no-favorites',!toggle.checked);favWrite('wd_favorites_on',toggle.checked?'1':'0');refresh()}
@@ -9692,7 +9698,7 @@ function getAutoSites(){
   .map(([h,v],i)=>{const pos=slotPosition(sites.length+i);return {name:v.name||labelFromHost(h),url:v.url,x:Number.isFinite(v.x)?v.x:pos.x,y:Number.isFinite(v.y)?v.y:pos.y,automatic:true}}):[];
 }
 function render(){root.replaceChildren();const auto=getAutoSites();
-[...sites,...auto].forEach((site,index)=>{snapSite(site);const tile=document.createElement('button');tile.type='button';tile.className='favorite-tile'+(site.automatic?' fav-auto':'');tile.style.left=(site.x*100)+'%';tile.style.top=(site.y*100)+'%';tile.setAttribute('aria-label',site.name);
+[...sites,...auto].forEach((site,index)=>{const pos=compactViewport()?site:favoriteGridSnap(site.x*innerWidth,site.y*innerHeight);const tile=document.createElement('button');tile.type='button';tile.className='favorite-tile'+(site.automatic?' fav-auto':'');tile.style.left=(pos.x*100)+'%';tile.style.top=(pos.y*100)+'%';tile.setAttribute('aria-label',site.name);
 const img=document.createElement('img');img.className='fav-icon';img.alt='';img.src=favicon(site.url);img.onerror=()=>{img.remove();const fallback=document.createElement('span');fallback.className='fav-fallback';fallback.textContent=site.name.slice(0,2).toUpperCase();tile.prepend(fallback)};
 const tip=document.createElement('span');tip.className='fav-tooltip';tip.textContent=site.name+(site.automatic?' · часто открываете':'');tile.append(img,tip);
 tile.addEventListener('pointerdown',e=>{if(!document.body.classList.contains('drag-on')||e.button!==0)return;e.preventDefault();e.stopPropagation();const r=tile.getBoundingClientRect();drag={tile,site,dx:e.clientX-(r.left+r.width/2),dy:e.clientY-(r.top+r.height/2)};tile.setPointerCapture(e.pointerId)});
@@ -9925,7 +9931,7 @@ forestAnimation.add(active,draw,clear,resize,[c]);
   let pending = 0;
   function update() {
     pending = 0;
-    if (document.body.classList.contains('drag-on')) return;
+    if (compactViewport()||document.body.classList.contains('drag-on')) return;
     const bottom = grid ? grid.getBoundingClientRect().top - 8 : window.innerHeight - 80;
     const available = Math.max(0, Math.floor(bottom - list.getBoundingClientRect().top));
     if (box.style.getPropertyValue('--notes-available-height') !== available + 'px') box.style.setProperty('--notes-available-height', available + 'px');
@@ -10128,6 +10134,109 @@ start.onclick=()=>{unlock();silence();if(end){remaining=Math.max(0,end-Date.now(
 .sound-preview-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:4px 0;border-top:1px solid #ffffff20;white-space:nowrap}.sound-preview-row button{min-width:28px}.sound-ctl #soundPanel .fade-ctl{width:100%;margin:8px 0}
 #hmpgBuildVersion{position:fixed;left:50%;bottom:calc(4px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:3;color:var(--ink,#fff);opacity:.38;font:10px/1.2 system-ui,sans-serif;font-variant-numeric:tabular-nums;letter-spacing:.04em;white-space:nowrap;pointer-events:none;user-select:none;text-shadow:0 1px 3px #000}
 </style>
-<div id="hmpgBuildVersion" aria-label="Версия HMPG 2026.12.04.31">v2026.12.04.31</div>
+<div id="hmpgBuildVersion" aria-label="Версия HMPG 2026.12.04.32">v2026.12.04.32</div>
+<style id="compact-dashboard">
+#compactDashboard{display:none}
+body.compact-hmpg #compactDashboard{position:fixed;inset:0;z-index:4;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;gap:clamp(10px,2.5vh,22px);overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;padding:calc(42px + env(safe-area-inset-top,0px)) max(12px,env(safe-area-inset-right,0px)) calc(30px + env(safe-area-inset-bottom,0px)) max(12px,env(safe-area-inset-left,0px));scrollbar-width:thin}
+#compactDashboard .compact-group{box-sizing:border-box;width:min(100%,640px);min-width:0;flex:none;display:flex;justify-content:center;align-items:center;flex-wrap:wrap;gap:12px 18px}
+#compactDashboard .compact-clock{flex-direction:column;gap:8px}
+body.compact-hmpg #compactDashboard :is(#clock,#date,.floor,#browserSearch,#favoriteLinks,.task-hot,.wx-wrap,#jam,#fx,#cal,#pageTimer,#uav,#khl,#one,#pk,#bj,#dm,#uno){position:relative!important;inset:auto!important;transform:none!important;margin:0!important;z-index:auto!important;min-width:0!important;max-width:100%!important}
+body.compact-hmpg #clock{font-size:clamp(44px,20vw,132px)!important;line-height:1!important;letter-spacing:0!important}
+body.compact-hmpg #date{font-size:clamp(15px,4.6vw,25px)!important;text-align:center;white-space:normal!important}
+body.compact-hmpg #compactDashboard .floor{width:100%!important;max-width:520px!important}
+body.compact-hmpg .floor .caption{font-size:clamp(12px,3.5vw,19px)!important;letter-spacing:.04em!important}
+body.compact-hmpg .floor .bar-wrap{margin:8px auto!important}
+body.compact-hmpg #compactDashboard .wx-wrap{width:auto!important;height:auto!important}
+body.compact-hmpg .wx-wrap:has(#weather[hidden]),body.compact-hmpg.no-wx .wx-wrap{display:none!important}
+body.compact-hmpg #weather .w-temp,body.compact-hmpg #jam .n{font-size:24px!important}
+body.compact-hmpg #fx{font-size:15px!important;gap:3px!important}
+body.compact-hmpg #compactDashboard .compact-tools{gap:16px 22px;min-height:54px}
+body.compact-hmpg #compactDashboard #pageTimer{margin-bottom:13px!important}
+body.compact-hmpg #compactDashboard :is(#khl,#one,#pk,#bj,#dm,#uno){width:48px!important;height:48px!important;flex:0 0 48px;pointer-events:auto}
+body.compact-hmpg #compactDashboard :is(.khl-tab,.one-tab,.pk-tab,.bj-tab,.dm-tab,.uno-tab){opacity:var(--ui-opacity,1)!important;pointer-events:auto!important;width:48px!important;height:48px!important;cursor:pointer}
+body.compact-hmpg #compactDashboard :is(.pk-tab,.bj-tab,.dm-tab,.uno-tab)>img{width:48px!important;height:48px!important;max-width:48px!important;max-height:48px!important;flex-basis:48px!important}
+body.compact-hmpg #compactDashboard :is(#khl,#one,#pk,#bj,#dm,#uno)::before{display:none!important}
+body.compact-hmpg #compactDashboard #browserSearch{width:100%!important;max-width:520px!important;height:42px!important;opacity:var(--ui-opacity,1)!important;pointer-events:auto!important}
+body.compact-hmpg #browserSearch input{font-size:16px!important;padding:0 14px!important}
+body.compact-hmpg #compactDashboard #favoriteLinks{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:8px;width:100%!important;min-height:0;pointer-events:none}
+body.compact-hmpg #favoriteLinks:empty{display:none!important}
+body.compact-hmpg #favoriteLinks .favorite-tile{position:relative!important;inset:auto!important;transform:none!important;flex:0 0 44px;width:44px!important;height:44px!important;padding:2px!important;opacity:var(--ui-opacity,1)!important;pointer-events:auto!important;touch-action:manipulation!important}
+body.compact-hmpg #favoriteLinks .fav-icon{width:38px!important;height:38px!important}
+body.compact-hmpg #compactDashboard .task-hot{box-sizing:border-box;width:100%!important;max-width:520px!important;height:auto!important;min-height:0!important;padding:0!important;overflow:visible!important}
+body.compact-hmpg .task-hot .task-panel{opacity:1!important;pointer-events:auto!important;margin-bottom:10px}
+body.compact-hmpg .task-hot .task-list{max-height:none!important;overflow:visible!important;flex:none!important}
+body.compact-hmpg .task-hot .task-list li{font-size:16px!important}
+body.compact-hmpg .task-list button{opacity:.65!important;padding:4px 7px!important}
+body.compact-hmpg :is(#layoutCtl,#dragGrid,#snapDots){display:none!important}
+body.compact-hmpg .hotzone{z-index:70!important;width:min(100%,680px)!important;max-width:100%!important;top:env(safe-area-inset-top,0px)}
+body.compact-hmpg .menu-tab{opacity:1!important;pointer-events:auto!important;z-index:2;width:100px!important}
+body.compact-hmpg .dock{box-sizing:border-box;width:100%!important;max-width:100%!important;max-height:calc(100dvh - 42px);padding:12px!important}
+body.compact-hmpg .dock-scroll{width:100%!important;max-width:100%!important;justify-content:flex-start!important;overflow-x:auto!important;overflow-y:auto!important;min-height:60px}
+body.compact-hmpg .hotzone.compact-menu-open .dock{opacity:1!important;pointer-events:auto!important;transform:none!important}
+body.compact-hmpg #compactDashboard :is(#calPanel,#calNote,#wxPanel,#jamPanel,#uavPanel,#timerPanel,.khl-panel,.one-panel){position:fixed!important;left:50%!important;top:calc(44px + env(safe-area-inset-top,0px))!important;right:auto!important;bottom:auto!important;transform:translateX(-50%)!important;box-sizing:border-box!important;max-width:calc(100vw - 24px)!important;max-height:calc(100dvh - 72px)!important;overflow:auto;z-index:65!important}
+body.compact-hmpg #compactDashboard .compact-pop-open{z-index:60!important}
+body.compact-hmpg #compactDashboard .compact-pop-open>:is(#calPanel,#wxPanel,#jamPanel,#uavPanel){opacity:1!important;visibility:visible!important;pointer-events:auto!important}
+body.compact-hmpg #compactDashboard #calNote{top:auto!important;bottom:24px!important;z-index:67!important}
+body.compact-hmpg #compactDashboard :is(.khl.open,.one.open){z-index:60!important}
+body.compact-hmpg #compactDashboard :is(.khl-list,.one-list){max-height:calc(100dvh - 160px)!important}
+.compact-game-close{display:none}
+body.compact-hmpg .compact-game-close{display:flex!important;align-items:center;justify-content:center;position:absolute;top:4px;right:4px;z-index:100;width:28px;height:28px;padding:0!important;border:1px solid #fff5!important;border-radius:7px;background:#16191cce!important;color:#fff!important;font:20px/1 Arial!important;cursor:pointer}
+@media(max-width:600px){
+body.compact-hmpg :is(#pkPanel,#bjPanel,#dmPanel,#unoPanel){width:calc(100vw - 12px)!important;max-width:calc(100vw - 12px)!important;height:calc(100dvh - 12px)!important;max-height:calc(100dvh - 12px)!important}
+body.compact-hmpg :is(#pkPanel,#bjPanel,#dmPanel) .casino-actions,body.compact-hmpg #unoPanel #unoActions{display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important;grid-template-rows:auto auto!important;flex:0 0 auto!important;height:auto!important;min-height:0!important;gap:4px!important;padding:4px!important}
+body.compact-hmpg :is(#pkPanel,#bjPanel,#dmPanel) .casino-actions .main,body.compact-hmpg #unoActions>.main{grid-column:1/-1!important;grid-row:1!important;min-width:0!important;width:100%!important}
+body.compact-hmpg :is(#pkPanel,#bjPanel,#dmPanel) .casino-actions .corner.left,body.compact-hmpg #unoActions>div:first-child{grid-column:1!important;grid-row:2!important;min-width:0!important}
+body.compact-hmpg :is(#pkPanel,#bjPanel,#dmPanel) .casino-actions .corner.right,body.compact-hmpg #unoActions>div:last-child{grid-column:2!important;grid-row:2!important;min-width:0!important}
+body.compact-hmpg :is(#pkPanel,#bjPanel) .action-set{width:100%!important;min-width:0!important;justify-content:center!important;flex-wrap:wrap!important}
+body.compact-hmpg :is(#pkPanel,#bjPanel) .action-set .act{width:auto!important;min-width:0!important;max-width:100%!important;flex:1 1 64px!important;padding:0 5px!important;letter-spacing:.02em!important}
+body.compact-hmpg :is(#pkPanel,#bjPanel,#dmPanel) .casino-bar{padding:0 4px!important;font-size:10px!important;gap:4px!important}
+}
+</style>
+<script id="compact-dashboard-controller">(() => {
+ const body=document.body, $=id=>document.getElementById(id);
+ const dashboard=document.createElement("div");dashboard.id="compactDashboard";dashboard.setAttribute("aria-label","Компактная раскладка");
+ const groups=[
+  ["compact-clock",["#date","#clock"]],
+  ["compact-work",[".floor"]],
+  ["compact-info",["#uav",".wx-wrap","#jam","#fx"]],
+  ["compact-tools",["#cal","#pageTimer","#khl","#one"]],
+  ["compact-games",["#pk","#bj","#dm","#uno"]],
+  ["compact-search",["#browserSearch","#favoriteLinks"]],
+  ["compact-notes",[".task-hot"]]
+ ];
+ const slots=[];
+ for(const [name,selectors] of groups){
+  const row=document.createElement("div");row.className="compact-group "+name;dashboard.append(row);
+  for(const selector of selectors){const node=document.querySelector(selector);if(!node)continue;const anchor=document.createComment("desktop:"+selector);node.before(anchor);slots.push({node,anchor,row});}
+ }
+ body.append(dashboard);
+ let compact=false;
+ const menu=document.querySelector(".hotzone"),tab=menu?.querySelector(".menu-tab");
+ const popHosts=["#cal",".wx-wrap","#jam","#uav"].map(q=>document.querySelector(q)).filter(Boolean);
+ function closePops(){for(const h of popHosts)h.classList.remove("compact-pop-open");}
+ for(const host of popHosts)host.addEventListener("click",e=>{
+  if(!compact||e.target.closest("#calPanel,#calNote,#wxPanel,#jamPanel,#uavPanel"))return;
+  const was=host.classList.contains("compact-pop-open");closePops();host.classList.toggle("compact-pop-open",!was);
+ });
+ tab?.addEventListener("click",e=>{if(!compact)return;e.stopPropagation();menu.classList.toggle("compact-menu-open");});
+ document.addEventListener("click",e=>{if(!compact)return;if(!menu?.contains(e.target))menu?.classList.remove("compact-menu-open");for(const host of popHosts)if(!host.contains(e.target))host.classList.remove("compact-pop-open");});
+ document.addEventListener("keydown",e=>{if(compact&&e.key==="Escape"){closePops();menu?.classList.remove("compact-menu-open");}});
+ for(const id of ["pk","bj","dm","uno"]){const panel=$(id+"Panel");if(!panel)continue;const button=document.createElement("button");button.type="button";button.className="compact-game-close";button.textContent="×";button.setAttribute("aria-label","Закрыть игру");button.onclick=e=>{e.stopPropagation();window.hmpgPanels.close(id);};panel.append(button);}
+ function sync(){
+  const next=compactViewport();if(next===compact)return;
+  compact=next;
+  if(compact){
+   if(body.classList.contains("drag-on")){$("layoutOn").checked=false;body.classList.remove("drag-on");window.hideHudPreview?.();}
+   body.classList.add("compact-hmpg");
+   for(const {node,row} of slots)row.append(node);
+  }else{
+   closePops();menu?.classList.remove("compact-menu-open");
+   for(const {node,anchor} of slots)anchor.after(node);
+   body.classList.remove("compact-hmpg");
+  }
+ }
+ window.addEventListener("resize",sync);
+ sync();
+})();</script>
 </body>
 </html>
