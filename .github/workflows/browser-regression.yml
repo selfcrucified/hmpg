@@ -51,13 +51,19 @@ jobs:
                 await page.route('**/*',r=>{if(r.request().url().startsWith(origin))return r.continue();external.add(r.request().url().split('/').slice(0,3).join('/'));return r.fulfill({status:503,contentType:'application/json',body:'{}'})});
                 try{
                   await page.goto(origin,{waitUntil:'domcontentloaded'});await page.waitForTimeout(1300);
-                  check(tag+' version',(await page.locator('#hmpgBuildVersion').textContent())==='v2026.12.04.9');
+                  check(tag+' version',(await page.locator('#hmpgBuildVersion').textContent())==='v2026.12.04.10');
                   const ids=['theme1','theme2','theme3','theme4','theme5','theme6'];
                   const names=['dark','japan','morning','forest','winter','city'];
                   const effects=['darkNight','sakuraPetals','leafCanvas','forestSunlight','winterSnow','cityRain'];
                   for(let i=0;i<ids.length;i++){
                     await page.locator('[data-theme="'+ids[i]+'"]').evaluate(e=>e.click());
-                    await page.waitForTimeout(180);
+                    await page.waitForFunction(id=>{
+                      const el=document.getElementById(id);
+                      if(!el||getComputedStyle(el).display==='none'||!el.width||!el.height)return false;
+                      const d=el.getContext('2d')?.getImageData(0,0,el.width,el.height).data;
+                      if(d)for(let j=3;j<d.length;j+=4)if(d[j])return true;
+                      return false;
+                    },effects[i],{timeout:3000,polling:100}).catch(()=>{});
                     const info=await page.evaluate(async({effect})=>{
                       const bg=getComputedStyle(document.querySelector('.bg')).backgroundImage;
                       const url=bg.match(/url\(["']?([^"')]+)["']?\)/)?.[1];
@@ -74,7 +80,10 @@ jobs:
                   for(const [g,start] of [['pk','pkNew'],['bj','bjDeal'],['dm','dmNext'],['uno','unoNext']]){
                     await page.keyboard.press('Escape');
                     await page.locator('#'+g+' .'+g+'-tab').evaluate(e=>e.click());
-                    await page.waitForTimeout(350);
+                    await page.waitForFunction(id=>{
+                      const e=document.getElementById(id),s=getComputedStyle(e);
+                      return e.classList.contains('show')&&s.visibility==='visible'&&Number(s.opacity)>=.99;
+                    },g+'Panel',{timeout:3000,polling:100}).catch(()=>{});
                     const data=await page.locator('#'+g+'Panel').evaluate(e=>{const r=e.getBoundingClientRect(),s=getComputedStyle(e);return {show:e.classList.contains('show'),visibility:s.visibility,opacity:s.opacity,x:r.x,y:r.y,w:r.width,h:r.height,visiblePanels:[...document.querySelectorAll('#pkPanel,#bjPanel,#dmPanel,#unoPanel')].filter(x=>x.classList.contains('show')).map(x=>x.id)}});
                     check(tag+' '+g+' open',data.show&&data.visibility==='visible'&&data.opacity!=='0'&&data.visiblePanels.length===1,data);
                     check(tag+' '+g+' bounds',data.x>=-2&&data.y>=-2&&data.x+data.w<=viewport.width+2&&data.y+data.h<=viewport.height+2,data);
