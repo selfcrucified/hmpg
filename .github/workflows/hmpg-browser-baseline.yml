@@ -76,14 +76,53 @@ jobs:
                     const exclusive=await page.evaluate(id=>['pk','bj','dm','uno'].filter(k=>window.hmpgPanels.isOpen(k)).join(',')===id,id);
                     const bounds=await panel.boundingBox();
                     const newRound=page.locator('#'+deal);let dealt=false,action=null;
-                    if(await newRound.isVisible()&&await newRound.isEnabled()){await newRound.click({timeout:2000});dealt=true;await page.waitForTimeout(700)}
-                    for(const a of actions){const el=page.locator('#'+a);if(await el.isVisible()&&await el.isEnabled()){await el.click({timeout:2000});action=a;break}}
+                    if(await newRound.isVisible()&&await newRound.isEnabled()){await newRound.click({timeout:5000});dealt=true;await page.waitForTimeout(700)}
+                    for(const a of actions){const el=page.locator('#'+a);if(await el.isVisible()&&await el.isEnabled()){await el.click({timeout:5000});action=a;break}}
                     report.games.push({id,w,h,exclusive,dealt,action,bounds});
                     check('exclusive '+id+' '+w,exclusive);
                     await page.keyboard.press('Escape');
                   }catch(e){report.games.push({id,w,h,error:e.message.slice(0,1800)});report.failed.push({name:'game '+id+' '+w,error:e.message.slice(0,1800)});await page.keyboard.press('Escape')}
                 }
               }
+
+              // Serve a test-only seam for the real domino closure. Production HTML is untouched.
+              const source=fs.readFileSync(path.join(root,'index.html'),'utf8');
+              const marker="root.addEventListener('click',e=>e.stopPropagation());\nrender();\n})();";
+              if(source.split(marker).length!==2)throw Error('domino test seam not unique');
+              const seam=`window.__qaDomino=(count)=>{
+                clearTimeout(timer);Object.keys(dmFx).forEach(k=>delete dmFx[k]);
+                round++;done=false;busy=false;turn=0;opening=null;selected=null;hovered=null;chain=[];layout=[];bazaar=[];
+                // Euler circuit of the double-six set: every tile exactly once.
+                const used=new Set(),stack=[0],vertices=[];
+                while(stack.length){const a=stack.at(-1);let b=0;for(;b<=6;b++)if(!used.has(Math.min(a,b)*7+Math.max(a,b)))break;
+                 if(b>6)vertices.push(stack.pop());else{used.add(Math.min(a,b)*7+Math.max(a,b));stack.push(b);}}
+                const tiles=vertices.slice(1).map((b,i)=>({a:vertices[i],b,id:Math.min(vertices[i],b)*7+Math.max(vertices[i],b)}));
+                for(const t of tiles.slice(0,count)){const p=candidates(t).find(p=>p.side==='right');if(!p)throw Error('fixture chain '+chain.length);layout.push({...p,id:t.id});chain.push({id:t.id,a:p.a,b:p.b});}
+                hands=[tiles.slice(count),[],[],[]];selected=hands[0][0]||null;hovered=selected;dmBoardKey=null;
+                open();render();return {count:chain.length,remaining:hands[0].length,legal:selected?candidates(selected).length:0};
+              };`;
+              const testSource=source.replace(marker,seam+'\n'+marker);
+              const dp=await context.newPage();dp.on('pageerror',e=>report.errors.push(e.message));
+              await dp.route(origin+'/?domino-test=1',r=>r.fulfill({status:200,contentType:'text/html; charset=utf-8',body:testSource}));
+              await dp.goto(origin+'/?domino-test=1',{waitUntil:'load'});await dp.waitForTimeout(1000);
+              report.domino=[];
+              for(const [w,h] of [[1920,1080],[1280,720],[800,500],[844,390],[390,844],[360,640]]){
+                await dp.setViewportSize({width:w,height:h});await dp.waitForTimeout(250);
+                for(const n of [1,7,14,21,27,28]){
+                  const fixture=await dp.evaluate(n=>window.__qaDomino(n),n);await dp.waitForTimeout(320);
+                  const state=await dp.evaluate(()=>{
+                    const board=document.querySelector('#dmChain'),br=board.getBoundingClientRect(),nodes=[...board.querySelectorAll('.dm-tile,.dm-target')];
+                    const inside=nodes.every(e=>{const r=e.getBoundingClientRect();return r.width>0&&r.height>0&&r.left>=br.left-1&&r.right<=br.right+1&&r.top>=br.top-1&&r.bottom<=br.bottom+1});
+                    const rects=nodes.map(e=>e.getBoundingClientRect());
+                    let overlap=0;for(let i=0;i<rects.length;i++)for(let j=i+1;j<rects.length;j++){const a=rects[i],b=rects[j];if(Math.min(a.right,b.right)-Math.max(a.left,b.left)>1&&Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)>1)overlap++;}
+                    const targets=[...board.querySelectorAll('.dm-target')];const reachable=targets.every(e=>{const r=e.getBoundingClientRect();return e.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))});
+                    const hand=document.querySelector('#dmHand'),hr=hand.getBoundingClientRect(),handClear=hr.top>=br.bottom-1||hr.height===0;
+                    return {board:[br.width,br.height],tiles:board.querySelectorAll('.dm-tile').length,targets:targets.length,inside,overlap,reachable,handClear,minTile:Math.min(...rects.map(r=>Math.min(r.width,r.height)))};
+                  });
+                  report.domino.push({w,h,n,fixture,...state});check('domino '+w+'x'+h+' '+n,state.tiles===n&&state.targets===fixture.legal&&state.inside&&state.overlap===0&&state.reachable&&state.handClear,state);
+                }
+              }
+              await dp.close();
               await context.close();
             }finally{await browser.close();server.close();console.log('HMPG_REPORT '+JSON.stringify(report));fs.writeFileSync('hmpg-'+engine+'.json',JSON.stringify(report,null,2));if(report.errors.length||report.failed.length)process.exitCode=1;}
           })().catch(e=>{console.error(e);server.close();process.exitCode=1});
