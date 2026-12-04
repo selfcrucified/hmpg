@@ -4592,15 +4592,16 @@ body.theme5-active .fog{display:none!important}
         ry += (y - ry) * 0.16;
         const moving = Math.abs(x-rx) + Math.abs(y-ry) > .1;
         if (!moving) { rx=x; ry=y; }
+        dot.style.transform = "translate(" + x + "px," + y + "px)";
         ring.style.transform = "translate(" + rx + "px," + ry + "px)";
         if (moving) wakeCursor();
       }
       document.addEventListener("mousemove", (e) => {
         x = e.clientX; y = e.clientY; cursorInside = true;
         if (cursorAllowed()) {
-          dot.style.transform = "translate(" + x + "px," + y + "px)";
           const t = e.target;
-          cur.classList.toggle("hot", !!(t && t.closest && t.closest(hotSel)));
+          const hot = !!(t && t.closest && t.closest(hotSel));
+          if(cur.classList.contains("hot") !== hot) cur.classList.toggle("hot", hot);
           wakeCursor();
         }
       });
@@ -4788,14 +4789,19 @@ body.theme5-active .fog{display:none!important}
     })();
     (function arrowHint() {
       const tab = document.querySelector(".menu-tab");
-      let timer;
-      function hide() { tab.classList.remove("on"); }
+      let timer = 0, lastMove = 0;
+      function hide() { if(timer)clearTimeout(timer);timer=0;tab.classList.remove("on"); }
+      function checkIdle() {
+        timer=0;
+        const remaining=1000-(performance.now()-lastMove);
+        if(remaining>0)timer=setTimeout(checkIdle,remaining);
+        else hide();
+      }
       document.addEventListener("mousemove", () => {
         if (!document.hasFocus()) return hide();
-        tab.classList.add("on");
-        clearTimeout(timer);
-        timer = setTimeout(hide, 1000);
-      });
+        lastMove=performance.now();
+        if(!timer){tab.classList.add("on");timer=setTimeout(checkIdle,1000);}
+      }, {passive:true});
       window.addEventListener("blur", hide);
     })();
     (function dockScroll() {
@@ -6701,16 +6707,17 @@ body.theme5-active .fog{display:none!important}
       }
       window.applyGridDefaults = applyDefaults;
       function nearest(x, y) {
-        const { xs, ys } = gridLines();
-        let best = null;
-        let bestD = Infinity;
-        xs.forEach(gx => {
-          ys.forEach(gy => {
-            const d = Math.hypot(x - gx, y - gy);
-            if (d < bestD) { bestD = d; best = { x: gx, y: gy }; }
-          });
-        });
-        return best;
+        const b = gridBounds();
+        // A rectangular grid is separable: find the nearest coordinate on each axis.
+        function axis(value, start, end) {
+          const step = (end - start) / 32;
+          if (!step) return start;
+          const i = Math.max(0, Math.min(32, Math.floor((value - start) / step)));
+          const lower = start + (end - start) * i / 32;
+          const upper = start + (end - start) * Math.min(32, i + 1) / 32;
+          return Math.abs(value - lower) <= Math.abs(value - upper) ? lower : upper;
+        }
+        return { x: axis(x, b.left, b.right), y: axis(y, b.top, b.bottom) };
       }
       function remember(el, x, y) {
         const id = targets.find((t) => t.el === el);
@@ -6831,7 +6838,7 @@ body.theme5-active .fog{display:none!important}
 
       targets.forEach((t) => {
         t.el.addEventListener("pointerdown", (e) => {
-          if (!document.body.classList.contains("drag-on")) return;
+          if (!document.body.classList.contains("drag-on") || drag) return;
           if (e.button !== 0) return;
           e.preventDefault();
           e.stopPropagation();
@@ -6840,27 +6847,33 @@ body.theme5-active .fog{display:none!important}
           const centerX = r.left + r.width / 2;
           const centerY = r.top + r.height / 2;
           // Every draggable widget uses the same cursor offset and grid snapping.
-          drag = { el: t.el, id: t.id, dx: e.clientX - centerX,
+          drag = { el: t.el, id: t.id, pointerId: e.pointerId, dx: e.clientX - centerX,
                    dy: e.clientY - centerY };
           t.el.classList.add("dragging");
           try { t.el.setPointerCapture(e.pointerId); } catch (_) {}
         });
       });
+      let dragFrame = 0, dragPoint = null;
+      function flushDrag() {
+        if (dragFrame) cancelAnimationFrame(dragFrame);
+        dragFrame = 0;
+        const point = dragPoint;
+        dragPoint = null;
+        if (!drag || !point) return;
+        const hit = nearest(point.x - drag.dx, point.y - drag.dy);
+        const left = hit.x + "px", top = hit.y + "px";
+        if (drag.el.style.left !== left) drag.el.style.left = left;
+        if (drag.el.style.top !== top) drag.el.style.top = top;
+      }
       document.addEventListener("pointermove", (e) => {
-        if (!drag) return;
-        let x = e.clientX - drag.dx;
-        let y = e.clientY - drag.dy;
-        const hit = nearest(x, y);
-        if (hit) { x = hit.x; y = hit.y; }
-        const r = drag.el.getBoundingClientRect();
-        const hw = Math.max(16, r.width / 2);
-        const hh = Math.max(16, r.height / 2);
-        const b = gridBounds();
-        drag.el.style.left = Math.max(b.left, Math.min(b.right, x)) + "px";
-        drag.el.style.top = Math.max(b.top, Math.min(b.bottom, y)) + "px";
-      });
-      document.addEventListener("pointerup", (e) => {
-        if (!drag) return;
+        if (!drag || e.pointerId !== drag.pointerId) return;
+        dragPoint = {x:e.clientX,y:e.clientY};
+        if (!dragFrame) dragFrame = requestAnimationFrame(flushDrag);
+      }, {passive:true});
+      function finishDrag(e) {
+        if (!drag || e.pointerId !== drag.pointerId) return;
+        if (e.type === "pointerup") dragPoint = {x:e.clientX,y:e.clientY};
+        flushDrag();
         // Apply the same final grid snap to every draggable widget.
         alignToGrid(drag.el);
         const r = drag.el.getBoundingClientRect();
@@ -6868,10 +6881,12 @@ body.theme5-active .fog{display:none!important}
         drag.el.classList.remove("dragging");
         drag = null;
         save();
-      });
+      }
+      document.addEventListener("pointerup", finishDrag);
+      document.addEventListener("pointercancel", finishDrag);
       let layoutResizeFrame=0;
       window.addEventListener("resize",()=>{
-        if(compactViewport()&&drag){drag.el.classList.remove("dragging");drag=null;}
+        if(compactViewport()&&drag){drag.el.classList.remove("dragging");drag=null;flushDrag();}
         if(layoutResizeFrame)return;
         layoutResizeFrame=requestAnimationFrame(()=>{layoutResizeFrame=0;if(compactViewport())return;drawGrid();applyFromPct();});
       });
@@ -9530,12 +9545,16 @@ body:has(.favorite-editor:not([hidden])) ,body:has(.favorite-manager:not([hidden
     const field = document.getElementById('browserSearchInput');
     const form = document.getElementById('browserSearchForm');
     if (!box || !field || !form) return;
-    let pointer = null;
+    let pointer = null, searchFrame = 0;
+    let lastReveal = null, lastActive = null;
+    function scheduleSearchUpdate() {
+      if (!searchFrame) searchFrame = requestAnimationFrame(() => {searchFrame = 0; update();});
+    }
     function update() {
       const dragMode = document.body.classList.contains('drag-on');
       const focused = box.contains(document.activeElement);
       let strength = 0;
-      if (pointer) {
+      if (pointer && !dragMode && !focused && !document.body.classList.contains('no-search')) {
         const r = box.getBoundingClientRect();
         const dx = Math.max(r.left - pointer.x, 0, pointer.x - r.right);
         const dy = Math.max(r.top - pointer.y, 0, pointer.y - r.bottom);
@@ -9544,17 +9563,18 @@ body:has(.favorite-editor:not([hidden])) ,body:has(.favorite-manager:not([hidden
         strength = strength * strength * (3 - 2 * strength);
       }
       const visible = dragMode || focused || strength > .035;
-      box.classList.toggle('search-active', visible && !dragMode);
-      box.style.setProperty('--search-reveal', visible ?
-        `calc(var(--ui-opacity) * ${dragMode || focused ? 1 : strength.toFixed(3)})` : '0');
+      const active = visible && !dragMode;
+      const reveal = visible ? `calc(var(--ui-opacity) * ${dragMode || focused ? 1 : strength.toFixed(3)})` : '0';
+      if (lastActive !== active) {box.classList.toggle('search-active', active); lastActive = active;}
+      if (lastReveal !== reveal) {box.style.setProperty('--search-reveal', reveal); lastReveal = reveal;}
     }
-    document.addEventListener('pointermove', e => { pointer = {x:e.clientX,y:e.clientY}; update(); }, {passive:true});
+    document.addEventListener('pointermove', e => { pointer = {x:e.clientX,y:e.clientY}; if(!document.body.classList.contains('no-search')) scheduleSearchUpdate(); }, {passive:true});
     document.addEventListener('pointerleave', () => { pointer = null; update(); });
     window.addEventListener('blur', () => { pointer = null; update(); });
-    window.addEventListener('resize', update);
+    window.addEventListener('resize', scheduleSearchUpdate);
     box.addEventListener('focusin', update);
-    box.addEventListener('focusout', () => requestAnimationFrame(update));
-    const observer = new MutationObserver(update);
+    box.addEventListener('focusout', scheduleSearchUpdate);
+    const observer = new MutationObserver(scheduleSearchUpdate);
     observer.observe(document.body, {attributes:true, attributeFilter:['class']});
     form.addEventListener('submit', e => {
       e.preventDefault();
@@ -9713,7 +9733,26 @@ const n=sites.length+getAutoSites().length;const pos=slotPosition(n);const site=
 function showEditor(){hideContext();if(!editing)modal.querySelector('.favorite-editor-title').textContent='Добавить сайт';if(!toggle.checked){toggle.checked=true;apply()}modal.hidden=false;form.reset();setTimeout(()=>nameInput.focus(),0)}
 function hideEditor(){modal.hidden=true;editing=null;addPosition=null}
 function apply(){document.body.classList.toggle('no-favorites',!toggle.checked);favWrite('wd_favorites_on',toggle.checked?'1':'0');refresh()}
-function refresh(){const moving=document.body.classList.contains('drag-on');for(const tile of root.children){const r=tile.getBoundingClientRect();const d=pointer?Math.hypot(Math.max(r.left-pointer.x,0,pointer.x-r.right),Math.max(r.top-pointer.y,0,pointer.y-r.bottom)):999;let t=clamp((170-d)/135,0,1);t=t*t*(3-2*t);const show=moving||tile===document.activeElement||d<165||drag?.tile===tile;tile.style.setProperty('--fav-reveal',show?`calc(var(--ui-opacity, 1) * ${moving?1:t.toFixed(3)})`:'0');tile.classList.toggle('fav-active',show&&!moving)}}
+const favoriteVisuals=new WeakMap();
+function refresh(){
+ if(!toggle.checked)return;
+ const moving=document.body.classList.contains('drag-on'),focused=document.activeElement;
+ const states=[];
+ // Read all geometry first; do not force a new layout after each CSS write.
+ for(const tile of root.children){
+  let d=999;
+  if(pointer&&!moving){const r=tile.getBoundingClientRect();d=Math.hypot(Math.max(r.left-pointer.x,0,pointer.x-r.right),Math.max(r.top-pointer.y,0,pointer.y-r.bottom));}
+  let t=clamp((170-d)/135,0,1);t=t*t*(3-2*t);
+  const show=moving||tile===focused||d<165||drag?.tile===tile;
+  states.push({tile,reveal:show?`calc(var(--ui-opacity, 1) * ${moving?1:t.toFixed(3)})`:'0',active:show&&!moving});
+ }
+ for(const {tile,reveal,active} of states){
+  const old=favoriteVisuals.get(tile);
+  if(!old||old.reveal!==reveal)tile.style.setProperty('--fav-reveal',reveal);
+  if(!old||old.active!==active)tile.classList.toggle('fav-active',active);
+  if(!old||old.reveal!==reveal||old.active!==active)favoriteVisuals.set(tile,{reveal,active});
+ }
+}
 function getAutoSites(){
  const manualHosts=new Set(sites.map(s=>host(s.url)));
  return autoCtl.checked?Object.entries(visits)
@@ -9727,7 +9766,7 @@ function render(){root.replaceChildren();const auto=getAutoSites();
 const img=document.createElement('img');img.className='fav-icon';img.alt='';img.src=favicon(site.url);img.onerror=()=>{img.remove();const fallback=document.createElement('span');fallback.className='fav-fallback';fallback.textContent=site.name.slice(0,2).toUpperCase();tile.prepend(fallback)};
 const tip=document.createElement('span');tip.className='fav-tooltip';tip.textContent=site.name+(site.automatic?' · часто открываете':'');tile.append(img,tip);
 tile.addEventListener('pointerdown',e=>{if(!document.body.classList.contains('drag-on')||e.button!==0)return;e.preventDefault();e.stopPropagation();const r=tile.getBoundingClientRect();drag={tile,site,dx:e.clientX-(r.left+r.width/2),dy:e.clientY-(r.top+r.height/2)};tile.setPointerCapture(e.pointerId)});
-tile.addEventListener('pointermove',e=>{if(!drag||drag.tile!==tile)return;const p=favoriteGridSnap(e.clientX-drag.dx,e.clientY-drag.dy);site.x=p.x;site.y=p.y;tile.style.left=site.x*100+'%';tile.style.top=site.y*100+'%';refresh()});
+tile.addEventListener('pointermove',e=>{if(!drag||drag.tile!==tile)return;const p=favoriteGridSnap(e.clientX-drag.dx,e.clientY-drag.dy);site.x=p.x;site.y=p.y;tile.style.left=site.x*100+'%';tile.style.top=site.y*100+'%';scheduleFavoriteRefresh()});
 const stop=()=>{if(drag&&drag.tile===tile){snapSite(site);tile.style.left=site.x*100+'%';tile.style.top=site.y*100+'%';if(site.automatic){const v=visits[host(site.url)];if(v){v.x=site.x;v.y=site.y;saveVisits()}}else save();drag=null;refresh()}};tile.addEventListener('pointerup',stop);tile.addEventListener('pointercancel',stop);
 tile.addEventListener('contextmenu',e=>{e.preventDefault();e.stopPropagation();showContext(e.clientX,e.clientY,site)});
 tile.addEventListener('click',e=>{e.preventDefault();if(document.body.classList.contains('drag-on'))return;recordVisit(site.url);location.href=site.url});root.append(tile)});refresh()}
@@ -9744,7 +9783,7 @@ document.addEventListener('contextmenu',e=>{if(e.defaultPrevented||!toggle.check
 window.addEventListener('scroll',hideContext,true);
 let favoriteFrame=0;
 function scheduleFavoriteRefresh(){if(!favoriteFrame&&toggle.checked&&root.children.length)favoriteFrame=requestAnimationFrame(()=>{favoriteFrame=0;refresh()});}
-document.addEventListener('pointermove',e=>{pointer={x:e.clientX,y:e.clientY};scheduleFavoriteRefresh()},{passive:true});document.addEventListener('pointerleave',()=>{pointer=null;refresh()});window.addEventListener('blur',()=>{pointer=null;refresh()});window.addEventListener('resize',()=>{render()});new MutationObserver(refresh).observe(document.body,{attributes:true,attributeFilter:['class']});
+document.addEventListener('pointermove',e=>{pointer={x:e.clientX,y:e.clientY};scheduleFavoriteRefresh()},{passive:true});document.addEventListener('pointerleave',()=>{pointer=null;refresh()});window.addEventListener('blur',()=>{pointer=null;refresh()});window.addEventListener('resize',()=>{render()});new MutationObserver(scheduleFavoriteRefresh).observe(document.body,{attributes:true,attributeFilter:['class']});
 // Track outbound clicks from this homepage only. Browser history and search-result destinations are inaccessible.
 document.addEventListener('click',e=>{const a=e.target.closest?.('a[href]');if(!a||root.contains(a))return;const u=normalizeUrl(a.href);if(u&&host(u)!==location.hostname)recordVisit(u)},true);
 apply();render();
@@ -10175,7 +10214,7 @@ start.onclick=()=>{unlock();silence();if(end){remaining=Math.max(0,end-Date.now(
 .sound-preview-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:4px 0;border-top:1px solid #ffffff20;white-space:nowrap}.sound-preview-row button{min-width:28px}.sound-ctl #soundPanel .fade-ctl{width:100%;margin:8px 0}
 #hmpgBuildVersion{position:fixed;left:50%;bottom:calc(4px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:3;color:var(--ink,#fff);opacity:.38;font:10px/1.2 system-ui,sans-serif;font-variant-numeric:tabular-nums;letter-spacing:.04em;white-space:nowrap;pointer-events:none;user-select:none;text-shadow:0 1px 3px #000}
 </style>
-<div id="hmpgBuildVersion" aria-label="Версия HMPG 2026.12.04.35">v2026.12.04.35</div>
+<div id="hmpgBuildVersion" aria-label="Версия HMPG 2026.12.04.36">v2026.12.04.36</div>
 <style id="compact-dashboard">
 #compactDashboard{display:none}
 body.compact-hmpg #compactDashboard{position:fixed;inset:0;z-index:4;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;gap:clamp(10px,2.5vh,22px);overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;padding:calc(42px + env(safe-area-inset-top,0px)) max(12px,env(safe-area-inset-right,0px)) calc(30px + env(safe-area-inset-bottom,0px)) max(12px,env(safe-area-inset-left,0px));scrollbar-width:thin}
