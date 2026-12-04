@@ -1,0 +1,72 @@
+name: HMPG stress and memory
+on:
+  push:
+    branches: ['qa/stress-2026-12-04-40']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  stress:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --no-package-lock playwright@1.56.1
+      - run: npx playwright install --with-deps chromium
+      - name: Stress themes, viewport changes and game panels
+        run: |
+          node <<'NODE'
+          const {chromium}=require('playwright'),fs=require('fs'),http=require('http'),path=require('path');
+          const root=process.cwd(), mime={'.html':'text/html; charset=utf-8','.js':'text/javascript','.css':'text/css','.webp':'image/webp','.png':'image/png','.svg':'image/svg+xml','.woff2':'font/woff2','.woff':'font/woff','.ttf':'font/ttf'};
+          const server=http.createServer((req,res)=>{const p=path.resolve(root,'.'+decodeURIComponent(new URL(req.url,'http://localhost').pathname));if(!p.startsWith(root+path.sep)&&p!==root){res.writeHead(403);return res.end()}const f=p===root?path.join(root,'index.html'):p;fs.readFile(f,(e,b)=>{if(e){res.writeHead(404);return res.end()}res.writeHead(200,{'Content-Type':mime[path.extname(f)]||'application/octet-stream'});res.end(b)})});
+          const report={errors:[],failed:[],samples:[],switches:0,opens:0,resizes:0,blockedRequests:0,localMissing:[]};
+          (async()=>{
+            await new Promise(r=>server.listen(0,'127.0.0.1',r));
+            const origin='http://127.0.0.1:'+server.address().port,browser=await chromium.launch();
+            try{
+              const ctx=await browser.newContext({viewport:{width:1920,height:1080}});
+              await ctx.route('**/*',r=>{if(r.request().url().startsWith(origin))return r.continue();report.blockedRequests++;return r.abort()});
+              const page=await ctx.newPage();
+              page.on('pageerror',e=>report.errors.push(e.message));
+              page.on('console',m=>{if(m.type()==='error'&&m.text().includes('Animation layer failed'))report.errors.push(m.text())});
+              page.on('response',r=>{if(r.url().startsWith(origin)&&r.status()>=400)report.localMissing.push(r.url().slice(origin.length))});
+              await page.goto(origin,{waitUntil:'load'});await page.waitForTimeout(1000);
+              const cdp=await ctx.newCDPSession(page);await cdp.send('Performance.enable');await cdp.send('HeapProfiler.enable');
+              const check=(name,ok,details)=>{if(!ok)report.failed.push({name,details})};
+              const theme=async(n)=>{await page.locator('[data-theme="theme'+n+'"]').evaluate(e=>e.click());await page.waitForTimeout(80);report.switches++};
+              const canvas=async()=>page.evaluate(()=>Object.fromEntries([...document.querySelectorAll('canvas')].map(c=>[c.id,[c.width,c.height]])));
+              const expected={1:{darkNight:[1920,1080]},2:{sakuraPetals:[1920,1080]},3:{sunRays:[1920,1080],leafCanvas:[1920,1080],ambientAtmosphere:[1920,1080]},4:{forestSunlight:[960,540],forestParticles:[1920,1080],ambientAtmosphere:[960,540]},5:{winterSnow:[1920,1080]},6:{cityRain:[1920,1080]}};
+              const validate=async n=>{const dims=await canvas();for(const [id,wh] of Object.entries(dims)){const e=expected[n][id]||[1,1];check('canvas '+n+' '+id,wh[0]===e[0]&&wh[1]===e[1],{actual:wh,expected:e})}};
+              const open=async id=>{await page.locator('#'+id+' .'+id+'-tab').evaluate(e=>e.click());await page.waitForTimeout(100);report.opens++;check('open '+id,await page.locator('#'+id+'Panel').isVisible(),null);check('exclusive '+id,await page.evaluate(id=>['pk','bj','dm','uno'].filter(k=>window.hmpgPanels.isOpen(k)).join(',')===id,id),null);await page.keyboard.press('Escape');await page.waitForTimeout(60);check('closed '+id,await page.evaluate(id=>!window.hmpgPanels.isOpen(id),id),null)};
+              const resize=async(w,h)=>{await page.setViewportSize({width:w,height:h});await page.waitForTimeout(120);report.resizes++};
+              const sample=async label=>{await page.waitForTimeout(200);await cdp.send('HeapProfiler.collectGarbage');const heap=await cdp.send('Runtime.getHeapUsage'),dom=await cdp.send('Memory.getDOMCounters'),state=await page.evaluate(()=>({nodes:document.querySelectorAll('*').length,canvases:[...document.querySelectorAll('canvas')].map(c=>[c.id,c.width,c.height]),storageKeys:localStorage.length}));const v={label,heap:heap.usedSize,dom,...state};report.samples.push(v);console.log('STRESS_SAMPLE '+JSON.stringify(v));return v};
+              // Warm every theme and game before taking retained-memory baseline.
+              for(const n of [1,2,3,4,5,6,4,3]){await theme(n);await validate(n)}
+              for(const id of ['pk','bj','dm','uno'])await open(id);
+              await theme(1);const baseline=await sample('warm baseline');
+              for(let cycle=1;cycle<=30;cycle++){
+                for(const n of [4,3,2,5,6,1]){await theme(n);await validate(n)}
+                for(const id of ['pk','bj','dm','uno'])await open(id);
+                await resize(800,500);for(const id of ['pk','bj','dm','uno'])await open(id);
+                await resize(390,844);await resize(1920,1080);await validate(1);
+                if(cycle%5===0)await sample('cycle '+cycle);
+              }
+              // Idle after stress, without a reload.
+              await page.waitForTimeout(30000);const end=await sample('idle after stress');
+              report.heapChange=end.heap-baseline.heap;report.domNodeChange=end.nodes-baseline.nodes;report.listenerChange=end.dom.jsEventListeners-baseline.dom.jsEventListeners;
+              check('DOM count returns to baseline',Math.abs(report.domNodeChange)<=10,report.domNodeChange);
+              check('retained JS heap growth within 2 MiB',report.heapChange<=2*1024*1024,report.heapChange);
+              check('listener growth within 10',report.listenerChange<=10,report.listenerChange);
+              await ctx.close();
+            }catch(e){report.failed.push({name:'fatal',details:e.stack||String(e)});}
+            finally{await browser.close();server.close();console.log('STRESS_REPORT '+JSON.stringify(report));fs.writeFileSync('stress-report.json',JSON.stringify(report,null,2));if(report.errors.length||report.failed.length||report.localMissing.length)process.exitCode=1;}
+          })().catch(e=>{console.error(e);server.close();process.exitCode=1});
+          NODE
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: stress-report
+          path: stress-report.json
