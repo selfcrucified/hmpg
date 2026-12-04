@@ -10424,6 +10424,9 @@ body.compact-hmpg #compactDashboard .compact-touch-reveal{display:none}
 }
 </style>
 <style id="domino-compact-fit">
+/* Fit large hands even in the normal desktop panel. */
+#dmPanel #dmHand{width:100%;flex-wrap:nowrap;--dm-hand-gap:clamp(2px,.7vw,8px);gap:var(--dm-hand-gap);--dm-hand-size:min(34px,calc((100% - (var(--dm-hand-count,1) - 1)*var(--dm-hand-gap))/var(--dm-hand-count,1)))}
+#dmPanel #dmHand .dm-tile{width:var(--dm-hand-size);flex:0 0 var(--dm-hand-size);height:auto;aspect-ratio:1/2;max-height:68px;min-width:0}
 /* Keep the central playing area clear of compact NPC seats and the player's hand. */
 body.compact-hmpg #dmPanel #dmFelt .dm-center{left:clamp(50px,13%,108px);right:clamp(50px,13%,108px);top:clamp(76px,27%,116px);bottom:clamp(58px,23%,86px);height:auto}
 body.compact-hmpg #dmPanel #dmFelt .dm-seat{width:clamp(46px,12%,96px);min-width:0;min-height:0;gap:1px}
