@@ -1,0 +1,17 @@
+name: UAV source probe
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/uav-probe.yml'
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Check public Telegram channel
+        run: |
+          curl --fail --location --max-time 30 --silent --show-error 'https://t.me/s/gumchslo' -o /tmp/channel.html
+          python3 -c "from pathlib import Path; s=Path('/tmp/channel.html').read_text(); n=s.count('tgme_widget_message_text'); print('Message blocks:',n); assert n>0, 'No public message blocks found'"
