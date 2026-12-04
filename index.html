@@ -4615,7 +4615,8 @@ body.theme5-active .fog{display:none!important}
     })();
 
     const $ = (id) => document.getElementById(id);
-    const compactViewport=()=>innerWidth<900||innerHeight<540;
+    const viewportMode=()=>innerWidth<900||innerHeight<540?'mini':innerWidth<1600||innerHeight<720?'fitted':'desktop';
+    const compactViewport=()=>viewportMode()!=='desktop';
     // Background refreshes are optional; explicit refreshes still run immediately.
     // Keep only one current request per widget/region and resume stale feeds on return.
     function scheduleWidgetRefresh(load, interval, key = () => "") {
@@ -6773,10 +6774,7 @@ body.theme5-active .fog{display:none!important}
         }
         if(rejected)preserveCorruptValue("wd_layout4",raw,"Часть координат расположения виджетов повреждена или неизвестна");
 
-        if (!valid.pageTimer) valid.pageTimer = {...defaultPercentPositions.pageTimer};
-        for (const id of ["pk","bj","dm","uno"]) {
-          if (!valid[id]) valid[id] = {...defaultPercentPositions[id]};
-        }
+        for(const t of targets)if(!valid[t.id]&&defaultPercentPositions[t.id])valid[t.id]={...defaultPercentPositions[t.id]};
         Object.keys(valid).forEach((key) => { pct[key] = valid[key]; });
         if (!Object.keys(valid).length) return false;
         applyFromPct();
@@ -10181,46 +10179,129 @@ body.compact-hmpg :is(#pkPanel,#bjPanel) .action-set{width:100%!important;min-wi
 body.compact-hmpg :is(#pkPanel,#bjPanel) .action-set .act{width:auto!important;min-width:0!important;max-width:100%!important;flex:1 1 64px!important;padding:0 5px!important;letter-spacing:.02em!important}
 body.compact-hmpg :is(#pkPanel,#bjPanel,#dmPanel) .casino-bar{padding:0 4px!important;font-size:10px!important;gap:4px!important}
 }
+
+/* Adaptive layouts: a quiet mini dashboard and a fitted desktop layout. */
+body.compact-hmpg #compactDashboard{padding:0!important;display:block!important;overflow-y:auto;overflow-x:hidden;z-index:4}
+body.compact-hmpg #compactDashboard .compact-layout{box-sizing:border-box;position:relative;width:100%;min-height:100%;display:grid;grid-template-rows:auto minmax(0,1fr) auto;padding:calc(12px + env(safe-area-inset-top,0px)) max(12px,env(safe-area-inset-right,0px)) calc(24px + env(safe-area-inset-bottom,0px)) max(12px,env(safe-area-inset-left,0px));gap:12px}
+body.compact-hmpg #compactDashboard .compact-top{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;min-height:94px;pointer-events:none}
+body.compact-hmpg #compactDashboard .compact-top>*{pointer-events:auto}
+body.compact-hmpg #compactDashboard .compact-tools{width:40px;min-height:0;flex-direction:column;align-items:center;justify-content:flex-start;gap:14px}
+body.compact-hmpg #compactDashboard #pageTimer{margin-bottom:13px!important}
+body.compact-hmpg #compactDashboard .compact-sports{width:auto;justify-content:flex-end;align-items:flex-start;gap:8px;min-height:48px}
+body.compact-hmpg #compactDashboard :is(.khl-tab,.one-tab){opacity:0!important;pointer-events:auto!important}
+body.compact-hmpg #compactDashboard :is(#khl:hover,#one:hover,#khl:focus-within,#one:focus-within,#khl.open,#one.open) > :is(.khl-tab,.one-tab){opacity:var(--ui-opacity,1)!important}
+body.compact-hmpg #compactDashboard .compact-middle{display:grid;grid-template-columns:minmax(0,1fr);align-items:center;justify-items:center;min-width:0}
+body.compact-hmpg #compactDashboard .compact-main{display:flex;flex-direction:column;align-items:center;justify-content:center;width:100%;min-width:0;gap:clamp(12px,3vh,28px)}
+body.compact-hmpg #compactDashboard .compact-clock{gap:8px}
+body.compact-hmpg #compactDashboard #clock{font-size:clamp(42px,calc(min(19vw,18vh) * var(--font-scale,1)),155px)!important;max-width:100%!important}
+body.compact-hmpg #compactDashboard #date{font-size:clamp(14px,3.7vw,26px)!important}
+body.compact-hmpg #compactDashboard .compact-info{gap:8px 18px}
+body.compact-hmpg #compactDashboard .compact-search{gap:8px;width:100%}
+body.compact-hmpg #compactDashboard #browserSearch{opacity:var(--search-reveal,0)!important;pointer-events:none!important}
+body.compact-hmpg #compactDashboard #browserSearch.search-active,body.compact-hmpg #compactDashboard #browserSearch:focus-within{pointer-events:auto!important}
+body.compact-hmpg #compactDashboard #favoriteLinks .favorite-tile{opacity:var(--fav-reveal,0)!important;pointer-events:none!important}
+body.compact-hmpg #compactDashboard #favoriteLinks .favorite-tile.fav-active,body.compact-hmpg #compactDashboard #favoriteLinks .favorite-tile:focus-visible{pointer-events:auto!important}
+body.compact-hmpg #compactDashboard .compact-bottom{width:100%;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:clamp(8px,1.8vh,18px)}
+body.compact-hmpg #compactDashboard .compact-work:not(:has(.floor:not([hidden]))){display:none}
+body.compact-hmpg:not(.work) #compactDashboard .compact-work{display:none}
+body.compact-hmpg #compactDashboard .compact-games{gap:clamp(4px,3vw,20px);flex-wrap:nowrap}
+body.compact-hmpg #compactDashboard :is(#pk,#bj,#dm,#uno){flex:0 1 48px;max-width:calc((100% - 12px)/4)!important}
+body.compact-hmpg #compactDashboard :is(.pk-tab,.bj-tab,.dm-tab,.uno-tab){max-width:100%!important}
+body.compact-hmpg #compactDashboard :is(.pk-tab,.bj-tab,.dm-tab,.uno-tab)>img{max-width:100%!important;object-fit:contain}
+body.mini-hmpg #compactDashboard .compact-notes{display:none!important}
+body.fitted-hmpg #compactDashboard .compact-middle{grid-template-columns:minmax(0,1fr) minmax(0,2.5fr) minmax(0,1fr);gap:12px}
+body.fitted-hmpg #compactDashboard .compact-main{grid-column:2}
+body.fitted-hmpg #compactDashboard .compact-notes{grid-column:3;align-self:start;justify-self:stretch;width:100%;min-width:0}
+body.fitted-hmpg #compactDashboard .task-hot{height:auto!important;max-height:48vh!important;overflow:visible!important}
+body.fitted-hmpg #compactDashboard .task-hot .task-panel{opacity:0!important;pointer-events:none!important}
+body.fitted-hmpg #compactDashboard .task-hot:hover .task-panel,body.fitted-hmpg #compactDashboard .task-panel:focus-within{opacity:1!important;pointer-events:auto!important}
+body.fitted-hmpg #compactDashboard .task-hot .task-list{max-height:36vh!important;overflow:auto!important}
+body.fitted-hmpg #compactDashboard #clock{font-size:clamp(64px,calc(min(12vw,21vh) * var(--font-scale,1)),180px)!important}
+body.fitted-hmpg #compactDashboard #date{font-size:clamp(16px,2vw,30px)!important}
+body.fitted-hmpg #compactDashboard .compact-bottom{padding-bottom:4px}
+body.compact-hmpg #compactDashboard :is(.compact-info,.compact-sports,.compact-tools){position:relative}
+body.compact-hmpg #compactDashboard :is(.compact-info,.compact-sports,.compact-tools):has(.compact-pop-open,.open,#timerPanel:not([hidden]),#cal:hover,#pageTimer:hover,.wx-wrap:hover,#jam:hover,#uav:hover){z-index:65}
+body.compact-hmpg #compactDashboard :is(#calPanel,#wxPanel,#jamPanel,#uavPanel,#timerPanel,.khl-panel,.one-panel){max-width:calc(100vw - 24px)!important}
+body.compact-hmpg #compactDashboard .compact-pop-open:has(#calNote.show){z-index:68!important}
+body.compact-hmpg #compactDashboard .compact-touch-reveal{display:none}
+@media(hover:none),(pointer:coarse){
+ body.compact-hmpg #compactDashboard .compact-touch-reveal{display:block;border:0;background:none;color:var(--text,#fff);font:13px inherit;opacity:.75;cursor:pointer;padding:7px 10px}
+ body.compact-hmpg #compactDashboard .compact-sports:not(.touch-revealed) :is(#khl,#one){display:none!important}
+ body.compact-hmpg #compactDashboard .compact-sports.touch-revealed :is(.khl-tab,.one-tab){opacity:var(--ui-opacity,1)!important}
+ body.compact-hmpg #compactDashboard .compact-search:not(.touch-revealed) :is(#browserSearch,#favoriteLinks){display:none!important}
+ body.compact-hmpg #compactDashboard .compact-search.touch-revealed #browserSearch{opacity:var(--ui-opacity,1)!important;pointer-events:auto!important}
+ body.compact-hmpg #compactDashboard .compact-search.touch-revealed #favoriteLinks .favorite-tile{opacity:var(--ui-opacity,1)!important;pointer-events:auto!important}
+ body.fitted-hmpg #compactDashboard .task-hot .task-panel{opacity:1!important;pointer-events:auto!important}
+}
+@media(max-height:540px){
+ body.compact-hmpg #compactDashboard .compact-layout{gap:8px;min-height:390px}
+ body.compact-hmpg #compactDashboard .compact-tools{flex-direction:row;width:auto;gap:12px}
+ body.compact-hmpg #compactDashboard .compact-top{min-height:52px}
+ body.compact-hmpg #compactDashboard .compact-main{gap:8px}
+ body.compact-hmpg #compactDashboard #clock{font-size:clamp(40px,14vh,84px)!important}
+ body.compact-hmpg #compactDashboard #browserSearch{height:34px!important}
+ body.compact-hmpg #compactDashboard .compact-bottom{gap:8px}
+}
+@media(max-width:1599px),(max-height:719px){
+ .hotzone{width:min(100% - 20px,1100px)!important;max-width:calc(100vw - 20px)!important;z-index:75!important}
+ .hotzone .dock{box-sizing:border-box;width:100%!important;max-width:100%!important;max-height:calc(100dvh - 50px)!important;overflow:auto!important;transform:none!important;padding:10px!important}
+ .hotzone #dockScroll{display:flex!important;flex-wrap:wrap!important;justify-content:center!important;align-items:center!important;width:100%!important;max-width:100%!important;overflow:visible!important;gap:8px 12px!important}
+ .hotzone #dockScroll>div{min-width:0;max-width:100%}
+ .hotzone #dockScroll>div:empty{display:none!important}
+ .hotzone .work-row{flex-wrap:wrap!important;gap:8px 12px!important}
+ .hotzone #dockRange{display:none!important}
+ .hotzone :is(.theme-menu,.font-menu,.rgb-panel,.widgets-panel,.region-panel,.anim-panel){box-sizing:border-box;position:static!important;inset:auto!important;transform:none!important;max-width:100%!important;margin-top:6px!important;max-height: min(340px,55dvh);overflow:auto}
+ .hotzone :is(.rgb-panel,.region-panel,.anim-panel){display:none!important}
+ .hotzone .color-ctl.open .rgb-panel,.hotzone .anim-ctl:hover .anim-panel,.hotzone .anim-ctl:focus-within .anim-panel,.hotzone :is(.wx-ctl,.jam-ctl,.search-ctl,.favorites-ctl):is(:hover,:focus-within) .region-panel{display:block!important;opacity:1!important;pointer-events:auto!important}
+ .hotzone .favorites-ctl:is(:hover,:focus-within) .favorites-options{display:flex!important}
+ .hotzone .menu-tab svg{opacity:.75}
+}
 </style>
 <script id="compact-dashboard-controller">(() => {
- const body=document.body, $=id=>document.getElementById(id);
- const dashboard=document.createElement("div");dashboard.id="compactDashboard";dashboard.setAttribute("aria-label","Компактная раскладка");
+ const body=document.body,$=id=>document.getElementById(id);
+ const dashboard=document.createElement("div");dashboard.id="compactDashboard";dashboard.setAttribute("aria-label","Адаптивная раскладка");
+ const make=(cls,parent)=>{const e=document.createElement("div");e.className=cls;parent.append(e);return e};
+ const layout=make("compact-layout",dashboard),top=make("compact-top",layout),middle=make("compact-middle",layout),main=make("compact-main",middle),bottom=make("compact-bottom",layout);
  const groups=[
-  ["compact-clock",["#date","#clock"]],
-  ["compact-work",[".floor"]],
-  ["compact-info",["#uav",".wx-wrap","#jam","#fx"]],
-  ["compact-tools",["#cal","#pageTimer","#khl","#one"]],
-  ["compact-games",["#pk","#bj","#dm","#uno"]],
-  ["compact-search",["#browserSearch","#favoriteLinks"]],
-  ["compact-notes",[".task-hot"]]
+  [top,"compact-tools",["#cal","#pageTimer"]],
+  [top,"compact-sports",["#khl","#one"]],
+  [main,"compact-clock",["#date","#clock"]],
+  [main,"compact-info",["#uav",".wx-wrap","#jam","#fx"]],
+  [main,"compact-search",["#browserSearch","#favoriteLinks"]],
+  [middle,"compact-notes",[".task-hot"]],
+  [bottom,"compact-work",[".floor"]],
+  [bottom,"compact-games",["#pk","#bj","#dm","#uno"]]
  ];
- const slots=[];
- for(const [name,selectors] of groups){
-  const row=document.createElement("div");row.className="compact-group "+name;dashboard.append(row);
+ const slots=[],rows={};
+ for(const [parent,name,selectors] of groups){
+  const row=make("compact-group "+name,parent);rows[name]=row;
   for(const selector of selectors){const node=document.querySelector(selector);if(!node)continue;const anchor=document.createComment("desktop:"+selector);node.before(anchor);slots.push({node,anchor,row});}
  }
  body.append(dashboard);
- let compact=false;
+ let mode="desktop";
  const menu=document.querySelector(".hotzone"),tab=menu?.querySelector(".menu-tab");
  const popHosts=["#cal",".wx-wrap","#jam","#uav"].map(q=>document.querySelector(q)).filter(Boolean);
  function closePops(){for(const h of popHosts)h.classList.remove("compact-pop-open");}
+ function touchToggle(row,label){const btn=document.createElement("button");btn.type="button";btn.className="compact-touch-reveal";btn.textContent=label;btn.setAttribute("aria-expanded","false");btn.onclick=()=>{const on=row.classList.toggle("touch-revealed");btn.setAttribute("aria-expanded",String(on));if(on&&row===rows["compact-search"]&&!body.classList.contains("no-search"))$("browserSearchInput").focus();};row.prepend(btn);}
+ touchToggle(rows["compact-sports"],"Спорт");touchToggle(rows["compact-search"],"Поиск / избранное");
  for(const host of popHosts)host.addEventListener("click",e=>{
-  if(!compact||e.target.closest("#calPanel,#calNote,#wxPanel,#jamPanel,#uavPanel"))return;
+  if(mode==="desktop"||e.target.closest("#calPanel,#calNote,#wxPanel,#jamPanel,#uavPanel"))return;
   const was=host.classList.contains("compact-pop-open");closePops();host.classList.toggle("compact-pop-open",!was);
  });
- tab?.addEventListener("click",e=>{if(!compact)return;e.stopPropagation();menu.classList.toggle("compact-menu-open");});
- document.addEventListener("click",e=>{if(!compact)return;if(!menu?.contains(e.target))menu?.classList.remove("compact-menu-open");for(const host of popHosts)if(!host.contains(e.target))host.classList.remove("compact-pop-open");});
- document.addEventListener("keydown",e=>{if(compact&&e.key==="Escape"){closePops();menu?.classList.remove("compact-menu-open");}});
+ tab?.addEventListener("click",e=>{if(mode==="desktop")return;e.stopPropagation();menu.classList.toggle("compact-menu-open");});
+ document.addEventListener("click",e=>{if(mode==="desktop")return;if(!menu?.contains(e.target))menu?.classList.remove("compact-menu-open");for(const host of popHosts)if(!host.contains(e.target))host.classList.remove("compact-pop-open");});
+ document.addEventListener("keydown",e=>{if(mode!=="desktop"&&e.key==="Escape"){closePops();menu?.classList.remove("compact-menu-open");}});
  for(const id of ["pk","bj","dm","uno"]){const panel=$(id+"Panel");if(!panel)continue;const button=document.createElement("button");button.type="button";button.className="compact-game-close";button.textContent="×";button.setAttribute("aria-label","Закрыть игру");button.onclick=e=>{e.stopPropagation();window.hmpgPanels.close(id);};panel.append(button);}
  function sync(){
-  const next=compactViewport();if(next===compact)return;
-  compact=next;
-  if(compact){
+  const next=viewportMode();if(next===mode)return;
+  const wasDesktop=mode==="desktop";mode=next;
+  closePops();menu?.classList.remove("compact-menu-open");
+  body.classList.toggle("mini-hmpg",mode==="mini");body.classList.toggle("fitted-hmpg",mode==="fitted");
+  if(mode!=="desktop"){
    if(body.classList.contains("drag-on")){$("layoutOn").checked=false;body.classList.remove("drag-on");window.hideHudPreview?.();}
    body.classList.add("compact-hmpg");
-   for(const {node,row} of slots)row.append(node);
+   if(wasDesktop)for(const {node,row} of slots)row.append(node);
   }else{
-   closePops();menu?.classList.remove("compact-menu-open");
    for(const {node,anchor} of slots)anchor.after(node);
    body.classList.remove("compact-hmpg");
   }
