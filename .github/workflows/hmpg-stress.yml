@@ -40,13 +40,14 @@ jobs:
               const canvas=async()=>page.evaluate(()=>Object.fromEntries([...document.querySelectorAll('canvas')].map(c=>[c.id,[c.width,c.height]])));
               const expected={1:{darkNight:[1920,1080]},2:{sakuraPetals:[1920,1080]},3:{sunRays:[1920,1080],leafCanvas:[1920,1080],ambientAtmosphere:[1920,1080]},4:{forestSunlight:[960,540],forestParticles:[1920,1080],ambientAtmosphere:[960,540]},5:{winterSnow:[1920,1080]},6:{cityRain:[1920,1080]}};
               const validate=async n=>{const dims=await canvas();for(const [id,wh] of Object.entries(dims)){const e=expected[n][id]||[1,1];check('canvas '+n+' '+id,wh[0]===e[0]&&wh[1]===e[1],{actual:wh,expected:e})}};
-              const open=async id=>{await page.locator('#'+id+' .'+id+'-tab').evaluate(e=>e.click());await page.waitForTimeout(100);report.opens++;check('open '+id,await page.locator('#'+id+'Panel').isVisible(),null);check('exclusive '+id,await page.evaluate(id=>['pk','bj','dm','uno'].filter(k=>window.hmpgPanels.isOpen(k)).join(',')===id,id),null);await page.keyboard.press('Escape');await page.waitForTimeout(60);check('closed '+id,await page.evaluate(id=>!window.hmpgPanels.isOpen(id),id),null)};
+              const open=async id=>{await page.locator('#'+id+' .'+id+'-tab').evaluate(e=>e.click());report.opens++;const panel=page.locator('#'+id+'Panel');try{await panel.waitFor({state:'visible',timeout:2500});}catch(e){check('open '+id,false,await panel.evaluate(el=>({classes:el.className,visibility:getComputedStyle(el).visibility,display:getComputedStyle(el).display,opacity:getComputedStyle(el).opacity,body:document.body.className,rect:el.getBoundingClientRect().toJSON()})));}check('exclusive '+id,await page.evaluate(id=>['pk','bj','dm','uno'].filter(k=>window.hmpgPanels.isOpen(k)).join(',')===id,id),null);await page.keyboard.press('Escape');try{await panel.waitFor({state:'hidden',timeout:2500});}catch(e){check('hidden '+id,false,await panel.evaluate(el=>({classes:el.className,visibility:getComputedStyle(el).visibility,opacity:getComputedStyle(el).opacity})));}check('closed '+id,await page.evaluate(id=>!window.hmpgPanels.isOpen(id),id),null)};
               const resize=async(w,h)=>{await page.setViewportSize({width:w,height:h});await page.waitForTimeout(120);report.resizes++};
-              const sample=async label=>{await page.waitForTimeout(200);await cdp.send('HeapProfiler.collectGarbage');const heap=await cdp.send('Runtime.getHeapUsage'),dom=await cdp.send('Memory.getDOMCounters'),state=await page.evaluate(()=>({nodes:document.querySelectorAll('*').length,canvases:[...document.querySelectorAll('canvas')].map(c=>[c.id,c.width,c.height]),storageKeys:localStorage.length}));const v={label,heap:heap.usedSize,dom,...state};report.samples.push(v);console.log('STRESS_SAMPLE '+JSON.stringify(v));return v};
+              const sample=async label=>{await page.waitForTimeout(200);await cdp.send('HeapProfiler.collectGarbage');const heap=await cdp.send('Runtime.getHeapUsage'),dom=await cdp.send('Memory.getDOMCounters'),state=await page.evaluate(()=>({nodes:document.querySelectorAll('*').length,canvases:[...document.querySelectorAll('canvas')].map(c=>[c.id,c.width,c.height]),storageKeys:localStorage.length,groups:Object.fromEntries([...document.body.children].map((e,i)=>[(e.id||e.tagName+'.'+e.className)+'@'+i,e.querySelectorAll('*').length]))}));const v={label,heap:heap.usedSize,dom,...state};report.samples.push(v);console.log('STRESS_SAMPLE '+JSON.stringify(v));return v};
               // Warm every theme and game before taking retained-memory baseline.
               for(const n of [1,2,3,4,5,6,4,3]){await theme(n);await validate(n)}
               for(const id of ['pk','bj','dm','uno'])await open(id);
-              await theme(1);const baseline=await sample('warm baseline');
+              await resize(800,500);for(const id of ['pk','bj','dm','uno'])await open(id);await resize(390,844);await resize(1920,1080);
+              await theme(1);await page.waitForTimeout(500);const baseline=await sample('warm baseline');
               for(let cycle=1;cycle<=30;cycle++){
                 for(const n of [4,3,2,5,6,1]){await theme(n);await validate(n)}
                 for(const id of ['pk','bj','dm','uno'])await open(id);
@@ -56,7 +57,7 @@ jobs:
               }
               // Idle after stress, without a reload.
               await page.waitForTimeout(30000);const end=await sample('idle after stress');
-              report.heapChange=end.heap-baseline.heap;report.domNodeChange=end.nodes-baseline.nodes;report.listenerChange=end.dom.jsEventListeners-baseline.dom.jsEventListeners;
+              report.heapChange=end.heap-baseline.heap;report.domNodeChange=end.nodes-baseline.nodes;report.listenerChange=end.dom.jsEventListeners-baseline.dom.jsEventListeners;report.groupChanges=Object.entries(end.groups).map(([k,v])=>[k,v-(baseline.groups[k]||0)]).filter(x=>x[1]);
               check('DOM count returns to baseline',Math.abs(report.domNodeChange)<=10,report.domNodeChange);
               check('retained JS heap growth within 2 MiB',report.heapChange<=2*1024*1024,report.heapChange);
               check('listener growth within 10',report.listenerChange<=10,report.listenerChange);
