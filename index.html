@@ -4194,7 +4194,7 @@ body.theme5-active .fog{display:none!important}
         <div class="bj-hand">
           <div class="dealer-box">
             
-            <img class="dealer-ava" src="assets/c503782cb0f6a16f3839.webp" alt="Дилер"  alt="Крупье" />
+            <img class="dealer-ava" src="assets/c503782cb0f6a16f3839.webp" alt="Крупье" />
           </div>
           <div class="stack">
             <div class="val" id="bjDealerVal"></div>
@@ -5336,7 +5336,8 @@ body.theme5-active .fog{display:none!important}
         const li = document.createElement("li");
         const span = document.createElement("span");
         span.className = "txt" + (item.done ? " done" : "");
-        span.innerHTML = item.text.replace(/\n/g, "<br>");
+        span.textContent = item.text;
+        span.style.whiteSpace = "pre-wrap";
         span.addEventListener("click", () => {
           tasks[i].done = !tasks[i].done;
           saveTasks();
@@ -6918,7 +6919,7 @@ body.theme5-active .fog{display:none!important}
         document.getElementById("pkFold").disabled = !youTurn;
         document.getElementById("pkCall").disabled = !youTurn;
         const need = Math.max(0, pkToCall - (pkPlayers[pkTurn] ? pkPlayers[pkTurn].bet : 0));
-        document.getElementById("pkRaise").disabled = !youTurn || !pkPlayers[pkTurn] || pkPlayers[pkTurn].stack < need + pkLastRaiseSize;
+        document.getElementById("pkRaise").disabled = !youTurn || !pkPlayers[pkTurn] || pkPlayers[pkTurn].stack < need + pkLastRaiseSize || !pkPlayers.some((p,i)=>i!==pkTurn&&!p.fold&&p.stack>0);
         document.getElementById("pkCall").textContent = need ? `колл ${need}` : "чек";
         const betweenHands = pkStreet === "idle" || pkStreet === "show";
         document.getElementById("pkDealRow").classList.toggle("show", betweenHands);
@@ -6990,7 +6991,6 @@ body.theme5-active .fog{display:none!important}
         document.getElementById("pkLost").classList.toggle("show", false);
       }
       function pkNew() {
-        window.hmpgGameSound("card","pkPanel");
         if (pkTournamentOver || (pkStreet !== "idle" && pkStreet !== "show")) return;
         if (pkBank <= 0) { checkBroke(); return; }
 
@@ -7000,6 +7000,9 @@ body.theme5-active .fog{display:none!important}
         if (!user) { tournamentStatus(); return; }
         if (pkPlayers.length < 2) { tournamentStatus(); return; }
 
+        pkEpoch++;
+        clearTimeout(pkBotTimer); pkBotTimer = null;
+        window.hmpgGameSound("card","pkPanel");
         pkTournamentStarted = true;
         pkSeen.clear();
         pkDeck = fresh();
@@ -7068,8 +7071,10 @@ body.theme5-active .fog{display:none!important}
           pkTurn = nextSeatIndex(pkBbIdx, p => pkPending.has(p.seat));
         }
         pkMsg("твоя рука");
+        const actionable = pkPlayers.filter(p => !p.fold && p.stack > 0);
+        if (pkTurn < 0 || (actionable.length === 1 && actionable[0].bet >= pkToCall)) return runoutToShowdown();
         pkPaint();
-        if (pkTurn >= 0 && !pkPlayers[pkTurn].you) schedulePkBot();
+        if (!pkPlayers[pkTurn].you) schedulePkBot();
       }
       function advance() {
         const alive = pkPlayers.filter(p => !p.fold);
@@ -7079,7 +7084,8 @@ body.theme5-active .fog{display:none!important}
         for (const p of pkPlayers) if (p.fold || p.stack <= 0) pkPending.delete(p.seat);
 
         const actionable = alive.filter(p => p.stack > 0);
-        if (actionable.length <= 1) return runoutToShowdown();
+        if (!actionable.length || (actionable.length === 1 && actionable[0].bet >= pkToCall)) return runoutToShowdown();
+        if (actionable.length === 1) pkPending.add(actionable[0].seat);
 
         const pendingIndexes = pkPlayers
           .map((p, i) => ({p, i}))
@@ -7103,6 +7109,7 @@ body.theme5-active .fog{display:none!important}
         if (!pkPlayers[pkTurn].you && pkStreet !== "show") schedulePkBot();
       }
       async function runoutToShowdown() {
+        const epoch = pkEpoch;
         pkTurn = -1;
         // Keep the last action's glow visible while the board runs out.
         // It expires by timestamp; clearing it here hid the final action.
@@ -7121,11 +7128,13 @@ body.theme5-active .fog{display:none!important}
             }
             pkPaint();
             await new Promise((r) => setTimeout(r, 700));
+            if (epoch !== pkEpoch) return;
           }
         }
         showdown();
       }
       async function nextStreet() {
+        const epoch = pkEpoch;
         pkTurn = -1;
         // Do not erase action glows on a street transition. Their own
         // timestamps control expiry, independently for each NPC.
@@ -7155,6 +7164,7 @@ body.theme5-active .fog{display:none!important}
           pkPaint();
           logAct("pkLog", pkStreet);
           await new Promise((r) => setTimeout(r, 700));
+            if (epoch !== pkEpoch) return;
         }
         if (pkPlayers.length === 2) {
           pkTurn = pkPending.has(pkPlayers[pkBbIdx].seat)
@@ -7221,7 +7231,7 @@ body.theme5-active .fog{display:none!important}
         const need = Math.max(0, pkToCall - p.bet);
         // This simplified table supports full minimum raises only. A short
         // stack must call/fold rather than accidentally lowering the table bet.
-        if (p.stack < need + pkLastRaiseSize) return;
+        if (p.stack < need + pkLastRaiseSize || !pkPlayers.some(x => x !== p && !x.fold && x.stack > 0)) return;
         const previousToCall = pkToCall;
         const target = pkToCall + pkLastRaiseSize;
         put(p, target - p.bet);
@@ -7380,7 +7390,7 @@ body.theme5-active .fog{display:none!important}
         }
         advance();
       }
-      let pkBotTimer = null;
+      let pkBotTimer = null, pkEpoch = 0;
       function schedulePkBot() {
         if (pkBotTimer !== null) clearTimeout(pkBotTimer);
         // Random independently for every decision; not linked to NPC identity.
@@ -7403,7 +7413,7 @@ body.theme5-active .fog{display:none!important}
         const hand=pkBoard.length>=3 ? bestHand(p.cards.concat(pkBoard)) : null;
         const made=hand ? hand.cat : 0;
         const effectiveEquity=equity;
-        const canRaise=p.stack>need+pkLastRaiseSize;
+        const canRaise=p.stack>=need+pkLastRaiseSize && pkPlayers.some(x=>x!==p&&!x.fold&&x.stack>0);
         const reads=userTendencies();
         const aggression=pkPlayers.filter(x=>!x.fold && x.act==="рейз").length;
         const isLate=(pkPlayers.indexOf(p)-pkDealerIdx+pkPlayers.length)%pkPlayers.length >= Math.floor(pkPlayers.length/2);
@@ -7557,6 +7567,7 @@ body.theme5-active .fog{display:none!important}
         }
       }
       function showdown() {
+        pkTurn = -1;
         pkStreet = "show";
         const cont = pkPlayers.filter((p) => !p.fold);
         cont.forEach((p) => p.hand = bestHand(p.cards.concat(pkBoard)));
@@ -7622,6 +7633,7 @@ body.theme5-active .fog{display:none!important}
         pkPaint();
       }
       function endHand(winner) {
+        pkTurn = -1;
         pkStreet = "show";
         const taken = pkPot;
         winner.stack += pkPot;
@@ -7670,7 +7682,7 @@ body.theme5-active .fog{display:none!important}
         const dv = bjVal(bjD), pv = bjVal(bjP); const dCls = bjColorReady ? (dv > 21 ? " lose" : (pv > 21 ? "" : (pv === dv ? " push" : (pv > dv ? " lose" : " win")))) : ""; document.getElementById("bjDealerVal").className = "val" + dCls;
         const pCls = bjColorReady ? (pv > 21 ? " lose" : (pv === dv ? " push" : (dv > 21 || pv > dv ? " win" : " lose"))) : ""; document.getElementById("bjPlayerVal").className = "val" + pCls;
         document.getElementById("bjPlayerVal").textContent = (bjP.length && bjHands.length < 2) ? bjSoft(bjP) : "";
-        document.getElementById("bjBet").textContent = bjPhase === "done" && bjP.length === 3 ? bjBet * 2 : bjBet;
+        document.getElementById("bjBet").textContent = bjDoubled ? bjBet * 2 : bjBet;
         const playing = bjPhase === "play" && !bjDealing && !bjActionBusy;
         document.getElementById("bjHit").disabled = !playing;
         document.getElementById("bjStand").disabled = !playing;
@@ -7688,12 +7700,13 @@ body.theme5-active .fog{display:none!important}
         paintBank();
         checkBroke();
       }
+      let bjDoubled = false;
       let bjSplitUsed = false;
       let bjSplitRevealDealer = false;
       let bjInsurancePending = false;
       let bjDealerActing = false;
       async function bjSplit() {
-        if (bjPhase !== "play" || bjDealing || bjSplitUsed ||
+        if (bjPhase !== "play" || bjDealing || bjInsurancePending || bjSplitUsed ||
             bjP.length !== 2 || cardVal(bjP[0]) !== cardVal(bjP[1]) || bank < bjBet) return;
 
         dealerSay("split");
@@ -7840,8 +7853,10 @@ body.theme5-active .fog{display:none!important}
       }
 
       async function bjDeal() {
-        if (bjPhase === "play" || bjDealing) return;
+        if (bjPhase === "play" || bjPhase === "split" || bjDealing || bjDealerActing) return;
         bjInsurancePending = false;
+        bjInsured = 0;
+        bjDoubled = false;
         bjDealerActing = false;
         if (bank < bjBet) { bjMsg("нет фишек", "lose"); return; }
         bank -= bjBet; saveBank();
@@ -7934,12 +7949,12 @@ body.theme5-active .fog{display:none!important}
         bjMsg("страховка " + cost);
         bjPaint();
         await bjDelay(800);
-        if (bjD[1] && "TJQK".includes(bjD[1].r)) settleDealerBlackjack();
+        if (bjD[1] && cardVal(bjD[1]) === 10) settleDealerBlackjack();
         else if (bjP.length === 2 && bjVal(bjP) === 21) await bjStand();
       }
       async function bjHit() {
         if (bjPhase === "split") return bjSplitHit();
-        if (bjPhase !== "play" || bjDealing) return;
+        if (bjPhase !== "play" || bjDealing || bjInsurancePending) return;
         dealerSay("hit");
         bjP.push(bjDeck.pop()); window.hmpgGameSound("card","bjPanel");
         bjPaint();
@@ -7950,7 +7965,7 @@ body.theme5-active .fog{display:none!important}
       }
       async function bjStand() {
         if (bjPhase === "split") return await bjSplitStand();
-        if ((bjPhase !== "play" && bjPhase !== "done") || bjDealing || bjInsurancePending) return;
+        if (bjPhase !== "play" || bjDealing || bjInsurancePending) return;
         dealerSay("stand");
         bjDealerActing = true;
         bjPhase = "done";
@@ -8083,6 +8098,7 @@ body.theme5-active .fog{display:none!important}
         dealerSay("double");
         bank -= bjBet; saveBank();
         const doubled = bjBet * 2;
+        bjDoubled = true;
         bjP.push(bjDeck.pop()); window.hmpgGameSound("card","bjPanel");
         bjPaint();
         await bjDelay(800);
@@ -8123,7 +8139,7 @@ body.theme5-active .fog{display:none!important}
           chipRow(id, get, set);
         };
       }
-      document.getElementById("bjChips") && chipRow("bjChips", () => bjBet, (n) => { if (bjPhase !== "play") bjBet = n; });
+      document.getElementById("bjChips") && chipRow("bjChips", () => bjBet, (n) => { if (!bjActionBusy && !bjDealerActing && (bjPhase === "idle" || bjPhase === "done")) { bjBet = n; bjDoubled = false; document.getElementById("bjBet").textContent = bjBet; } });
       // Serialize every asynchronous Blackjack action. This prevents rapid clicks
       // from charging a wager twice or mutating the same hand concurrently.
       async function runBjAction(action) {
@@ -8145,6 +8161,7 @@ body.theme5-active .fog{display:none!important}
       document.getElementById("bjInsure").onclick = () => runBjAction(bjInsure);
       document.getElementById("bjDecline").onclick = () => runBjAction(bjDecline);
       async function bjDecline() {
+        if (bjPhase !== "play" || !bjInsurancePending) return;
         bjInsurancePending = false;
         dealerSay("insuranceDeclined");
         document.getElementById("bjInsure").style.display = "none";
@@ -8157,8 +8174,8 @@ body.theme5-active .fog{display:none!important}
         document.getElementById("bjDecline").style.display = "none";
         document.getElementById("bjDecline").disabled = true;
         bjMsg("");
-        await new Promise((r) => setTimeout(r, 800));
-        if (bjD[1] && "TJQK".includes(bjD[1].r)) settleDealerBlackjack();
+        await bjDelay(800);
+        if (bjD[1] && cardVal(bjD[1]) === 10) settleDealerBlackjack();
         else if (bjP.length === 2 && bjVal(bjP) === 21) await bjStand();
       }
       document.getElementById("pkAdd").onclick = () => {
@@ -8180,7 +8197,7 @@ body.theme5-active .fog{display:none!important}
       document.getElementById("pkRaise").onclick = pkRaise;
       function restartBlackjackTournament() {
         bjEpoch++; bank = 1000; saveBank();
-        bjPhase = "idle"; bjDealing = false; bjActionBusy = false;
+        bjPhase = "idle"; bjDealing = false; bjActionBusy = false; bjDoubled = false;
         bjInsurancePending = false; bjDealerActing = false; bjInsured = 0;
         bjP = []; bjD = []; bjHands = []; bjHandBets = []; bjHandDoubled = [];
         bjHandIdx = 0; bjSplitUsed = false; bjSplitRevealDealer = false; bjSeen.clear();
@@ -8193,6 +8210,8 @@ body.theme5-active .fog{display:none!important}
         bjMsg(""); closeBjTournamentConfirm(); bjPaint(); paintBank(); checkBroke();
       }
       function restartPokerTournament() {
+        pkEpoch++;
+        clearTimeout(pkBotTimer); pkBotTimer = null; pkTurn = -1;
         pkBank = 1000; savePokerBank();
         pkStreet = "idle"; pkPlayers = []; pkBoard = []; pkPot = 0;
         pkSeatSeq = 0; pkDealerSeat = -1; pkTournamentOver = false;
@@ -8226,11 +8245,13 @@ body.theme5-active .fog{display:none!important}
       document.getElementById("bjRestart").onclick = (e) => { e.stopPropagation(); openBjTournamentConfirm(); };
       document.getElementById("pkRestart").onclick = (e) => { e.stopPropagation(); openPkTournamentConfirm(); };
       function checkBroke() {
-        const bjBroke = bank <= 0, pkBroke = pkBank <= 0;
+        const bjBetween = (bjPhase === "idle" || bjPhase === "done") && !bjDealerActing && !bjDealing && !bjActionBusy;
+        const pkBetween = pkStreet === "idle" || pkStreet === "show";
+        const bjBroke = bjBetween && bank <= 0, pkBroke = pkBetween && pkBank <= 0;
         document.getElementById("bjLost").classList.toggle("show", bjBroke);
         document.getElementById("pkLost").classList.toggle("show", pkBroke);
-        document.getElementById("bjDeal").disabled = bjBroke;
-        document.getElementById("pkNew").disabled = pkBroke || !!pkTournamentOver;
+        document.getElementById("bjDeal").disabled = !bjBetween || bjBroke;
+        document.getElementById("pkNew").disabled = !pkBetween || pkBroke || !!pkTournamentOver;
       }
 
       function toggle(box, other) {
@@ -8263,22 +8284,21 @@ body.theme5-active .fog{display:none!important}
         document.body.classList.toggle("game-open", bjBox.classList.contains("open") || pkBox.classList.contains("open"));
       });
       document.addEventListener("keydown", (e) => {
-        if (e.key === "Escape") { bjBox.classList.remove("open"); pkBox.classList.remove("open"); return; }
-        if (bjBox.classList.contains("open")) {
-          // Keyboard shortcuts must use the same serialized action gate as buttons.
-          // Calling handlers directly bypassed bjActionBusy and allowed overlapping
-          // deals/hits/doubles when keys were pressed rapidly.
-          if (e.key === "ArrowLeft") runBjAction(bjHit);
-          else if (e.key === "ArrowDown") runBjAction(bjStand);
-          else if (e.key === "ArrowRight") runBjAction(bjDouble);
-          else if (e.key === "ArrowUp") { e.preventDefault(); runBjAction(bjDeal); }
-          else if (e.key === "s" || e.key === "S") runBjAction(bjSplit);
-        } else if (pkBox.classList.contains("open")) {
-          if (e.key === "ArrowLeft") pkFold();
-          else if (e.key === "ArrowDown") pkCall();
-          else if (e.key === "ArrowRight") pkRaise();
-          else if (e.key === "ArrowUp") { e.preventDefault(); pkNew(); }
+        if (e.key === "Escape") {
+          for (const id of ["bj","pk","dm","uno"]) {
+            document.getElementById(id)?.classList.remove("open");
+            document.getElementById(id+"Panel")?.classList.remove("show");
+          }
+          document.body.classList.remove("game-open");
+          return;
         }
+        if (e.repeat || e.altKey || e.ctrlKey || e.metaKey || e.target?.matches?.("input,textarea,select,[contenteditable]")) return;
+        const shortcuts = bjBox.classList.contains("open")
+          ? {ArrowLeft:"bjHit",ArrowDown:"bjStand",ArrowRight:"bjDouble",ArrowUp:"bjDeal",s:"bjSplit",S:"bjSplit"}
+          : pkBox.classList.contains("open")
+          ? {ArrowLeft:"pkFold",ArrowDown:"pkCall",ArrowRight:"pkRaise",ArrowUp:"pkNew"} : {};
+        const button = document.getElementById(shortcuts[e.key] || "");
+        if (button && !button.disabled && button.getClientRects().length) { e.preventDefault(); button.click(); }
       });
       bjPaint();
       resetTable();
@@ -8655,10 +8675,10 @@ body.theme5-active .fog{display:none!important}
         savedPreset.fade === undefined || savedPreset.bgDim === undefined)) {
       const theme1Preset = readPreset("theme1");
       if (theme1Preset && typeof theme1Preset.fog === "boolean") preset.fog = theme1Preset.fog;
-      preset.font = "Oranienbaum";
+      preset.font = definition.defaults.font;
       preset.fontSize = 50;
       preset.fade = 50;
-      preset.bgDim = 15;
+      preset.bgDim = definition.defaults.bgDim;
     }
     if (!initial && window.useThemeWallpaper) window.useThemeWallpaper();
     definition.apply(preset);
@@ -9855,7 +9875,7 @@ body.drag-on #timerPanel{display:none!important}body.no-timer .page-timer{displa
 function silence(){window.hmpgSound.stop('countdown')}
 function unlock(){window.hmpgSound.unlock()}
 function ring(){window.hmpgSound.play('countdown',window.hmpgCountdownSound);}
-window.hmpgPreviewTimer=()=>{window.hmpgSound.stop('countdown');ring()};
+window.hmpgPreviewTimer=()=>{window.hmpgSound.stop('countdown-preview');window.hmpgSound.play('countdown-preview',window.hmpgCountdownSound)};
 function sync(){document.body.classList.toggle('no-timer',!sw.checked);try{localStorage.setItem('wd_timer',sw.checked?'1':'0')}catch(_){}if(!sw.checked)panel.hidden=true}try{sw.checked=localStorage.getItem('wd_timer')!=='0'}catch(_){}sw.addEventListener('change',sync);sync();
 function open(){clearTimeout(closeTimer);if(!sw.checked||document.body.classList.contains('drag-on'))return;panel.hidden=false;panel.style.left='auto';panel.style.right='0';panel.style.top='56px';let r=panel.getBoundingClientRect();if(r.left<8){panel.style.right='auto';panel.style.left='0'}r=panel.getBoundingClientRect();if(r.right>innerWidth-8){panel.style.right='auto';panel.style.left=(r.left-root.getBoundingClientRect().left+innerWidth-8-r.right)+'px'}if(r.bottom>innerHeight-8)panel.style.top=(-panel.offsetHeight-8)+'px'}
 root.addEventListener('mouseenter',open);root.addEventListener('mouseleave',()=>{closeTimer=setTimeout(()=>{if(!root.matches(':hover')&&!root.contains(document.activeElement))panel.hidden=true},250)});root.addEventListener('focusin',open);root.addEventListener('focusout',()=>{setTimeout(()=>{if(!root.matches(':hover')&&!root.contains(document.activeElement))panel.hidden=true},0)});$('timerOpen').onclick=open;
