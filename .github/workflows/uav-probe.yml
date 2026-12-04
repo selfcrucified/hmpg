@@ -11,18 +11,32 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 3
     steps:
-      - name: Inspect alert and cancellation wording
+      - name: Validate regional status
         run: |
           curl --fail --location --max-time 30 --silent --show-error 'https://t.me/s/gumchslo?q=%23%D0%91%D0%9F%D0%9B%D0%90' -o /tmp/channel.html
           python3 - <<'PY'
-          import re, html
+          import re, html, json
           from pathlib import Path
+          from datetime import datetime
+          def classify(t):
+              t=' '.join(t.lower().replace('ё','е').split())
+              if re.search(r'отбой (?:воздушной|беспилотной) опасности (?:в ленинградской области|на всей территории ленинградской области)|в ленинградской области режим беспилотной опасности отменен',t): return 'clear'
+              if re.search(r'(?:внимание,|объявлена) опасность бпла в воздушном пространстве ленинградской области',t): return 'alert'
+              return None
+          assert classify('Отбой беспилотной опасности в Выборгском районе Ленинградской области') is None
+          assert classify('Объявлена опасность БПЛА в воздушном пространстве Ленинградской области!')=='alert'
+          assert classify('Отбой воздушной опасности в Ленинградской области')=='clear'
           s=Path('/tmp/channel.html').read_text()
-          blocks=re.findall(r'<div class="tgme_widget_message_text[^"]*"[^>]*>(.*?)</div>',s,re.S)
-          print('Message blocks:',len(blocks))
-          assert blocks
-          for b in blocks:
-              t=html.unescape(re.sub('<[^>]+>',' ',b))
-              if re.search(r'отбой|опасност|угроз',t,re.I):
-                  print(' '.join(t.split())[:600])
+          events=[]
+          for b in re.split(r'<div class="tgme_widget_message_wrap',s)[1:]:
+              m=re.search(r'data-post="gumchslo/(\d+)"',b)
+              d=re.search(r'<time[^>]*datetime="([^"]+)"',b)
+              t=re.search(r'<div class="tgme_widget_message_text[^"]*"[^>]*>(.*?)</div>',b,re.S)
+              if not(m and d and t): continue
+              state=classify(html.unescape(re.sub('<[^>]+>',' ',t[1])))
+              if state: events.append(dict(id=int(m[1]),time=d[1],status=state))
+          assert events, 'No timestamped regional alerts'
+          events.sort(key=lambda e:e['id'])
+          print(json.dumps(events,ensure_ascii=False))
+          print('Latest:',events[-1])
           PY
