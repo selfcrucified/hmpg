@@ -28,6 +28,8 @@ jobs:
               page=browser.new_page(viewport={'width':1920,'height':1080},timezone_id='Europe/Moscow')
               errors=[]
               page.on('pageerror',lambda e: errors.append(str(e)))
+              requests=[]
+              page.on('request',lambda r: requests.append(r.url))
               page.route('**/*',lambda r:r.continue_() if r.request.url.startswith('http://127.0.0.1:8765/') else r.abort())
               page.add_init_script("""(()=>{const at=Date.now();localStorage.setItem('wd_work','1');localStorage.setItem('wd_tasks',JSON.stringify([{text:'Тестовая заметка',done:false}]));localStorage.setItem('wd_favorite_sites_v1',JSON.stringify([{name:'Example',url:'https://example.com',x:.4,y:.7}]));localStorage.setItem('wd_fav_five_slots_layout_v1','1');localStorage.setItem('wd_weather',JSON.stringify({t:2,d:'Облачно',c:3,s:'',w:3,at,location:'59.9343,30.3141'}));localStorage.setItem('wd_jam2_38',JSON.stringify({level:4,hint:'Местами затруднения',at}));localStorage.setItem('wd_fx_rates_v1',JSON.stringify({usd:82.8,eur:89.9,at}));localStorage.setItem('wd_khl',JSON.stringify({at,rows:[{id:123,a:'СКА',b:'ЦСКА',day:'сегодня',label:'18:30'}]}));localStorage.setItem('wd_one',JSON.stringify({at,rows:[{href:'https://www.onefc.com/events/one-123/',a:'A',b:'B',day:'сегодня',label:'18:30'}]}))})()""")
               page.goto('http://127.0.0.1:8765/index.html',wait_until='domcontentloaded')
@@ -35,6 +37,10 @@ jobs:
               failures=[]
               coords=lambda:page.evaluate("""()=>Object.fromEntries(['clock','date','browserSearch','pk','bj','dm','uno','cal','pageTimer'].map(id=>[id,[document.getElementById(id).style.left,document.getElementById(id).style.top]]))""")
               baseline=coords()
+              portraits=page.evaluate("()=>[...window.__hmpgSharedPortraits,document.querySelector('.dealer-ava').dataset.gameSrc]")
+              initial=[r for r in requests if any(r.endswith('/'+x) for x in portraits)]
+              print('PORTRAITS AT START',initial)
+              if initial: failures.append(('premature portraits',initial))
               print('BUILD',page.locator('#hmpgBuildVersion').text_content())
               for w,h in [(1920,1080),(1536,864),(1280,720),(1024,768),(900,540),(384,1080),(320,720),(390,844),(812,375),(1920,1080)]:
                   page.set_viewport_size({'width':w,'height':h})
@@ -67,6 +73,12 @@ jobs:
                   page.locator('#'+game+' .'+game+'-tab').click(timeout=5000)
                   panel=page.locator('#'+game+'Panel')
                   assert 'show' in (panel.get_attribute('class') or ''),game
+                  imgs=panel.locator('img[data-game-src]')
+                  for i in range(imgs.count()):
+                      img=imgs.nth(i)
+                      img.evaluate("(e)=>e.decode()")
+                      assert img.evaluate("(e)=>e.naturalWidth>0 && e.getAttribute('src')===e.dataset.gameSrc"),game
+                  print('PORTRAITS OPEN',game,imgs.count())
                   page.screenshot(path=f'qa-shots/game-{game}.png',animations='disabled')
                   panel.locator('.compact-game-close').click()
                   assert 'show' not in (panel.get_attribute('class') or ''),game
