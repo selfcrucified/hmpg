@@ -5992,6 +5992,34 @@ body.theme5-active .fog{display:none!important}
       window.refreshWeather = scheduleWidgetRefresh(load, 60 * 1000, locationKey);
     })();
 
+    // One owner for game/sport window visibility; gameplay state stays independent.
+    window.hmpgPanels = (() => {
+      const games=["bj","pk","dm","uno"], sports=["khl","one"], ids=[...games,...sports];
+      const root=id=>document.getElementById(id);
+      const panel=id=>games.includes(id)?root(id+"Panel"):root(id)?.querySelector("."+id+"-panel");
+      const isOpen=id=>!!root(id)?.classList.contains("open");
+      function sync(){document.body.classList.toggle("game-open",games.some(isOpen));}
+      function hide(id){
+        const box=root(id);if(!box)return;
+        box.classList.remove("open");
+        if(games.includes(id))panel(id)?.classList.remove("show");
+        else{clearTimeout(box._shut);box._shut=0;box._over=false;}
+      }
+      function close(id){hide(id);sync();}
+      function open(id){
+        const box=root(id),p=panel(id);if(!ids.includes(id)||!box||!p)return false;
+        for(const other of ids)if(other!==id)hide(other);
+        if(games.includes(id)){if(p.parentElement!==document.body)document.body.appendChild(p);p.classList.add("show");}
+        box.classList.add("open");sync();return true;
+      }
+      function toggle(id){if(isOpen(id)){close(id);return false;}return open(id);}
+      document.addEventListener("click",e=>{
+        for(const id of games)if(isOpen(id)&&!root(id)?.contains(e.target)&&!panel(id)?.contains(e.target))hide(id);
+        sync();
+      },true);
+      document.addEventListener("keydown",e=>{if(e.key==="Escape"){for(const id of ids)hide(id);sync();}});
+      return Object.freeze({open,close,toggle,isOpen});
+    })();
     function pinSport(box) {
       const panel = box.querySelector(".khl-panel, .one-panel, .gh-panel");
       if (!panel) return;
@@ -6014,15 +6042,16 @@ body.theme5-active .fog{display:none!important}
       const list = $("khlList");
       const range = $("khlRange");
       const vrange = $("khlVRange");
-      box.querySelector(".khl-tab").addEventListener("mouseenter", () => {
-        $("one").classList.remove("open");
-        box.classList.add("open");
+      function openSport() {
+        if(!window.hmpgPanels.open("khl"))return;
         pinSport(box);
         clearTimeout(box._shut);
-        box._shut = setTimeout(() => { if (!box._over) box.classList.remove("open"); }, 3000);
-      });
+        box._shut = setTimeout(() => { if (!box._over) window.hmpgPanels.close("khl"); }, 3000);
+      }
+      box.querySelector(".khl-tab").addEventListener("mouseenter", openSport);
+      box.querySelector(".khl-tab").addEventListener("click", openSport);
       box.querySelector(".khl-panel").addEventListener("mouseenter", () => { box._over = true; clearTimeout(box._shut); });
-      box.querySelector(".khl-panel").addEventListener("mouseleave", () => { box._over = false; box.classList.remove("open"); });
+      box.querySelector(".khl-panel").addEventListener("mouseleave", () => { window.hmpgPanels.close("khl"); });
       function side(name, logo) {
         const wrap = document.createElement("span");
         wrap.className = "side";
@@ -6189,15 +6218,16 @@ body.theme5-active .fog{display:none!important}
       const list = $("oneList");
       const range = $("oneRange");
       const vrange = $("oneVRange");
-      box.querySelector(".one-tab").addEventListener("mouseenter", () => {
-        $("khl").classList.remove("open");
-        box.classList.add("open");
+      function openSport() {
+        if(!window.hmpgPanels.open("one"))return;
         pinSport(box);
         clearTimeout(box._shut);
-        box._shut = setTimeout(() => { if (!box._over) box.classList.remove("open"); }, 3000);
-      });
+        box._shut = setTimeout(() => { if (!box._over) window.hmpgPanels.close("one"); }, 3000);
+      }
+      box.querySelector(".one-tab").addEventListener("mouseenter", openSport);
+      box.querySelector(".one-tab").addEventListener("click", openSport);
       box.querySelector(".one-panel").addEventListener("mouseenter", () => { box._over = true; clearTimeout(box._shut); });
-      box.querySelector(".one-panel").addEventListener("mouseleave", () => { box._over = false; box.classList.remove("open"); });
+      box.querySelector(".one-panel").addEventListener("mouseleave", () => { window.hmpgPanels.close("one"); });
       function syncRange() {
         const maxX = Math.max(0, list.scrollWidth - list.clientWidth);
         const maxY = Math.max(0, list.scrollHeight - list.clientHeight);
@@ -8381,44 +8411,10 @@ body.theme5-active .fog{display:none!important}
         document.getElementById("pkNew").disabled = !pkBetween || pkBroke || !!pkTournamentOver;
       }
 
-      function toggle(box, other) {
-        const open = box.classList.toggle("open");
-        const panel = box.querySelector(".bj-panel, .pk-panel") || document.getElementById(box.id + "Panel");
-        if (open && panel) {
-          other.classList.remove("open");
-          if (panel.parentElement !== document.body) document.body.appendChild(panel);
-          panel.classList.add("show");
-        } else if (panel) {
-          panel.classList.remove("show");
-        }
-        document.body.classList.toggle("game-open", bjBox.classList.contains("open") || pkBox.classList.contains("open"));
-      }
-      bjBox.querySelector(".bj-tab").addEventListener("click", (e) => { e.stopPropagation(); toggle(bjBox, pkBox); });
-      pkBox.querySelector(".pk-tab").addEventListener("click", (e) => { e.stopPropagation(); toggle(pkBox, bjBox); });
-      document.addEventListener("click", (e) => {
-        const inBj = bjBox.contains(e.target) || (e.target.closest && e.target.closest("#bjPanel"));
-        const inPk = pkBox.contains(e.target) || (e.target.closest && e.target.closest("#pkPanel"));
-        if (!inBj) {
-          bjBox.classList.remove("open");
-          const p = document.getElementById("bjPanel");
-          if (p) p.classList.remove("show");
-        }
-        if (!inPk) {
-          pkBox.classList.remove("open");
-          const p = document.getElementById("pkPanel");
-          if (p) p.classList.remove("show");
-        }
-        document.body.classList.toggle("game-open", bjBox.classList.contains("open") || pkBox.classList.contains("open"));
-      });
+      bjBox.querySelector(".bj-tab").addEventListener("click", (e) => { e.stopPropagation(); window.hmpgPanels.toggle("bj"); });
+      pkBox.querySelector(".pk-tab").addEventListener("click", (e) => { e.stopPropagation(); window.hmpgPanels.toggle("pk"); });
       document.addEventListener("keydown", (e) => {
-        if (e.key === "Escape") {
-          for (const id of ["bj","pk","dm","uno"]) {
-            document.getElementById(id)?.classList.remove("open");
-            document.getElementById(id+"Panel")?.classList.remove("show");
-          }
-          document.body.classList.remove("game-open");
-          return;
-        }
+        if (e.key === "Escape") return;
         if (e.repeat || e.altKey || e.ctrlKey || e.metaKey || e.target?.matches?.("input,textarea,select,[contenteditable]")) return;
         const shortcuts = bjBox.classList.contains("open")
           ? {ArrowLeft:"bjHit",ArrowDown:"bjStand",ArrowRight:"bjDouble",ArrowUp:"bjDeal",s:"bjSplit",S:"bjSplit"}
@@ -9724,8 +9720,8 @@ function advance(){if(done)return;clearTimeout(timer);if(turn===0){if(!playable(
  },500+Math.floor(Math.random()*1701))}
 function drawBone(i){if(done||turn!==i||!bazaar.length)return;busy=true;status(`${seatNames[i]} · БЕРЁТ КОСТЬ ИЗ БАЗАРА`);render();timer=setTimeout(()=>{if(done||turn!==i)return;hands[i].push(bazaar.pop());window.hmpgGameSound("tile","dmPanel");busy=false;render();if(i>0)dmEffect(i,'play',dmLine(i,'draw'));const bz=$('dmBazaar');bz.classList.remove('drawing');void bz.offsetWidth;bz.classList.add('drawing');timer=setTimeout(advance,650);},650+Math.random()*450)}
 function pass(i){if(done||turn!==i||playable(i).length||bazaar.length||busy)return;passes++;if(i>0)dmEffect(i,'pass',dmLine(i,'pass'));if(passes>=playerCount){finish(0,true);return}turn=(i+1)%playerCount;status(`${seatNames[i]} · ПАС`);render();advance()}
-function open(){root.classList.add('open');panel.classList.add('show');document.querySelectorAll('#bjPanel,#pkPanel').forEach(e=>e.classList.remove('show'));document.querySelectorAll('#bj,#pk').forEach(e=>e.classList.remove('open'));document.body.classList.add('game-open');if(round===0)status("НАЖМИ НАЧАТЬ ПАРТИЮ");render()}
-function close(){root.classList.remove('open');panel.classList.remove('show');document.body.classList.remove('game-open')}
+function open(){window.hmpgPanels.open('dm');if(round===0)status("НАЖМИ НАЧАТЬ ПАРТИЮ");render()}
+function close(){window.hmpgPanels.close('dm')}
 root.querySelector('.dm-tab').addEventListener('click',e=>{e.stopPropagation();if(panel.classList.contains('show'))close();else open()});
 panel.addEventListener('click',e=>e.stopPropagation());
 function changePlayers(delta){if(!done)return;closeDmReset();const n=playerCount+delta;if(n<2||n>4)return;if(delta>0)seatNames.push(dmRandom(dmPool.filter(name=>!seatNames.includes(name))));else seatNames.pop();playerCount=n;clearTimeout(timer);hands=Array.from({length:n},()=>[]);points=Array(n).fill(0);bazaar=[];chain=[];layout=[];selected=null;hovered=null;round=0;lastWinner=0;turn=0;matchOver=false;Object.keys(dmFx).forEach(k=>delete dmFx[k]);$('dmNext').textContent='НАЧАТЬ ПАРТИЮ';status('ИГРОКОВ: '+n);render()}function closeDmReset(){$('dmReset').hidden=false;$('dmResetConfirm').hidden=true}
@@ -9734,8 +9730,7 @@ $('dmResetNo').onclick=closeDmReset;
 $('dmResetYes').onclick=()=>{if(!done)return;closeDmReset();points=Array(playerCount).fill(0);round=0;lastWinner=0;matchOver=false;deal()};
 $('dmAdd').onclick=()=>changePlayers(1);$('dmRem').onclick=()=>changePlayers(-1);$('dmPass').addEventListener('click',()=>pass(0));$('dmNext').addEventListener('click',()=>{if(!done)return;if(matchOver){points=Array(playerCount).fill(0);round=0;matchOver=false}deal()});
 panel.querySelectorAll('[data-dmside]').forEach(b=>b.addEventListener('click',()=>{const side=b.dataset.dmside;if(side==='cancel'){$('dmChoice').classList.remove('show');selected=null}else if(selected)place(0,selected,side)}));
-document.addEventListener('click',e=>{if(panel.classList.contains('show')&&!panel.contains(e.target)&&!root.contains(e.target))close()});
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&panel.classList.contains('show'))close()});
+// Outside click and Escape are handled by hmpgPanels.
 // Keep current game running while the panel is closed; resume bots when reopened.
 root.addEventListener('click',e=>e.stopPropagation());
 render();
@@ -9743,21 +9738,7 @@ render();
 </script>
 
 <script>
-(() => {
- const games=['bj','pk','dm','uno'];
- const sports=['khl','one'];
- document.addEventListener('click', e => {
-   const tab=e.target.closest('.bj-tab,.pk-tab,.dm-tab,.uno-tab,.khl-tab,.one-tab');
-   if(!tab)return;
-   const active=tab.closest('#bj,#pk,#dm,#uno,#khl,#one')?.id;
-   if(!active)return;
-   for(const id of [...games,...sports]) if(id!==active){
-     document.getElementById(id)?.classList.remove('open');
-     document.getElementById(id+'Panel')?.classList.remove('show');
-   }
-   document.body.classList.toggle('game-open',games.some(id=>document.getElementById(id)?.classList.contains('open')));
- },true);
-})();
+// Window exclusivity is handled by hmpgPanels.
 </script><style id="casino-refinement">
 #dmPanel #dmFelt{background:radial-gradient(ellipse at center,transparent 30%,#24120766 100%),url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22800%22%20height%3D%22500%22%3E%3Cfilter%20id%3D%22g%22%3E%3CfeTurbulence%20type%3D%22fractalNoise%22%20baseFrequency%3D%22.006%20.085%22%20numOctaves%3D%223%22%20seed%3D%2232%22%2F%3E%3CfeColorMatrix%20type%3D%22matrix%22%20values%3D%220%200%200%200%20.12%200%200%200%200%20.055%200%200%200%200%20.025%200%200%200%20.55%200%22%2F%3E%3C%2Ffilter%3E%3Crect%20width%3D%22800%22%20height%3D%22500%22%20fill%3D%22%23795034%22%2F%3E%3Cpath%20d%3D%22M0%200H800V125H0Z%20M0%20250H800V375H0Z%22%20fill%3D%22%23a06c44%22%20opacity%3D%22.18%22%2F%3E%3Crect%20width%3D%22800%22%20height%3D%22500%22%20filter%3D%22url%28%23g%29%22%2F%3E%3Cg%20stroke%3D%22%23382012%22%20opacity%3D%22.45%22%3E%3Cpath%20d%3D%22M0%20125H800M0%20250H800M0%20375H800%22%2F%3E%3C%2Fg%3E%3Cg%20fill%3D%22none%22%20stroke%3D%22%23422619%22%20opacity%3D%22.19%22%3E%3Cpath%20d%3D%22M0%2045Q180%2032%20340%2047T800%2045M0%2057Q180%2042%20340%2059T800%2057M0%20185Q210%20172%20380%20190T800%20185M0%20320Q150%20307%20310%20322T800%20320M0%20445Q200%20430%20400%20449T800%20445%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E") center/cover!important;background-color:#795034!important;}
 #dmPanel #dmFelt::before{display:none!important}
@@ -9917,7 +9898,7 @@ function schedule(note=''){clearTimeout(timer);if(done)return;msg=(note?note+' �
 function resolve(challenge){if(done||!pending||turn!==pending.target)return;let p=pending;pending=null;let note;if(challenge&&p.had){const n=take(p.i,4).length;turn=p.target;note='Оспаривание успешно: '+seats[p.i]+' +'+n}else{const n=take(p.target,challenge?6:4).length;turn=next(p.target);note=(challenge?'Оспаривание не удалось: ':'Штраф принят: ')+seats[p.target]+' +'+n}if(p.win&&!hands[p.i].length){finish(p.i,note);return}schedule(note)}
 function bot(){if(done||turn===0)return;let i=turn;if(pending){resolve(Math.random()<.25);return}let a=hands[i].filter(legal).filter(c=>c.v!=='+4'||!hands[i].some(x=>x.c===color));if(!a.length){let c=take(i)[0];if(c&&legal(c)&&(c.v!=='+4'||!hands[i].some(x=>x.c===color)))a=[c];else{turn=next(i);schedule();return}}let weight=c=>{let n=hands[next(i)].length;return (c.c==='w'?-3:0)+(c.v==='+2'||c.v==='S'?(n<=2?12:3):0)+(c.v==='R'?2:0)+hands[i].filter(x=>x.c===c.c).length+Math.random()*(seats[i]==='Пантера'?6:2)};let c=a.map(c=>({c,w:weight(c)})).sort((a,b)=>b.w-a.w)[0].c;let chosen=colors.map(k=>({k,n:hands[i].filter(x=>x.c===k).length})).sort((a,b)=>b.n-a.n)[0].k;move(i,c,chosen)}
 function start(){if(!done)return;clearTimeout(timer);if(scores.some(x=>x>=500))scores.fill(0);round++;done=false;deck=makeDeck();pile=[];hands=Array.from({length:count},()=>[]);seen.clear();speech={};dir=1;drawn=null;called=false;pending=null;choice=null;for(let i=0;i<count;i++)take(i,7);let ix=deck.findIndex(c=>c.c!=='w'&&/^\d$/.test(c.v));pile=[deck.splice(ix,1)[0]];color=pile[0].c;turn=(round-1)%count;$('unoFelt').classList.remove('win','lose');schedule()}
-$('unoHand').onclick=e=>{let b=e.target.closest('[data-card]');if(b&&turn===0&&!done&&!pending&&!choice){let c=hands[0].find(c=>c.id===+b.dataset.card);if(c&&(drawn===null||drawn===c.id))move(0,c)}};$('unoColors').innerHTML=colors.map(c=>`<button data-color="${c}" style="background:${paint[c]}">●</button>`).join('');$('unoColors').onclick=e=>{let c=e.target.dataset.color;if(c&&choice){let p=choice;move(p.i,p.c,c)}};function draw(){if(done||turn!==0||choice)return;if(pending){resolve(false);return}if(drawn!==null)return;let c=take(0)[0];if(c&&legal(c)){drawn=c.id;msg='Можно сыграть взятую карту или пас';render()}else{turn=next(0);called=false;schedule()}}$('unoDraw').onclick=$('unoDeck').onclick=draw;$('unoPass').onclick=()=>{if(!done&&turn===0&&drawn!==null&&!pending&&!choice){drawn=null;called=false;turn=next(0);schedule()}};$('unoCall').onclick=()=>{if(!done&&turn===0&&!pending&&!choice&&hands[0].length===2){called=true;render()}};$('unoChallenge').onclick=()=>{if(turn===0&&pending)resolve(true)};$('unoNext').onclick=start;$('unoReset').onclick=()=>{if(done&&confirm('Начать заново?')){scores.fill(0);round=0;start()}};function resize(d){if(!done||count+d<2||count+d>4)return;if(round&&!confirm('Изменить состав и обнулить счёт?'))return;count+=d;roster();round=0;pile=[];msg='Начни игру';render()}$('unoPlus').onclick=()=>resize(1);$('unoMinus').onclick=()=>resize(-1);function close(){P.classList.remove('show');root.classList.remove('open');document.body.classList.remove('game-open')}root.querySelector('button').onclick=e=>{e.stopPropagation();if(P.classList.contains('show'))close();else{P.classList.add('show');root.classList.add('open');document.body.classList.add('game-open');render()}};$('unoClose').onclick=close;P.onclick=e=>e.stopPropagation();document.addEventListener('keydown',e=>{if(e.key==='Escape'&&P.classList.contains('show'))close()});document.addEventListener('click',e=>{if(P.classList.contains('show')&&!P.contains(e.target)&&!root.contains(e.target))close()});render();})();</script><style id="adaptive-uno-shared-buttons">
+$('unoHand').onclick=e=>{let b=e.target.closest('[data-card]');if(b&&turn===0&&!done&&!pending&&!choice){let c=hands[0].find(c=>c.id===+b.dataset.card);if(c&&(drawn===null||drawn===c.id))move(0,c)}};$('unoColors').innerHTML=colors.map(c=>`<button data-color="${c}" style="background:${paint[c]}">●</button>`).join('');$('unoColors').onclick=e=>{let c=e.target.dataset.color;if(c&&choice){let p=choice;move(p.i,p.c,c)}};function draw(){if(done||turn!==0||choice)return;if(pending){resolve(false);return}if(drawn!==null)return;let c=take(0)[0];if(c&&legal(c)){drawn=c.id;msg='Можно сыграть взятую карту или пас';render()}else{turn=next(0);called=false;schedule()}}$('unoDraw').onclick=$('unoDeck').onclick=draw;$('unoPass').onclick=()=>{if(!done&&turn===0&&drawn!==null&&!pending&&!choice){drawn=null;called=false;turn=next(0);schedule()}};$('unoCall').onclick=()=>{if(!done&&turn===0&&!pending&&!choice&&hands[0].length===2){called=true;render()}};$('unoChallenge').onclick=()=>{if(turn===0&&pending)resolve(true)};$('unoNext').onclick=start;$('unoReset').onclick=()=>{if(done&&confirm('Начать заново?')){scores.fill(0);round=0;start()}};function resize(d){if(!done||count+d<2||count+d>4)return;if(round&&!confirm('Изменить состав и обнулить счёт?'))return;count+=d;roster();round=0;pile=[];msg='Начни игру';render()}$('unoPlus').onclick=()=>resize(1);$('unoMinus').onclick=()=>resize(-1);function close(){window.hmpgPanels.close('uno')}root.querySelector('button').onclick=e=>{e.stopPropagation();if(P.classList.contains('show'))close();else{window.hmpgPanels.open('uno');render()}};$('unoClose').onclick=close;P.onclick=e=>e.stopPropagation();render();})();</script><style id="adaptive-uno-shared-buttons">
 #unoHand{left:8px;right:8px;bottom:2%;height:26%;padding:5px 0;box-sizing:border-box;gap:0;overflow:hidden;justify-content:center;align-items:center}
 #unoPanel #unoHand .unoCard{flex:0 1 auto;min-width:0;width:var(--hand-w,76px);height:var(--hand-h,107px);margin-inline:var(--hand-gap,2px);font-size:var(--hand-font,32px)!important;border-width:var(--hand-border,2px)!important;border-radius:var(--hand-radius,6px)!important}
 #unoPanel #unoHand .unoCard small{font-size:var(--hand-small,11px);top:2px;left:2px}
@@ -10025,6 +10006,6 @@ start.onclick=()=>{unlock();silence();if(end){remaining=Math.max(0,end-Date.now(
 .sound-preview-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:4px 0;border-top:1px solid #ffffff20;white-space:nowrap}.sound-preview-row button{min-width:28px}.sound-ctl #soundPanel .fade-ctl{width:100%;margin:8px 0}
 #hmpgBuildVersion{position:fixed;left:50%;bottom:calc(4px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:3;color:var(--ink,#fff);opacity:.38;font:10px/1.2 system-ui,sans-serif;font-variant-numeric:tabular-nums;letter-spacing:.04em;white-space:nowrap;pointer-events:none;user-select:none;text-shadow:0 1px 3px #000}
 </style>
-<div id="hmpgBuildVersion" aria-label="Версия HMPG 2026.12.04.25">v2026.12.04.25</div>
+<div id="hmpgBuildVersion" aria-label="Версия HMPG 2026.12.04.26">v2026.12.04.26</div>
 </body>
 </html>
