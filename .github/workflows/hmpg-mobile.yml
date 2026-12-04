@@ -1,0 +1,64 @@
+name: HMPG mobile games
+on:
+  push:
+    branches: ['qa/mobile-1.0.1']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, webkit]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --no-package-lock playwright@1.56.1
+      - run: npx playwright install --with-deps ${{ matrix.engine }}
+      - name: Check game windows with reduced visible viewport
+        env:
+          ENGINE: ${{ matrix.engine }}
+        run: |
+          node <<'NODE'
+          const {chromium,webkit,devices}=require('playwright'),fs=require('fs'),http=require('http'),path=require('path');
+          const root=process.cwd(),mime={'.html':'text/html; charset=utf-8','.webp':'image/webp','.png':'image/png','.svg':'image/svg+xml','.woff2':'font/woff2','.woff':'font/woff','.ttf':'font/ttf'};
+          const server=http.createServer((req,res)=>{const p=path.resolve(root,'.'+decodeURIComponent(new URL(req.url,'http://localhost').pathname));if(p!==root&&!p.startsWith(root+path.sep)){res.writeHead(403);return res.end()}const f=p===root?path.join(root,'index.html'):p;fs.readFile(f,(e,b)=>{if(e){res.writeHead(404);return res.end()}res.writeHead(200,{'Content-Type':mime[path.extname(f)]||'application/octet-stream'});res.end(b)})});
+          const report={engine:process.env.ENGINE,errors:[],failed:[],cases:[]};
+          (async()=>{await new Promise(r=>server.listen(0,'127.0.0.1',r));const origin='http://127.0.0.1:'+server.address().port,browser=await ({chromium,webkit}[process.env.ENGINE]).launch();
+          try{
+            for(const [w,h,vh] of [[390,844,650],[375,667,520],[430,932,780],[844,390,320]]){
+              const context=await browser.newContext({...devices['iPhone 13'],viewport:{width:w,height:h},deviceScaleFactor:1});
+              await context.route('**/*',r=>r.request().url().startsWith(origin)?r.continue():r.abort());
+              await context.addInitScript(({w,h,vh})=>{const vv=new EventTarget();Object.assign(vv,{width:w,height:vh,offsetLeft:0,offsetTop:0,scale:1});Object.defineProperty(window,'visualViewport',{configurable:true,value:vv})},{w,h,vh});
+              const page=await context.newPage();page.on('pageerror',e=>report.errors.push(e.message));
+              await page.goto(origin,{waitUntil:'domcontentloaded'});await page.waitForTimeout(700);
+              const capture=async(id,phase)=>{await page.waitForTimeout(260);const state=await page.evaluate(({id,vh,w})=>{
+                const p=document.getElementById(id+'Panel'),r=p.getBoundingClientRect(),rect=e=>{const r=e.getBoundingClientRect();return {x:r.x,y:r.y,w:r.width,h:r.height,right:r.right,bottom:r.bottom}},visible=e=>{const s=getComputedStyle(e),r=e.getBoundingClientRect();return s.visibility!=='hidden'&&s.display!=='none'&&r.width>0&&r.height>0};
+                const controls=[...p.querySelectorAll('.casino-actions button,#unoActions button,.compact-game-close')].filter(visible).map(e=>({id:e.id||'close',...rect(e)}));
+                const inside=(q,b)=>q.x>=b.x-1&&q.y>=b.y-1&&q.right<=b.right+1&&q.bottom<=b.bottom+1;
+                const names=[...p.querySelectorAll('#pkSeats .npc-name')].filter(visible).map(rect);
+                const collisions=names.some((a,i)=>names.slice(i+1).some(b=>Math.min(a.right,b.right)-Math.max(a.x,b.x)>1&&Math.min(a.bottom,b.bottom)-Math.max(a.y,b.y)>1));
+                return {panel:rect(p),controls,names,collisions,insideViewport:inside(rect(p),{x:0,y:0,right:w,bottom:vh}),controlsFit:controls.every(q=>inside(q,rect(p))&&inside(q,{x:0,y:0,right:w,bottom:vh})),visible:getComputedStyle(p).visibility,canvasHeight:document.documentElement.clientHeight,cssHeight:document.body.style.getPropertyValue('--game-vv-h')};
+              },{id,vh,w});const item={w,h,vh,id,phase,...state};report.cases.push(item);if(!state.insideViewport||!state.controlsFit||state.collisions||state.visible!=='visible'||!state.controls.length)report.failed.push(item);console.log('MOBILE_CASE '+JSON.stringify(item));if((w===390&&(id==='pk'||id==='bj'))||!state.controlsFit||!state.insideViewport)await page.screenshot({path:'mobile-'+process.env.ENGINE+'-'+w+'-'+id+'-'+phase+'.png'});};
+              for(const [id,deal] of [['pk','pkNew'],['bj','bjDeal'],['dm','dmNext'],['uno','unoNext']]){
+                await page.locator('#'+id+' .'+id+'-tab').evaluate(e=>e.click());await page.locator('#'+id+'Panel').waitFor({state:'visible',timeout:4000});await capture(id,'idle');
+                const btn=page.locator('#'+deal);if(await btn.isVisible()&&await btn.isEnabled()){await btn.click({timeout:4000});await page.waitForTimeout(350);await capture(id,'active');}
+                await page.locator('#'+id+'Panel .compact-game-close').click({timeout:4000});await page.locator('#'+id+'Panel').waitFor({state:'hidden',timeout:4000});
+              }
+              await context.close();
+            }
+          }catch(e){report.failed.push({fatal:e.stack||String(e)});}
+          finally{await browser.close();server.close();console.log('MOBILE_REPORT '+JSON.stringify(report));fs.writeFileSync('mobile-report.json',JSON.stringify(report,null,2));if(report.errors.length||report.failed.length)process.exitCode=1;}})().catch(e=>{console.error(e);server.close();process.exitCode=1});
+          NODE
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mobile-${{ matrix.engine }}
+          path: |
+            mobile-report.json
+            mobile-*.png
