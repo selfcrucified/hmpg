@@ -1,0 +1,147 @@
+name: HMPG isolated QA
+on:
+  push:
+    branches: [audit-20261204]
+    paths: ['.github/workflows/hmpg-qa.yml', 'index.html']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - name: Dependencies
+        run: |
+          python -m pip install --quiet pillow playwright
+          python -m playwright install chromium
+      - name: Asset and browser regression audit
+        run: |
+          python - <<'PY'
+          from PIL import Image
+          from pathlib import Path
+          import json,re,subprocess,threading,http.server,socketserver,os,time,datetime
+          from playwright.sync_api import sync_playwright
+          for f in sorted(Path('assets').glob('*.webp')):
+              im=Image.open(f)
+              info={'file':f.name,'size':im.size,'mode':im.mode}
+              if 'A' in im.getbands():
+                  a=im.getchannel('A')
+                  hist=a.histogram()
+                  info.update(alpha_zero=round(hist[0]/(im.width*im.height),4),alpha_full=round(hist[-1]/(im.width*im.height),4),bbox=a.getbbox(),corners=[a.getpixel((x,y)) for x,y in [(0,0),(im.width-1,0),(0,im.height-1),(im.width-1,im.height-1)]])
+              print('ASSET',json.dumps(info))
+          h=Path('index.html').read_text()
+          for i,script in enumerate(re.findall(r'<script\b[^>]*>(.*?)</script>',h,re.S)):
+              p=subprocess.run(['node','--check','-'],input=script,text=True,capture_output=True)
+              print('JS',i,'OK' if not p.returncode else p.stderr[:500])
+          class Handler(http.server.SimpleHTTPRequestHandler):
+              def log_message(self,*args): pass
+          server=socketserver.ThreadingTCPServer(('127.0.0.1',8765),Handler)
+          threading.Thread(target=server.serve_forever,daemon=True).start()
+          with sync_playwright() as pw:
+              browser=pw.chromium.launch(headless=True,args=['--no-sandbox','--autoplay-policy=no-user-gesture-required'])
+              for width,height in [(1920,1080),(390,844)]:
+                  context=browser.new_context(viewport={'width':width,'height':height},device_scale_factor=2 if width<500 else 1)
+                  errors=[]
+                  page=context.new_page()
+                  page.on('pageerror',lambda e:errors.append(str(e)))
+                  page.on('dialog',lambda d:d.accept())
+                  def route(r):
+                      url=r.request.url
+                      if url.startswith('http://127.0.0.1:8765/'):r.continue_()
+                      elif 'pulse.errata.page/api/alerts/' in url:
+                          r.fulfill(status=200,content_type='application/json',body=json.dumps({'schema':2,'updated':datetime.datetime.now(datetime.timezone.utc).isoformat(),'sources':['qa-fixture'],'active':{},'cleared':{}}),headers={'Access-Control-Allow-Origin':'*'})
+                      else:r.abort()
+                  page.route('**/*',route)
+                  page.goto('http://127.0.0.1:8765/',wait_until='domcontentloaded')
+                  page.wait_for_timeout(650)
+                  def ev(s):return page.evaluate(s)
+                  def click(id):ev("document.getElementById("+json.dumps(id)+").click()")
+                  def test(name,fn):
+                      try:
+                          result=fn()
+                          print('TEST',width,name,'PASS',json.dumps(result,ensure_ascii=False))
+                      except Exception as e: print('TEST',width,name,'FAIL',str(e)[:650])
+                  def assert_equal(a,b):
+                      assert a==b,(a,b)
+                  def launch(g):
+                      ev("document.querySelector('#"+g+" > :first-child').click()")
+                      page.wait_for_timeout(150)
+                  def open_panels(): return ev("['pk','bj','dm','uno'].filter(x=>document.getElementById(x+'Panel').classList.contains('show'))")
+                  def boot():
+                      d=ev("""() => ({clock:document.getElementById('hh').textContent, icons:[...document.querySelectorAll('#pk img,#bj>.bj-tab img,#dm img,#uno img')].filter(i=>i.closest('.pk-tab,.bj-tab,.dm-tab,.uno-tab')).map(i=>({w:i.naturalWidth,h:i.naturalHeight,fit:getComputedStyle(i).objectFit,css:[i.offsetWidth,i.offsetHeight]})), duplicateIds:[...document.querySelectorAll('[id]')].map(e=>e.id).filter((x,i,a)=>a.indexOf(x)!==i),uav:document.getElementById('uav').hidden,body:document.body.className})""")
+                      assert d['clock']!='--',d
+                      assert len(d['icons'])==4 and all(i['w']==1254 and i['h']==1254 and i['fit']=='contain' for i in d['icons']),d
+                      assert not d['duplicateIds'],d
+                      return d
+                  test('boot-and-icons',boot)
+                  def themes():
+                      vals=[]
+                      for i in range(1,7):
+                          ev("document.querySelector('[data-theme=theme"+str(i)+"]').click()")
+                          ev("window.resetActiveTheme()")
+                          page.wait_for_timeout(100)
+                          d=ev("""() => ({fade:document.getElementById('fade').value,size:document.getElementById('fontSize').value,dim:document.getElementById('bgDim').value,colors:['R','G','B'].map(c=>document.getElementById('color'+c).value),font:document.getElementById('fontPick').value,bg:getComputedStyle(document.querySelector('.bg')).backgroundImage.slice(-120)})""")
+                          vals.append([i,d])
+                      print('THEMES',width,json.dumps(vals,ensure_ascii=False))
+                      assert all(v['fade']=='50' and v['size']=='50' and v['dim']=='0' and v['colors']==['255']*3 for _,v in vals),vals
+                      return len(vals)
+                  test('theme-reset',themes)
+                  def switching():
+                      out=[]
+                      for g in ['pk','bj','dm','uno','pk']:
+                          launch(g)
+                          out.append([g,open_panels(),ev("document.body.classList.contains('game-open')")])
+                      print('SWITCH',width,json.dumps(out))
+                      assert all(p==[g] and b for g,p,b in out),out
+                      page.keyboard.press('Escape')
+                      assert_equal(open_panels(),[])
+                      return out
+                  test('exclusive-game-panels',switching)
+                  def notes():
+                      inp=page.locator('#taskInput')
+                      ev("""() => {let i=document.getElementById('taskInput');i.value='QA <b>literal</b>';i.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}));}""")
+                      text=page.locator('#taskList .txt').last.text_content()
+                      print('NOTE_TEXT',width,text)
+                      assert_equal(text,'QA <b>literal</b>')
+                  test('note-literal-text',notes)
+                  def note_reload():
+                      page.reload(wait_until='domcontentloaded')
+                      page.wait_for_timeout(250)
+                      assert 'QA' in page.locator('#taskList').inner_text()
+                      ev("document.querySelector('#taskList li:last-child button').click()")
+                      assert 'QA' not in page.locator('#taskList').inner_text()
+                  test('note-reload-delete',note_reload)
+                  def timer():
+                      ev("""() => {document.getElementById('timerMinutes').value=0;document.getElementById('timerSeconds').value=3;document.getElementById('timerStart').click()}""")
+                      page.wait_for_timeout(1100)
+                      click('timerStart')
+                      p=ev("""() => ({badge:document.getElementById('timerBadge').textContent,hidden:document.getElementById('timerBadge').hidden,readout:document.getElementById('timerReadout').textContent})""")
+                      page.wait_for_timeout(1300)
+                      assert_equal(ev("document.getElementById('timerReadout').textContent"),p['readout'])
+                      assert not p['hidden'],p
+                      click('timerReset')
+                      assert ev("document.getElementById('timerBadge').hidden")
+                      return p
+                  test('timer-pause-reset',timer)
+                  def games():
+                      results=[]
+                      for g,b in [('pk','pkNew'),('bj','bjDeal'),('dm','dmNext'),('uno','unoNext')]:
+                          if g not in open_panels():launch(g)
+                          if ev("!document.getElementById('"+b+"').disabled"):
+                              click(b)
+                          page.wait_for_timeout(3650 if g=='bj' else 800)
+                          ids={'pk':'pkSeats','bj':'bjPlayer','dm':'dmHand','uno':'unoHand'}
+                          elt=page.locator('#'+ids[g])
+                          r=elt.locator('.card,.dm-tile,.unoCard').count()
+                          results.append([g,r])
+                          page.keyboard.press('Escape')
+                      print('GAME_CARDS',width,json.dumps(results))
+                      assert all(n>=2 for _,n in results),results
+                      return results
+                  test('game-start-round',games)
+                  print('ERRORS',width,json.dumps(errors,ensure_ascii=False))
+                  context.close()
+              browser.close()
+          PY
