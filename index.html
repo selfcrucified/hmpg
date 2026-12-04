@@ -3991,7 +3991,7 @@
 body.no-dm .dm{display:none}
 body:not(.no-glow) .dm:hover .dm-tab{filter:drop-shadow(0 0 9px #fffc) drop-shadow(0 0 14px #fff7)}
 body.drag-on:not(.no-dm) #dm > .dm-tab,body.grid-visible .dm-tab,body.grid-active .dm-tab,body.grid-on .dm-tab{opacity:var(--ui-opacity,1)!important;pointer-events:auto!important}
-#dmPanel{position:fixed;left:50%;top:50%;transform:translate(-50%,-46%);width:var(--hmpg-casino-panel-width);height:var(--hmpg-casino-panel-height);max-height:calc(100dvh - 24px);box-sizing:border-box;z-index:45;opacity:0;visibility:hidden;pointer-events:none;transition:opacity .2s,transform .2s,visibility .2s;display:flex;flex-direction:column;padding:clamp(9px,1.8vw,18px);color:#f9f1df;background:linear-gradient(155deg,#181511ee,#090a09f5);border:1px solid #c7ad7b55;border-radius:16px;box-shadow:0 25px 95px #000c;font-family:Montserrat,Arial,sans-serif}
+#dmPanel{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:var(--hmpg-casino-panel-width);height:var(--hmpg-casino-panel-height);max-height:calc(100dvh - 24px);box-sizing:border-box;z-index:45;opacity:0;visibility:hidden;pointer-events:none;transition:none;display:flex;flex-direction:column;padding:clamp(9px,1.8vw,18px);color:#f9f1df;background:linear-gradient(155deg,#181511ee,#090a09f5);border:1px solid #c7ad7b55;border-radius:16px;box-shadow:0 25px 95px #000c;font-family:Montserrat,Arial,sans-serif}
 #dmPanel.show{opacity:1;visibility:visible;pointer-events:auto;transform:translate(-50%,-50%)}
 #dmPanel *,#dmPanel{cursor:default}#dmPanel button{cursor:pointer}
 .dm-head{height:40px;flex-shrink:0;display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:12px;letter-spacing:.1em;text-transform:uppercase}
@@ -9901,6 +9901,6 @@ start.onclick=()=>{unlock();silence();if(end){remaining=Math.max(0,end-Date.now(
 .sound-preview-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:4px 0;border-top:1px solid #ffffff20;white-space:nowrap}.sound-preview-row button{min-width:28px}.sound-ctl #soundPanel .fade-ctl{width:100%;margin:8px 0}
 #hmpgBuildVersion{position:fixed;left:50%;bottom:calc(4px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:3;color:var(--ink,#fff);opacity:.38;font:10px/1.2 system-ui,sans-serif;font-variant-numeric:tabular-nums;letter-spacing:.04em;white-space:nowrap;pointer-events:none;user-select:none;text-shadow:0 1px 3px #000}
 </style>
-<div id="hmpgBuildVersion" aria-label="Версия HMPG 2026.12.04.9">v2026.12.04.9</div>
+<div id="hmpgBuildVersion" aria-label="Версия HMPG 2026.12.04.10">v2026.12.04.10</div>
 </body>
 </html>
