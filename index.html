@@ -4801,12 +4801,14 @@ body.theme5-active .fog{display:none!important}
     }
     const sounds={
       start:wavUrl([[0,523.25,.8,-.3],[.16,659.25,.75,.2],[.34,783.99,1,.3],[.34,1046.5,.23,-.2]]),
-      brk0:wavUrl([[0,440,.9,-.25],[.19,329.63,.75,.25],[.36,261.63,.7,0]],"wood"),
-      brk1:wavUrl([[0,587.33,.8,-.25],[.22,880,1,.25]],"bell"),
+
+
       soon:wavUrl([[0,659.25,.75,-.2],[.26,587.33,.6,.2]],"wood"),
       end:wavUrl([[0,783.99,.7,.3],[.19,659.25,.7,-.2],[.38,523.25,1,0],[.38,329.63,.35,-.3]]),
       countdown:wavUrl(Array.from({length:4},(_,k)=>[[k*1.05,880,1,-.2],[k*1.05+.19,1174.66,.85,.2]]).flat(),"bell")
     };
+    sounds.brk0=sounds.end;
+    sounds.brk1=sounds.start;
     const up=sounds.start;
     window.hmpgCountdownSound=sounds.countdown;
     const audio = new Audio(up);
