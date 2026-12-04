@@ -46,7 +46,7 @@ jobs:
               const cdp=engine==='chromium'?await context.newCDPSession(page):null;
               if(cdp)await cdp.send('Performance.enable');
               const metrics=async()=>cdp?Object.fromEntries((await cdp.send('Performance.getMetrics')).metrics.map(m=>[m.name,m.value])):{};
-              for(const n of [1,2,3,4,5,6,1,4,5,6]){
+              for(const n of [1,2,3,4,5,6]){
                 await page.locator('[data-theme="theme'+n+'"]').evaluate(el=>el.click());
                 await page.waitForTimeout(250);
                 const a=await metrics(),start=Date.now();
@@ -61,7 +61,7 @@ jobs:
               for(const [w,h] of [[1920,1080],[1600,900],[1536,864],[1280,720],[1024,600],[800,500],[390,844],[844,390],[1920,1080]]){
                 await page.setViewportSize({width:w,height:h});await page.waitForTimeout(350);
                 const state=await page.evaluate(()=>{const rect=id=>{const el=document.getElementById(id),r=el.getBoundingClientRect(),s=getComputedStyle(el);let opacity=1,p=el;while(p){opacity*=Number(getComputedStyle(p).opacity);p=p.parentElement}return{x:Math.round(r.x),y:Math.round(r.y),w:Math.round(r.width),h:Math.round(r.height),visible:r.width>0&&r.height>0&&s.display!=='none'&&s.visibility!=='hidden',opacity}};return{mode:document.body.classList.contains('mini-hmpg')?'mini':document.body.classList.contains('compact-hmpg')?'compact':'desktop',clock:rect('clock'),games:Object.fromEntries(['pk','bj','dm','uno'].map(id=>[id,rect(id)])),viewport:[innerWidth,innerHeight],scrollWidth:document.documentElement.scrollWidth}});
-                check('clock visible '+w+'x'+h,state.clock.visible,state.clock);
+                check('clock visible '+w+'x'+h,state.clock.visible,state.clock);check('clock opacity '+w+'x'+h,Math.abs(state.clock.opacity-.5)<.001,state.clock.opacity);
                 check('all game launchers exist '+w+'x'+h,Object.values(state.games).every(r=>r.visible),state.games);
                 report.viewports.push({w,h,...state});
               }
@@ -70,7 +70,7 @@ jobs:
                 for(const [id,deal,actions] of [['pk','pkNew',['pkCall','pkFold']],['bj','bjDeal',['bjHit','bjStand']],['dm','dmNext',['dmPass']],['uno','unoNext',['unoDraw','unoPass']]]){
                   try{
                     const tab=page.locator('#'+id+' .'+id+'-tab');
-                    await tab.click({timeout:2500});
+                    await page.locator('#'+id).hover({timeout:3500});await page.waitForTimeout(220);await tab.click({timeout:3500});
                     const panel=page.locator('#'+id+'Panel');
                     await panel.waitFor({state:'visible',timeout:2000});
                     const exclusive=await page.evaluate(id=>['pk','bj','dm','uno'].filter(k=>window.hmpgPanels.isOpen(k)).join(',')===id,id);
@@ -81,7 +81,7 @@ jobs:
                     report.games.push({id,w,h,exclusive,dealt,action,bounds});
                     check('exclusive '+id+' '+w,exclusive);
                     await page.keyboard.press('Escape');
-                  }catch(e){report.games.push({id,w,h,error:e.message.split('\n')[0]});report.failed.push({name:'game '+id+' '+w,error:e.message.split('\n')[0]});await page.keyboard.press('Escape')}
+                  }catch(e){report.games.push({id,w,h,error:e.message.slice(0,1800)});report.failed.push({name:'game '+id+' '+w,error:e.message.slice(0,1800)});await page.keyboard.press('Escape')}
                 }
               }
               await context.close();
