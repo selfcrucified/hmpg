@@ -9632,7 +9632,7 @@ function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random
 function deck(){const a=[];for(let i=0;i<=6;i++)for(let j=i;j<=6;j++)a.push({id:i*7+j,a:i,b:j});return shuffle(a)}
 function ends(){return chain.length?[chain[0].a,chain[chain.length-1].b]:[null,null]}
 function sides(t){if(!chain.length)return ['right'];const [l,r]=ends();return [...(t.a===l||t.b===l?['left']:[]),...(t.a===r||t.b===r?['right']:[])]}
-function playable(i){return hands[i].filter(t=>sides(t).length)}
+function playable(i){return hands[i].filter(t=>(chain.length||opening===null||t.id===opening)&&sides(t).length)}
 function sum(i){return hands[i].reduce((a,t)=>a+t.a+t.b,0)}
 function scoreText(){return `Штрафные очки: ${points.map((n,i)=>`${i===0?'Ты':seatNames[i]} ${n}`).join(' · ')}`}
 let layout=[],hovered=null;
@@ -9676,7 +9676,7 @@ function candidates(t){
  }
  return out;
 }
-function board(){const el=$('dmChain');const t=selected||hovered;const opts=t&&!done&&turn===0&&(opening===null||chain.length||t.id===opening)?candidates(t):[];const reserve=chain.length?[...new Set(ends())].flatMap(v=>[...candidates({a:v,b:v}),...candidates({a:v,b:(v+1)%7})]):[];const cells=[...layout,...reserve,...opts].flatMap(p=>p.cells);if(!cells.length){el.innerHTML='';dmAnimSeen.delete('table');return}const xs=cells.map(c=>c[0]),ys=cells.map(c=>c[1]),minX=Math.min(...xs),maxX=Math.max(...xs),minY=Math.min(...ys),maxY=Math.max(...ys);const u=Math.max(1,Math.min(29,(el.clientWidth-8)/(maxX-minX+1),(el.clientHeight-8)/(maxY-minY+1)));const ox=(el.clientWidth-(maxX-minX+1)*u)/2-minX*u,oy=(el.clientHeight-(maxY-minY+1)*u)/2-minY*u;function style(p){const [a,b]=p.cells;return `left:${ox+(a[0]+b[0]+1)*u/2-u+1}px;top:${oy+(a[1]+b[1]+1)*u/2-u/2+1}px;width:${2*u-2}px;height:${u-2}px;transform:rotate(${Math.round(Math.atan2(b[1]-a[1],b[0]-a[0])*2/Math.PI)*90}deg)`}el.innerHTML=layout.map(p=>tile(p).replace('data-id=',`style="${style(p)}" data-id=`)).join('')+opts.map((p,i)=>`<button class="dm-target" style="${style(p)}" data-target="${i}" aria-label="Положить кость"></button>`).join('');animateBones(el,'table','table');el.querySelectorAll('.dm-target').forEach(b=>b.onclick=()=>place(0,t,opts[+b.dataset.target].side,opts[+b.dataset.target]));}
+function board(){const el=$('dmChain');const t=selected||hovered;const opts=t&&!done&&!busy&&turn===0&&playable(0).some(v=>v.id===t.id)?candidates(t):[];const reserve=chain.length?[...new Set(ends())].flatMap(v=>[...candidates({a:v,b:v}),...candidates({a:v,b:(v+1)%7})]):[];const cells=[...layout,...reserve,...opts].flatMap(p=>p.cells);if(!cells.length){el.innerHTML='';dmAnimSeen.delete('table');return}const xs=cells.map(c=>c[0]),ys=cells.map(c=>c[1]),minX=Math.min(...xs),maxX=Math.max(...xs),minY=Math.min(...ys),maxY=Math.max(...ys);const u=Math.max(1,Math.min(29,(el.clientWidth-8)/(maxX-minX+1),(el.clientHeight-8)/(maxY-minY+1)));const ox=(el.clientWidth-(maxX-minX+1)*u)/2-minX*u,oy=(el.clientHeight-(maxY-minY+1)*u)/2-minY*u;function style(p){const [a,b]=p.cells;return `left:${ox+(a[0]+b[0]+1)*u/2-u+1}px;top:${oy+(a[1]+b[1]+1)*u/2-u/2+1}px;width:${2*u-2}px;height:${u-2}px;transform:rotate(${Math.round(Math.atan2(b[1]-a[1],b[0]-a[0])*2/Math.PI)*90}deg)`}el.innerHTML=layout.map(p=>tile(p).replace('data-id=',`style="${style(p)}" data-id=`)).join('')+opts.map((p,i)=>`<button class="dm-target" style="${style(p)}" data-target="${i}" aria-label="Положить кость"></button>`).join('');animateBones(el,'table','table');el.querySelectorAll('.dm-target').forEach(b=>b.onclick=()=>place(0,t,opts[+b.dataset.target].side,opts[+b.dataset.target]));}
 new ResizeObserver(board).observe($('dmChain'));
 function render(){
  $("dmFelt").classList.toggle("human-turn", !done && turn===0 && !busy);
@@ -9691,28 +9691,32 @@ function render(){
 function status(t){$('dmStatus').textContent=t}
 function deal(){closeDmReset();$('dmChoice').classList.remove('show');dmAnimSeen.clear();dmAnimTimes.clear();clearTimeout(timer);$('dmFelt').classList.remove('flash-win','flash-lose');Object.keys(dmFx).forEach(k=>delete dmFx[k]);round++;done=false;busy=false;selected=null;passes=0;chain=[];layout=[];hovered=null;opening=null;
  const d=deck();hands=Array.from({length:playerCount},(_,i)=>d.slice(i*7,i*7+7));bazaar=d.slice(playerCount*7);
- if(round===1){const order=[1,2,3,4,5,6,0];let found=null;for(const n of order){for(let i=0;i<playerCount;i++){const t=hands[i].find(v=>v.a===n&&v.b===n);if(t){found={i,t};break}}if(found)break}if(found){starter=found.i;opening=found.t.id}else{starter=0;opening=null}}else starter=lastWinner;
+ if(round===1){const order=[1,2,3,4,5,6,0];let found=null;for(const n of order){for(let i=0;i<playerCount;i++){const t=hands[i].find(v=>v.a===n&&v.b===n);if(t){found={i,t};break}}if(found)break}if(!found){for(let i=0;i<playerCount;i++)for(const t of hands[i])if(!found||t.a+t.b<found.t.a+found.t.b||(t.a+t.b===found.t.a+found.t.b&&t.a<found.t.a))found={i,t}}if(found){starter=found.i;opening=found.t.id}}else starter=lastWinner;
  turn=starter;status(`КОН ${round} · ${seatNames[turn]} ХОДИТ ПЕРВЫМ`);render();advance();}
-function place(i,t,side,pos){if(done||busy||turn!==i||!hands[i].some(v=>v.id===t.id)||!sides(t).includes(side))return false;
- const choices=candidates(t).filter(p=>p.side===side);pos=pos||choices[0];if(!pos)return false;window.hmpgGameSound("tile","dmPanel");pos={...pos,id:t.id};if(side==='left'&&chain.length)layout.unshift(pos);else layout.push(pos);
+function place(i,t,side,pos){if(done||busy||turn!==i||!t||!playable(i).some(v=>v.id===t.id)||!sides(t).includes(side))return false;
+ const choices=candidates(t).filter(p=>p.side===side);pos=choices[0];if(!pos)return false;window.hmpgGameSound("tile","dmPanel");pos={...pos,id:t.id};if(side==='left'&&chain.length)layout.unshift(pos);else layout.push(pos);
  if(!chain.length){chain.push({...t})}else if(side==='left'){const v=chain[0].a;chain.unshift({id:t.id,a:t.a===v?t.b:t.a,b:v})}else{const v=chain[chain.length-1].b;chain.push({id:t.id,a:v,b:t.a===v?t.b:t.a})}
  hands[i]=hands[i].filter(v=>v.id!==t.id);if(!hands[i].length)dmEffect(i,'win',i?dmLine(i,'win'):'');else if(i>0)dmEffect(i,'play',t.a===t.b&&Math.random()<.5?dmLine(i,'double'):dmRemark(i));passes=0;selected=null;hovered=null;$('dmChoice').classList.remove('show');
  if(!hands[i].length){finish(i,false);return true}
  turn=(turn+1)%playerCount;status(`${seatNames[i]}: ${t.a}–${t.b} · ХОДИТ ${seatNames[turn]}`);render();advance();return true;
 }
 function pick(t){if(done||turn!==0||busy||(!chain.length&&opening!==null&&t.id!==opening)||!candidates(t).length)return;selected=selected?.id===t.id?null:t;hovered=t;$('dmHand').querySelectorAll('.dm-tile').forEach(e=>e.classList.toggle('chosen',!!selected&&+e.dataset.id===selected.id));board();}
-function finish(winner,fish){done=true;clearTimeout(timer);lastWinner=winner;const remain=hands.map((_,i)=>sum(i));
- if(fish){const min=Math.min(...remain);winner=remain.indexOf(min);lastWinner=winner}
- for(let i=0;i<playerCount;i++)if(i!==winner)points[i]+=remain[i];
+function finish(winner,fish){done=true;clearTimeout(timer);const remain=hands.map((_,i)=>sum(i));
+ const min=fish?Math.min(...remain):0;
+ const winners=fish?remain.flatMap((n,i)=>n===min?[i]:[]):[winner];
+ const tied=winners.length>1;
+ if(fish)winner=winners.slice().sort((a,b)=>((a-starter-1+playerCount)%playerCount)-((b-starter-1+playerCount)%playerCount))[0];
+ lastWinner=winner;
+ for(let i=0;i<playerCount;i++)if(!winners.includes(i))points[i]+=remain[i];
  const losers=points.map((p,i)=>p>=101?i:-1).filter(i=>i>=0);matchOver=losers.length>0;
- status(fish?`РЫБА! МЕНЬШЕ ВСЕГО ОЧКОВ У ${seatNames[winner]}`:`ДОМИНО! КОН ВЫИГРАЛ ${seatNames[winner]}`);
+ status(tied?`РЫБА! НИЧЬЯ: ${winners.map(i=>seatNames[i]).join(', ')}`:fish?`РЫБА! МЕНЬШЕ ВСЕГО ОЧКОВ У ${seatNames[winner]}`:`ДОМИНО! КОН ВЫИГРАЛ ${seatNames[winner]}`);
  $('dmNext').textContent=matchOver?'НОВАЯ ПАРТИЯ':'НОВЫЙ КОН';render();
- if(fish&&winner>0)dmEffect(winner,'win',dmLine(winner,'fish'));
- const others=seatNames.slice(1,playerCount).map((_,j)=>j+1).filter(i=>i!==winner);if(others.length&&Math.random()<.55){const i=dmRandom(others);dmEffect(i,'result',dmLine(i,fish?'fish':'lose'));}
- window.hmpgGameSound(winner===0?'win':'lose','dmPanel');const felt=$('dmFelt');felt.classList.remove('flash-win','flash-lose');void felt.offsetWidth;felt.classList.add(winner===0?'flash-win':'flash-lose');
+ if(fish&&!tied&&winner>0)dmEffect(winner,'win',dmLine(winner,'fish'));
+ const others=seatNames.slice(1,playerCount).map((_,j)=>j+1).filter(i=>!winners.includes(i));if(others.length&&Math.random()<.55){const i=dmRandom(others);dmEffect(i,'result',dmLine(i,fish?'fish':'lose'));}
+ const humanWinner=winners.includes(0);window.hmpgGameSound(tied&&humanWinner?'push':humanWinner?'win':'lose','dmPanel');const felt=$('dmFelt');felt.classList.remove('flash-win','flash-lose');if(!(tied&&humanWinner)){void felt.offsetWidth;felt.classList.add(humanWinner?'flash-win':'flash-lose');}
  if(matchOver)status(`ПАРТИЯ ОКОНЧЕНА · ПРОИГРАЛ: ${losers.map(i=>seatNames[i]).join(', ')}`);
 }
-function advance(){if(done)return;clearTimeout(timer);if(turn===0){if(!playable(0).length){if(bazaar.length){drawBone(0);return}status('НЕТ ПОДХОДЯЩИХ КОСТЕЙ · ПАС');render();}else{status(chain.length?'ТВОЙ ХОД · ВЫБЕРИ КОСТЬ':'ТВОЙ ПЕРВЫЙ ХОД · ВЫБЕРИ ДУБЛЬ');render()}return}
+function advance(){if(done)return;clearTimeout(timer);if(turn===0){if(!playable(0).length){if(bazaar.length){drawBone(0);return}status('НЕТ ПОДХОДЯЩИХ КОСТЕЙ · ПАС');render();}else{status(chain.length?'ТВОЙ ХОД · ВЫБЕРИ КОСТЬ':'ТВОЙ ПЕРВЫЙ ХОД · ВЫБЕРИ КОСТЬ');render()}return}
  render();timer=setTimeout(()=>{if(done||turn===0)return;const i=turn;let legal=playable(i);if(!chain.length&&opening!==null)legal=legal.filter(t=>t.id===opening);
  if(!legal.length){if(bazaar.length)drawBone(i);else pass(i);return}
  // Basic opponent strategy: favor high pip count and keeping common values in hand.
@@ -10021,6 +10025,6 @@ start.onclick=()=>{unlock();silence();if(end){remaining=Math.max(0,end-Date.now(
 .sound-preview-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:4px 0;border-top:1px solid #ffffff20;white-space:nowrap}.sound-preview-row button{min-width:28px}.sound-ctl #soundPanel .fade-ctl{width:100%;margin:8px 0}
 #hmpgBuildVersion{position:fixed;left:50%;bottom:calc(4px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:3;color:var(--ink,#fff);opacity:.38;font:10px/1.2 system-ui,sans-serif;font-variant-numeric:tabular-nums;letter-spacing:.04em;white-space:nowrap;pointer-events:none;user-select:none;text-shadow:0 1px 3px #000}
 </style>
-<div id="hmpgBuildVersion" aria-label="Версия HMPG 2026.12.04.23">v2026.12.04.23</div>
+<div id="hmpgBuildVersion" aria-label="Версия HMPG 2026.12.04.24">v2026.12.04.24</div>
 </body>
 </html>
