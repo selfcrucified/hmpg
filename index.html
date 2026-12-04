@@ -863,13 +863,11 @@
       background-color: #1a1e22;
       background-image:
         linear-gradient(180deg, rgba(8,10,12,.28) 0%, rgba(8,10,12,.18) 40%, rgba(8,10,12,.55) 100%),
-        var(--photo, url("assets/10428844238a4fa44ec6.webp"));;;;
+        var(--photo, url("assets/10428844238a4fa44ec6.webp"));;
       background-position: center;
       background-size: cover;
       background-repeat: no-repeat;
       filter: saturate(.55) contrast(calc(1.05 - var(--bg-dim, 0) * .35));
-    }
-43%, 57% { opacity: .04; }
     }
 
     .bg::after {
@@ -881,18 +879,18 @@
       pointer-events: none;
     }
 
+    /* Shared fullscreen atmosphere canvas geometry; theme-specific layering stays separate. */
+    #sakuraPetals,#forestSunlight,#winterSnow,#cityRain,#forestParticles,#ambientAtmosphere,#darkNight {
+      position: fixed; inset: 0; width: 100%; height: 100%;
+      pointer-events: none; display: none;
+    }
+    @media(prefers-reduced-motion:reduce){#sakuraPetals,#forestSunlight,#winterSnow,#cityRain,#forestParticles,#ambientAtmosphere,#darkNight{display:none!important}}
     /* Theme 2 only: quiet, hand-drawn sakura petals */
     #sakuraPetals {
-      position: fixed;
-      inset: 0;
-      width: 100%;
-      height: 100%;
       z-index: 0;
-      pointer-events: none;
-      display: none;
       opacity: var(--petal-opacity, .82);
     }
-    body.theme2-active #sakuraPetals { display: block; }
+    body.theme2-active:not(.custom-bg):not(.no-anim) #sakuraPetals { display: block; }
 
     /* Notes: consistent dark translucent backing across all four themes. */
     .task-list li {
@@ -3939,15 +3937,11 @@
 
     /* Theme 4: restrained volumetric sunlight, behind all interactive widgets. */
     #forestSunlight {
-      position: fixed; inset: 0; width: 100%; height: 100%;
-      z-index: 0; pointer-events: none; display: none;
+      z-index: 0;
       opacity: calc(1 - var(--bg-dim, 0));
       mix-blend-mode: screen;
     }
     body.theme4-active:not(.custom-bg):not(.no-anim) #forestSunlight { display: block; }
-    @media (prefers-reduced-motion: reduce) {
-      #forestSunlight { display: none !important; }
-    }
 
     /* Notes: the draggable footprint is independent of note count. */
     .task-hot {
@@ -4134,13 +4128,13 @@ body.drag-on:not(.no-dm) #dm > .dm-tab,body.grid-visible .dm-tab,body.grid-activ
 #dmPanel #dmNext:not([hidden]){width:180px!important;min-width:0!important;max-width:100%;font-size:12px!important;letter-spacing:.04em!important;white-space:normal!important;}
 </style>
 <style id="casino-launcher-cutouts">#pk > .pk-tab,#bj > .bj-tab,#dm > .dm-tab,#uno > .uno-tab{border-radius:0!important;background:transparent!important;border:0!important;overflow:visible!important;padding:0!important;width:58px!important;height:58px!important}#pk > .pk-tab > img,#bj > .bj-tab > img,#dm > .dm-tab > img,#uno > .uno-tab > img{display:block!important;width:58px!important;height:58px!important;max-width:58px!important;max-height:58px!important;flex:0 0 58px!important;object-fit:contain!important;border-radius:0!important;background:transparent!important;clip-path:none!important;pointer-events:none!important}</style><style>
-#winterSnow{position:fixed;inset:0;width:100%;height:100%;z-index:2;pointer-events:none;display:none;opacity:calc(1 - var(--bg-dim,0)*.65)}
+#winterSnow{z-index:2;opacity:calc(1 - var(--bg-dim,0)*.65)}
 body.theme5-active:not(.custom-bg):not(.no-anim) #winterSnow{display:block}
 body.theme5-active .fog{display:none!important}
-@media(prefers-reduced-motion:reduce){#winterSnow{display:none!important}}
+
 </style>
 <style id="winter-wallpaper-fix">body.theme5-active:not(.custom-bg) .bg { background-image: linear-gradient(180deg,rgba(8,10,12,.12),rgba(8,10,12,.22)),url("assets/8ae71351aae7fad2bc01.webp"); background-size:cover; background-position:center; }</style>
-<style id="city-theme">body.theme6-active:not(.custom-bg) .bg{background-image:url("assets/b4ce28d06ab4e83c2b4f.webp")!important;background-size:cover;background-position:center}body.theme6-active .fog{display:none!important}#cityRain{position:fixed;inset:0;width:100%;height:100%;z-index:2;pointer-events:none;display:none;opacity:calc(1 - var(--bg-dim,0)*.65)}body.theme6-active:not(.custom-bg):not(.no-anim) #cityRain{display:block}@media(prefers-reduced-motion:reduce){#cityRain{display:none!important}}</style><style>#dmPanel .dm-backs .dm-tile{width:16px;height:32px;flex:none;display:inline-block}#dmPanel .dm-backs .dm-tile svg{width:100%;height:100%}</style><style>#uno > .uno-tab{display:flex;align-items:center;justify-content:center;padding:0;overflow:visible;transition:opacity .2s ease;filter:drop-shadow(0 2px 7px rgba(0,0,0,.72))}#uno > .uno-tab > img{display:block;width:58px;height:58px;object-fit:contain;pointer-events:none}body:not(.no-glow) #uno:hover > .uno-tab{filter:drop-shadow(0 0 8px rgba(255,255,255,.85)) drop-shadow(0 0 14px rgba(255,255,255,.35))}</style></head>
+<style id="city-theme">body.theme6-active:not(.custom-bg) .bg{background-image:url("assets/b4ce28d06ab4e83c2b4f.webp")!important;background-size:cover;background-position:center}body.theme6-active .fog{display:none!important}#cityRain{z-index:2;opacity:calc(1 - var(--bg-dim,0)*.65)}body.theme6-active:not(.custom-bg):not(.no-anim) #cityRain{display:block}</style><style>#dmPanel .dm-backs .dm-tile{width:16px;height:32px;flex:none;display:inline-block}#dmPanel .dm-backs .dm-tile svg{width:100%;height:100%}</style><style>#uno > .uno-tab{display:flex;align-items:center;justify-content:center;padding:0;overflow:visible;transition:opacity .2s ease;filter:drop-shadow(0 2px 7px rgba(0,0,0,.72))}#uno > .uno-tab > img{display:block;width:58px;height:58px;object-fit:contain;pointer-events:none}body:not(.no-glow) #uno:hover > .uno-tab{filter:drop-shadow(0 0 8px rgba(255,255,255,.85)) drop-shadow(0 0 14px rgba(255,255,255,.35))}</style></head>
 <body>
   <div class="intro" aria-hidden="true"></div>
   <div class="bg" aria-hidden="true"></div>
@@ -8339,6 +8333,22 @@ body.theme5-active .fog{display:none!important}
   </script>
 
 <script>
+/* Shared scheduler for forest and ambient layers. */
+window.forestAnimation = (() => {
+ const jobs=[]; let raf=0;
+ const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+ const allowed=()=>!document.hidden&&!reduced.matches&&!document.body.classList.contains('no-anim')&&!document.body.classList.contains('custom-bg');
+ function sync(){
+   for(const j of jobs){const active=allowed()&&j.enabled();if(j.active&&!active)j.clear();j.active=active;}
+   if(jobs.some(j=>j.active)){if(!raf)raf=requestAnimationFrame(tick);}else if(raf){cancelAnimationFrame(raf);raf=0;}
+ }
+ function tick(now){raf=0;try{for(const j of jobs)if(j.active){try{j.draw(now);}catch(error){console.error("Animation layer failed",error);}}}finally{sync();}}
+ new MutationObserver(sync).observe(document.body,{attributes:true,attributeFilter:['class']});
+ document.addEventListener('visibilitychange',sync);reduced.addEventListener('change',sync);
+ return {add(enabled,draw,clear){jobs.push({enabled,draw,clear,active:false});sync();},dpr(w,h){return Math.min(devicePixelRatio||1,2,Math.sqrt(8294400/Math.max(1,w*h)));}};
+})();
+</script>
+<script>
 /* ===============================================================
    THEME SYSTEM
    Theme registry and persistence live in this isolated block.
@@ -8358,7 +8368,6 @@ body.theme5-active .fog{display:none!important}
   const THEME_PREFIX = "wd_theme_preset_";
   const theme2Background = "url(assets/e328ed2f9eed17ab6770.webp)";
   const bgElement = document.querySelector(".bg");
-  let theme1PhotoValue = bgElement ? bgElement.style.getPropertyValue("--photo") : "";
 
   const fontSizeInput = document.getElementById("fontSize");
   const fadeInput = document.getElementById("fade");
@@ -8443,8 +8452,6 @@ body.theme5-active .fog{display:none!important}
         document.body.classList.remove("theme3-active", "theme4-active", "theme5-active");
         document.body.classList.add("theme2-active", "no-fog");
         if (bgElement) {
-          const current = bgElement.style.getPropertyValue("--photo");
-          if (current && !current.includes("data:image/webp;base64,")) theme1PhotoValue = current;
           bgElement.style.setProperty("--photo", theme2Background);
         }
         applySharedSettings(settings);
@@ -8514,7 +8521,7 @@ body.theme5-active .fog{display:none!important}
   // visibility smoothly, so the petals remain integrated with the wallpaper.
   const petalCanvas = document.getElementById("sakuraPetals");
   const petalCtx = petalCanvas ? petalCanvas.getContext("2d") : null;
-  let petalWidth = 0, petalHeight = 0, petals = [], petalFrame = 0;
+  let petalWidth = 0, petalHeight = 0, petals = [];
   const petalPalette = ["#d9a2a5", "#e8b8b5", "#c98791", "#f0cbc2", "#b97883"];
 
   function updatePetalVisibility() {
@@ -8526,7 +8533,7 @@ body.theme5-active .fog{display:none!important}
 
   function resizePetals() {
     if (!petalCanvas || !petalCtx) return;
-    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+    const dpr = Math.min(window.forestAnimation.dpr(window.innerWidth, window.innerHeight), 1.5);
     petalWidth = window.innerWidth;
     petalHeight = window.innerHeight;
     petalCanvas.width = Math.round(petalWidth * dpr);
@@ -8625,8 +8632,7 @@ body.theme5-active .fog{display:none!important}
   function animatePetals() {
     if (!petalCtx || !petalCanvas) return;
     petalCtx.clearRect(0, 0, petalWidth, petalHeight);
-    const theme2WallpaperActive = document.body.classList.contains("theme2-active") &&
-      bgElement && bgElement.style.getPropertyValue("--photo").includes("data:image/webp;base64,");
+    const theme2WallpaperActive = document.body.classList.contains("theme2-active");
     if (theme2WallpaperActive) {
       for (const p of petals) {
         p.phase += 0.006;
@@ -8646,21 +8652,14 @@ body.theme5-active .fog{display:none!important}
         drawPetal(p);
       }
     }
-    petalFrame = window.requestAnimationFrame(animatePetals);
   }
 
   if (petalCanvas && petalCtx) {
     resizePetals();
     updatePetalVisibility();
-    const wallpaperObserver = new MutationObserver(() => {
-      if (!bgElement || !bgElement.style.getPropertyValue("--photo").includes("data:image/webp;base64,")) {
-        petalCtx.clearRect(0, 0, petalWidth, petalHeight);
-      }
-    });
-    if (bgElement) wallpaperObserver.observe(bgElement, { attributes: true, attributeFilter: ["style"] });
     window.addEventListener("resize", resizePetals, { passive: true });
     bgDimInput && bgDimInput.addEventListener("input", updatePetalVisibility);
-    animatePetals();
+    window.forestAnimation.add(() => document.body.classList.contains("theme2-active"), animatePetals, () => petalCtx.clearRect(0, 0, petalWidth, petalHeight));
   }
 
   function readPreset(id) {
@@ -8836,12 +8835,13 @@ body.theme5-active .fog{display:none!important}
   if (!rays || !leaves) return;
   const rctx = rays.getContext("2d");
   const lctx = leaves.getContext("2d");
+  if (!rctx || !lctx) return;
   let rw = 0, rh = 0, lw = 0, lh = 0;
   const leafData = [];
   const rayData = [];
 
   function resize() {
-    const dpr = Math.min(devicePixelRatio || 1, 1.5);
+    const dpr = Math.min(window.forestAnimation.dpr(innerWidth, innerHeight), 1.5);
     rw = innerWidth; rh = innerHeight;
     rays.width = Math.round(rw * dpr); rays.height = Math.round(rh * dpr);
     rays.style.width = rw + "px"; rays.style.height = rh + "px";
@@ -8945,9 +8945,7 @@ body.theme5-active .fog{display:none!important}
   function animate() {
     if (document.body.classList.contains("theme3-active") && !document.hidden) drawRays(performance.now());
     lctx.clearRect(0, 0, lw, lh);
-    const bgEl = document.querySelector(".bg");
-    const isTheme3 = document.body.classList.contains("theme3-active") &&
-      bgEl && bgEl.style.getPropertyValue("--photo").includes("data:image/webp;base64,");
+    const isTheme3 = document.body.classList.contains("theme3-active");
     if (isTheme3) {
       for (const l of leafData) {
         l.phase += 0.012;
@@ -8964,31 +8962,17 @@ body.theme5-active .fog{display:none!important}
         if (l.x > lw + 20) l.x = -10;
         drawLeaf(l);
       }
-    } else {
-      // Theme 1: sway the crown area (top portion of screen)
-      const t = performance.now() * 0.0008;
-      lctx.save();
-      lctx.globalAlpha = 0.15;
-      for (let i = 0; i < 5; i++) {
-        const sway = Math.sin(t + i * 0.7) * 8;
-        lctx.fillStyle = i % 2 ? "rgba(80,120,40,0.3)" : "rgba(60,100,30,0.25)";
-        lctx.beginPath();
-        lctx.ellipse(lw * (0.15 + i * 0.18) + sway, lh * 0.12, 80 + i * 15, 50, sway * 0.02, 0, Math.PI * 2);
-        lctx.fill();
-      }
-      lctx.restore();
     }
-    requestAnimationFrame(animate);
   }
 
   function boot() {
     resize();
     initRays();
     initLeaves();
-    animate();
+    window.forestAnimation.add(() => document.body.classList.contains("theme3-active"), animate, () => {rctx.clearRect(0,0,rw,rh);lctx.clearRect(0,0,lw,lh);});
   }
   function checkVisibility() {
-    const show = document.body.classList.contains("theme3-active");
+    const show = document.body.classList.contains("theme3-active") && !document.body.classList.contains("no-anim") && !document.body.classList.contains("custom-bg");
     rays.style.display = show ? "block" : "none";
     leaves.style.display = show ? "block" : "none";
   }
@@ -9000,22 +8984,7 @@ body.theme5-active .fog{display:none!important}
 })();
 </script>
 
-<script>
-/* Shared scheduler for forest and ambient layers. */
-window.forestAnimation = (() => {
- const jobs=[]; let raf=0;
- const reduced=matchMedia('(prefers-reduced-motion: reduce)');
- const allowed=()=>!document.hidden&&!reduced.matches&&!document.body.classList.contains('no-anim')&&!document.body.classList.contains('custom-bg');
- function sync(){
-   for(const j of jobs){const active=allowed()&&j.enabled();if(j.active&&!active)j.clear();j.active=active;}
-   if(jobs.some(j=>j.active)){if(!raf)raf=requestAnimationFrame(tick);}else if(raf){cancelAnimationFrame(raf);raf=0;}
- }
- function tick(now){raf=0;try{for(const j of jobs)if(j.active){try{j.draw(now);}catch(error){console.error("Animation layer failed",error);}}}finally{sync();}}
- new MutationObserver(sync).observe(document.body,{attributes:true,attributeFilter:['class']});
- document.addEventListener('visibilitychange',sync);reduced.addEventListener('change',sync);
- return {add(enabled,draw,clear){jobs.push({enabled,draw,clear,active:false});sync();},dpr(w,h){return Math.min(devicePixelRatio||1,2,Math.sqrt(8294400/Math.max(1,w*h)));}};
-})();
-</script>
+
 <script>
 /* Theme 4: slow-moving canopy gaps, atmospheric shafts and dappled grass.
    Screen-space geometry is anchored to the actual sun in the forest wallpaper. */
@@ -9100,9 +9069,9 @@ window.forestAnimation = (() => {
 </script>
 
 <style>
-#forestParticles {position:fixed;inset:0;width:100%;height:100%;z-index:2;pointer-events:none;display:none;opacity:calc(1 - var(--bg-dim, 0));}
+#forestParticles {z-index:2;opacity:calc(1 - var(--bg-dim, 0));}
 body.theme4-active:not(.custom-bg):not(.no-anim) #forestParticles {display:block;}
-@media(prefers-reduced-motion:reduce){#forestParticles{display:none!important}}
+
 </style>
 <canvas id="forestParticles" aria-hidden="true"></canvas>
 <script>
@@ -9186,10 +9155,9 @@ body.theme4-active:not(.custom-bg):not(.no-anim) #forestParticles {display:block
 
 <style>
 /* Ambient atmosphere: one non-interactive canvas, only for built-in wallpapers. */
-#ambientAtmosphere{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;
- z-index:1;display:none;opacity:calc(1 - var(--bg-dim, 0));}
-body:not(.custom-bg):not(.no-anim) #ambientAtmosphere{display:block;}
-@media(prefers-reduced-motion:reduce){#ambientAtmosphere{display:none!important}}
+#ambientAtmosphere{z-index:1;opacity:calc(1 - var(--bg-dim, 0));}
+body.theme3-active:not(.custom-bg):not(.no-anim) #ambientAtmosphere,body.theme4-active:not(.custom-bg):not(.no-anim) #ambientAtmosphere{display:block;}
+
 
 /* Universal favorite links: cursor-distance reveal matches browser search. */
 .favorite-links{position:fixed;inset:0;pointer-events:none;z-index:13}
@@ -9690,7 +9658,7 @@ forestAnimation.add(()=>document.body.classList.contains('theme5-active'),draw,(
 <style id="dark-night-style">
 body:not(.theme2-active):not(.theme3-active):not(.theme4-active):not(.theme5-active):not(.theme6-active) .fog{display:none!important}
 body:not(.theme2-active):not(.theme3-active):not(.theme4-active):not(.theme5-active):not(.theme6-active):not(.custom-bg) .bg{background-image:var(--photo);filter:none}
-#darkNight{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:0;display:none}
+#darkNight{z-index:0}
 body:not(.theme2-active):not(.theme3-active):not(.theme4-active):not(.theme5-active):not(.theme6-active):not(.custom-bg):not(.no-anim) #darkNight{display:block}
 </style><canvas id="darkNight" aria-hidden="true"></canvas>
 <script>
@@ -9928,6 +9896,6 @@ start.onclick=()=>{unlock();silence();if(end){remaining=Math.max(0,end-Date.now(
 .sound-preview-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:4px 0;border-top:1px solid #ffffff20;white-space:nowrap}.sound-preview-row button{min-width:28px}.sound-ctl #soundPanel .fade-ctl{width:100%;margin:8px 0}
 #hmpgBuildVersion{position:fixed;left:50%;bottom:calc(4px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:3;color:var(--ink,#fff);opacity:.38;font:10px/1.2 system-ui,sans-serif;font-variant-numeric:tabular-nums;letter-spacing:.04em;white-space:nowrap;pointer-events:none;user-select:none;text-shadow:0 1px 3px #000}
 </style>
-<div id="hmpgBuildVersion" aria-label="Версия HMPG 2026.12.04.6">v2026.12.04.6</div>
+<div id="hmpgBuildVersion" aria-label="Версия HMPG 2026.12.04.7">v2026.12.04.7</div>
 </body>
 </html>
