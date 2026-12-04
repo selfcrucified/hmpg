@@ -7434,12 +7434,12 @@ body.theme5-active .fog{display:none!important}
       }
       function pokerEquity(p, iterations) {
         if (!p || p.cards.length !== 2) return 0.25;
-        const opponents = pkPlayers.filter(x => x !== p && !x.fold && x.stack + x.bet > 0);
+        const opponents = pkPlayers.filter(x => x !== p && !x.fold && x.cards.length === 2);
         if (!opponents.length) return 1;
         const dead = p.cards.concat(pkBoard);
         const available=freshPokerDeck(dead);
         const fixedMine=pkBoard.length===5?currentHand(p):null;
-        let wins=0, ties=0, trials=0;
+        let equitySum=0, trials=0;
         const count = Math.max(36, Math.min(100, iterations || 64));
         for (let t=0;t<count;t++) {
           const deck=shuffleInPlace(available.slice());
@@ -7456,11 +7456,10 @@ body.theme5-active .fog{display:none!important}
             else if(cmp===0) winners++;
           }
           const mineWins=cmpHand(mine,best)===0;
-          if(mineWins && winners===1) wins++;
-          else if(mineWins) ties++;
+          if(mineWins) equitySum += 1 / winners;
           trials++;
         }
-        return (wins + ties / Math.max(1, opponents.length+1)) / Math.max(1,trials);
+        return equitySum / Math.max(1,trials);
       }
       function preflopQuality(cards) {
         if (!cards || cards.length !== 2) return 0.2;
@@ -7724,7 +7723,7 @@ body.theme5-active .fog{display:none!important}
           const winners = eligible.filter(p => cmpHand(p.hand, best) === 0)
             .sort((a, b) => {
               const ai = pkPlayers.indexOf(a), bi = pkPlayers.indexOf(b), n = pkPlayers.length;
-              return ((ai - pkDealerIdx + n) % n) - ((bi - pkDealerIdx + n) % n);
+              return ((ai - pkDealerIdx - 1 + n) % n) - ((bi - pkDealerIdx - 1 + n) % n);
             });
           const share = Math.floor(amount / winners.length);
           let remainder = amount - share * winners.length;
@@ -10022,6 +10021,6 @@ start.onclick=()=>{unlock();silence();if(end){remaining=Math.max(0,end-Date.now(
 .sound-preview-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:4px 0;border-top:1px solid #ffffff20;white-space:nowrap}.sound-preview-row button{min-width:28px}.sound-ctl #soundPanel .fade-ctl{width:100%;margin:8px 0}
 #hmpgBuildVersion{position:fixed;left:50%;bottom:calc(4px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:3;color:var(--ink,#fff);opacity:.38;font:10px/1.2 system-ui,sans-serif;font-variant-numeric:tabular-nums;letter-spacing:.04em;white-space:nowrap;pointer-events:none;user-select:none;text-shadow:0 1px 3px #000}
 </style>
-<div id="hmpgBuildVersion" aria-label="Версия HMPG 2026.12.04.21">v2026.12.04.21</div>
+<div id="hmpgBuildVersion" aria-label="Версия HMPG 2026.12.04.22">v2026.12.04.22</div>
 </body>
 </html>
