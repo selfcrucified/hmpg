@@ -6871,51 +6871,44 @@ body.theme5-active .fog{display:none!important}
         return v;
       }
       function pkRank(c) { const i = RANKS.indexOf(c.r); return i === 0 ? 14 : i + 1; }
-      function best5(cards) {
-        const rs = cards.map(pkRank).sort((a, b) => b - a);
-        const suits = cards.map((c) => c.s);
-        const flush = suits.every((s) => s === suits[0]);
-        const uniq = [...new Set(rs)].sort((a, b) => b - a);
-        const counts = {};
-        rs.forEach((n) => counts[n] = (counts[n] || 0) + 1);
-        const byCount = Object.entries(counts).map(([k, n]) => [+k, n]).sort((a, b) => b[1] - a[1] || b[0] - a[0]);
-        const straight = (() => {
-          const u = [...uniq].sort((a, b) => a - b);
-          if (u.length === 5 && u[4] - u[0] === 4) return u[4];
-          if (u.join() === "2,3,4,5,14") return 5;
-          return 0;
-        })();
-        const royal = flush && straight === 14;
-        let cat = 0, tie = rs.slice();
-        if (royal) { cat = 9; tie = [14]; }
-        else if (flush && straight) { cat = 8; tie = [straight]; }
-        else if (byCount[0][1] === 4) { cat = 7; tie = [byCount[0][0], byCount[1][0]]; }
-        else if (byCount[0][1] === 3 && byCount[1] && byCount[1][1] === 2) { cat = 6; tie = [byCount[0][0], byCount[1][0]]; }
-        else if (flush) { cat = 5; tie = uniq; }
-        else if (straight) { cat = 4; tie = [straight]; }
-        else if (byCount[0][1] === 3) { cat = 3; tie = [byCount[0][0], ...uniq.filter((n) => n !== byCount[0][0])]; }
-        else if (byCount[0][1] === 2 && byCount[1] && byCount[1][1] === 2) { cat = 2; tie = [byCount[0][0], byCount[1][0], byCount[2][0]]; }
-        else if (byCount[0][1] === 2) { cat = 1; tie = [byCount[0][0], ...uniq.filter((n) => n !== byCount[0][0])]; }
-        return { cat, tie, name: ["старшая","пара","две пары","тройка","стрит","флеш","фулл-хаус","каре","стрит-флеш","роял"][cat] };
-      }
-      function combos(arr, k) {
-        const out = [];
-        function rec(start, pick) {
-          if (pick.length === k) { out.push(pick.slice()); return; }
-          for (let i = start; i < arr.length; i++) { pick.push(arr[i]); rec(i + 1, pick); pick.pop(); }
-        }
-        rec(0, []);
-        return out;
+      const HAND_NAMES = ["старшая","пара","две пары","тройка","стрит","флеш","фулл-хаус","каре","стрит-флеш","роял"];
+      function straightHigh(mask) {
+        if(mask&(1<<14))mask|=1<<1;
+        for(let high=14;high>=5;high--)if((mask&(31<<(high-4)))===(31<<(high-4)))return high;
+        return 0;
       }
       function bestHand(cards) {
-        let best = null;
-        for (const five of combos(cards, 5)) {
-          const sc = best5(five);
-          // Compare category and every kicker numerically. String comparison
-          // misorders ranks such as 10 and 9 ("10" sorts before "9").
-          if (!best || cmpHand(sc, best) > 0) best = sc;
+        if(cards.length<5)return null;
+        const counts=new Uint8Array(15), suitCounts=new Uint8Array(4), suitMasks=new Uint16Array(4);
+        let mask=0;
+        for(const c of cards){
+          const r=pkRank(c),s="shdc".indexOf(c.s);
+          counts[r]++;mask|=1<<r;suitCounts[s]++;suitMasks[s]|=1<<r;
         }
-        return best;
+        const result=(cat,tie)=>({cat,tie,name:HAND_NAMES[cat]});
+        const ranks=(bits,limit,skip=0)=>{const out=[];for(let r=14;r>=2&&out.length<limit;r--)if((bits&(1<<r))&&!(skip&(1<<r)))out.push(r);return out;};
+        let flushMask=0, sf=0;
+        for(let s=0;s<4;s++)if(suitCounts[s]>=5){flushMask=suitMasks[s];sf=Math.max(sf,straightHigh(flushMask));}
+        if(sf)return result(sf===14?9:8,[sf]);
+        let four=0,three=0;const pairs=[];
+        for(let r=14;r>=2;r--){if(counts[r]===4)four=r;if(counts[r]>=3&&!three)three=r;if(counts[r]>=2)pairs.push(r);}
+        if(four)return result(7,[four,...ranks(mask,1,1<<four)]);
+        if(three){const pair=pairs.find(r=>r!==three);if(pair)return result(6,[three,pair]);}
+        if(flushMask)return result(5,ranks(flushMask,5));
+        const straight=straightHigh(mask);if(straight)return result(4,[straight]);
+        if(three)return result(3,[three,...ranks(mask,2,1<<three)]);
+        if(pairs.length>=2)return result(2,[pairs[0],pairs[1],...ranks(mask,1,(1<<pairs[0])|(1<<pairs[1]))]);
+        if(pairs.length)return result(1,[pairs[0],...ranks(mask,3,1<<pairs[0])]);
+        return result(0,ranks(mask,5));
+      }
+      // Cache only the actual public-board evaluation, not random simulation results.
+      const madeHandCache=new WeakMap();
+      function currentHand(p) {
+        const key=p.cards.concat(pkBoard).map(c=>c.r+c.s).join(",");
+        const cached=madeHandCache.get(p);
+        if(cached&&cached.key===key)return cached.hand;
+        const hand=bestHand(p.cards.concat(pkBoard));
+        madeHandCache.set(p,{key,hand});return hand;
       }
       function cmpHand(a, b) {
         if (a.cat !== b.cat) return a.cat - b.cat;
@@ -7021,7 +7014,7 @@ body.theme5-active .fog{display:none!important}
           const ava = p.you ? `<span class="avatar-spacer" aria-hidden="true"></span>` : `<img class="avatar" src="${avaImgs[avaName]}" alt="${p.name}" />`;
           const st = p.fold ? "фолд" : (p.act || ""); const blindSt = blind; const sep = p.you ? "" : ((st || blindSt) ? " · " : "");
           const combo = p.you && p.cards.length
-            ? (pkBoard.length >= 3 ? describePokerHand(bestHand(p.cards.concat(pkBoard))) : preflopCombo(p.cards))
+            ? (pkBoard.length >= 3 ? describePokerHand(currentHand(p)) : preflopCombo(p.cards))
             : "";
           const pos = spots[i];
           const isActiveNpc = !p.you && !p.fold && pkStreet !== "show" && pkStreet !== "idle" && i === pkTurn;
@@ -7444,15 +7437,17 @@ body.theme5-active .fog{display:none!important}
         const opponents = pkPlayers.filter(x => x !== p && !x.fold && x.stack + x.bet > 0);
         if (!opponents.length) return 1;
         const dead = p.cards.concat(pkBoard);
+        const available=freshPokerDeck(dead);
+        const fixedMine=pkBoard.length===5?currentHand(p):null;
         let wins=0, ties=0, trials=0;
         const count = Math.max(36, Math.min(100, iterations || 64));
         for (let t=0;t<count;t++) {
-          const deck=shuffleInPlace(freshPokerDeck(dead));
+          const deck=shuffleInPlace(available.slice());
           let cursor=0;
           const oppCards=opponents.map(()=>[deck[cursor++],deck[cursor++]]);
           const board=pkBoard.slice();
           while(board.length<5) board.push(deck[cursor++]);
-          const mine=bestHand(p.cards.concat(board));
+          const mine=fixedMine||bestHand(p.cards.concat(board));
           let best=mine, winners=1;
           for(const cards of oppCards) {
             const score=bestHand(cards.concat(board));
@@ -7484,7 +7479,7 @@ body.theme5-active .fog{display:none!important}
       function strength(p) {
         if (!p || p.cards.length !== 2) return 0;
         if (pkBoard.length < 3) return preflopQuality(p.cards);
-        const made=bestHand(p.cards.concat(pkBoard));
+        const made=currentHand(p);
         const base=[0.12,0.34,0.52,0.68,0.78,0.84,0.91,0.96,0.985,0.995][made.cat] || 0.12;
         return Math.max(0.05,Math.min(0.99,base + Math.min(0.035,made.tie[0]/500)));
       }
@@ -7543,7 +7538,7 @@ body.theme5-active .fog{display:none!important}
         // This replaces the old fixed hand-strength thresholds with actual
         // win/tie frequency against randomly sampled opponent holdings.
         const equity=pokerEquity(p, pkStreet==="pre" ? 48 : 64);
-        const hand=pkBoard.length>=3 ? bestHand(p.cards.concat(pkBoard)) : null;
+        const hand=pkBoard.length>=3 ? currentHand(p) : null;
         const made=hand ? hand.cat : 0;
         const effectiveEquity=equity;
         const canRaise=p.stack>=need+pkLastRaiseSize && pkPlayers.some(x=>x!==p&&!x.fold&&x.stack>0);
@@ -7703,7 +7698,7 @@ body.theme5-active .fog{display:none!important}
         pkTurn = -1;
         pkStreet = "show";
         const cont = pkPlayers.filter((p) => !p.fold);
-        cont.forEach((p) => p.hand = bestHand(p.cards.concat(pkBoard)));
+        cont.forEach((p) => p.hand = currentHand(p));
         const levels = [...new Set(pkPlayers.map(p => p.committed || 0).filter(n => n > 0))].sort((a, b) => a - b);
         let previous = 0;
         let userPayout = 0;
@@ -10027,6 +10022,6 @@ start.onclick=()=>{unlock();silence();if(end){remaining=Math.max(0,end-Date.now(
 .sound-preview-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:4px 0;border-top:1px solid #ffffff20;white-space:nowrap}.sound-preview-row button{min-width:28px}.sound-ctl #soundPanel .fade-ctl{width:100%;margin:8px 0}
 #hmpgBuildVersion{position:fixed;left:50%;bottom:calc(4px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:3;color:var(--ink,#fff);opacity:.38;font:10px/1.2 system-ui,sans-serif;font-variant-numeric:tabular-nums;letter-spacing:.04em;white-space:nowrap;pointer-events:none;user-select:none;text-shadow:0 1px 3px #000}
 </style>
-<div id="hmpgBuildVersion" aria-label="Версия HMPG 2026.12.04.20">v2026.12.04.20</div>
+<div id="hmpgBuildVersion" aria-label="Версия HMPG 2026.12.04.21">v2026.12.04.21</div>
 </body>
 </html>
