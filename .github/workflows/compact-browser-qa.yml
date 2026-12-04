@@ -15,7 +15,7 @@ jobs:
           python-version: '3.12'
       - run: pip install playwright
       - run: python -m playwright install --with-deps chromium
-      - name: Test actual page in Chromium
+      - name: Test actual page with populated widgets
         run: |
           python -m http.server 8765 > /tmp/hmpg-server.log 2>&1 &
           python - <<'PY'
@@ -25,33 +25,57 @@ jobs:
           Path('qa-shots').mkdir(exist_ok=True)
           with sync_playwright() as p:
               browser=p.chromium.launch()
-              page=browser.new_page(viewport={'width':1920,'height':1080})
+              page=browser.new_page(viewport={'width':1920,'height':1080},timezone_id='Europe/Moscow')
               errors=[]
               page.on('pageerror',lambda e: errors.append(str(e)))
               page.route('**/*',lambda r:r.continue_() if r.request.url.startswith('http://127.0.0.1:8765/') else r.abort())
-              page.add_init_script("""localStorage.setItem('wd_tasks',JSON.stringify([{text:'Тестовая заметка',done:false}]));localStorage.setItem('wd_favorite_sites_v1',JSON.stringify([{name:'Example',url:'https://example.com',x:.4,y:.7}]));localStorage.setItem('wd_fav_five_slots_layout_v1','1');""")
+              page.add_init_script("""(()=>{const at=Date.now();localStorage.setItem('wd_work','1');localStorage.setItem('wd_tasks',JSON.stringify([{text:'Тестовая заметка',done:false}]));localStorage.setItem('wd_favorite_sites_v1',JSON.stringify([{name:'Example',url:'https://example.com',x:.4,y:.7}]));localStorage.setItem('wd_fav_five_slots_layout_v1','1');localStorage.setItem('wd_weather',JSON.stringify({t:2,d:'Облачно',c:3,s:'',w:3,at,location:'59.9343,30.3141'}));localStorage.setItem('wd_jam2_38',JSON.stringify({level:4,hint:'Местами затруднения',at}));localStorage.setItem('wd_fx_rates_v1',JSON.stringify({usd:82.8,eur:89.9,at}));localStorage.setItem('wd_khl',JSON.stringify({at,rows:[{id:123,a:'СКА',b:'ЦСКА',day:'сегодня',label:'18:30'}]}));localStorage.setItem('wd_one',JSON.stringify({at,rows:[{href:'https://www.onefc.com/events/one-123/',a:'A',b:'B',day:'сегодня',label:'18:30'}]}))})()""")
               page.goto('http://127.0.0.1:8765/index.html',wait_until='domcontentloaded')
-              page.wait_for_timeout(1800)
-              print('BUILD',page.locator('#hmpgBuildVersion').text_content())
+              page.wait_for_timeout(1400)
               failures=[]
-              coords=lambda:page.evaluate("""()=>Object.fromEntries(['clock','date','browserSearch','pk','bj','dm','uno','cal','pageTimer'].map(id=>[id,document.getElementById(id).getAttribute('style')]))""")
+              coords=lambda:page.evaluate("""()=>Object.fromEntries(['clock','date','browserSearch','pk','bj','dm','uno','cal','pageTimer'].map(id=>[id,[document.getElementById(id).style.left,document.getElementById(id).style.top]]))""")
               baseline=coords()
-              for w,h in [(1920,1080),(384,1080),(320,720),(390,844),(812,375),(1280,720),(1920,1080)]:
+              print('BUILD',page.locator('#hmpgBuildVersion').text_content())
+              for w,h in [(1920,1080),(1536,864),(1280,720),(1024,768),(900,540),(384,1080),(320,720),(390,844),(812,375),(1920,1080)]:
                   page.set_viewport_size({'width':w,'height':h})
-                  page.wait_for_timeout(350)
-                  report=page.evaluate("""()=>{let d=document.getElementById('compactDashboard'),compact=document.body.classList.contains('compact-hmpg');let nodes=[...d.querySelectorAll('.compact-group > *')].filter(x=>x.getClientRects().length&&getComputedStyle(x).display!=='none'&&x.getBoundingClientRect().height>0);let bounds=nodes.map(n=>{let r=n.getBoundingClientRect();return {id:n.id||n.className,x:r.x,y:r.y,w:r.width,h:r.height}});let overlaps=[];for(let i=0;i<bounds.length;i++)for(let j=i+1;j<bounds.length;j++){let a=bounds[i],b=bounds[j];if(Math.min(a.x+a.w,b.x+b.w)-Math.max(a.x,b.x)>1&&Math.min(a.y+a.h,b.y+b.h)-Math.max(a.y,b.y)>1)overlaps.push([a.id,b.id])}return {compact,overlaps,overflow:d.scrollWidth>d.clientWidth+1,visible:bounds.map(r=>r.id),scroll:d.scrollHeight,client:d.clientHeight}}""")
+                  page.mouse.move(0,0)
+                  page.wait_for_timeout(300)
+                  report=page.evaluate("""()=>{let d=document.getElementById('compactDashboard'),mode=viewportMode();const rect=n=>{const r=n.getBoundingClientRect();return {id:n.id||n.className,x:r.x,y:r.y,w:r.width,h:r.height}};let nodes=[...d.querySelectorAll('.compact-group > *')].filter(x=>x.getClientRects().length&&getComputedStyle(x).display!=='none'&&x.getBoundingClientRect().height>0);let bounds=nodes.map(rect);let overlaps=[];for(let i=0;i<bounds.length;i++)for(let j=i+1;j<bounds.length;j++){let a=bounds[i],b=bounds[j];if(Math.min(a.x+a.w,b.x+b.w)-Math.max(a.x,b.x)>1&&Math.min(a.y+a.h,b.y+b.h)-Math.max(a.y,b.y)>1)overlaps.push([a.id,b.id])}const $=id=>document.getElementById(id);return {mode,overlaps,overflow:d.scrollWidth>d.clientWidth+1,visible:bounds.map(r=>r.id),scroll:d.scrollHeight,client:d.clientHeight,games:['pk','bj','dm','uno'].map(id=>rect($(id))),floor:rect(document.querySelector('.floor')),clock:rect($('clock')),cal:rect($('cal')),timer:rect($('pageTimer')),searchOpacity:getComputedStyle($('browserSearch')).opacity,sportOpacity:getComputedStyle($('one').querySelector('.one-tab')).opacity,notes:document.querySelector('.task-hot').getClientRects().length>0}}""")
                   print(w,h,json.dumps(report,ensure_ascii=False))
-                  if report['compact']!=(w<900 or h<540) or report['overlaps'] or (report['compact'] and report['overflow']): failures.append((w,h,report))
+                  expected='mini' if w<900 or h<540 else 'fitted' if w<1600 or h<720 else 'desktop'
+                  if report['mode']!=expected or report['overlaps'] or (expected!='desktop' and report['overflow']): failures.append((w,h,'layout',report))
+                  if expected!='desktop':
+                      if len([g for g in report['games'] if g['w']>0 and g['x']>=0 and g['x']+g['w']<=w+1])!=4: failures.append((w,h,'missing games'))
+                      if report['floor']['y']+report['floor']['h']>min(g['y'] for g in report['games'])+1: failures.append((w,h,'work below games'))
+                      if abs(report['clock']['x']+report['clock']['w']/2-w/2)>3: failures.append((w,h,'clock not centered'))
+                      if report['cal']['x']>60 or report['cal']['y']>70: failures.append((w,h,'calendar not top-left'))
+                      if expected=='mini' and report['notes']: failures.append((w,h,'notes visible'))
+                      if float(report['searchOpacity'])>.05 or float(report['sportOpacity'])>.05: failures.append((w,h,'search or sport visible at rest'))
+                      page.locator('.menu-tab').click()
+                      page.wait_for_timeout(100)
+                      menu=page.evaluate("""()=>{const d=document.querySelector('.dock'),r=d.getBoundingClientRect();return {x:r.x,right:r.right,width:d.clientWidth,scroll:d.scrollWidth,controls:[...document.querySelectorAll('#dockScroll > div')].filter(e=>e.getClientRects().length).map(e=>{let b=e.getBoundingClientRect();return [b.left,b.right]})}}""")
+                      print('MENU',w,h,json.dumps(menu))
+                      if menu['x']<-.5 or menu['right']>w+.5 or menu['scroll']>menu['width']+2 or any(x<0 or y>w for x,y in menu['controls']): failures.append((w,h,'menu overflow'))
+                      page.screenshot(path=f'qa-shots/menu-{w}x{h}.png',animations='disabled')
+                      page.keyboard.press('Escape')
+                      page.mouse.move(0,0)
+                      page.wait_for_timeout(350)
                   page.screenshot(path=f'qa-shots/{w}x{h}.png',animations='disabled')
-              if coords()!=baseline: failures.append('desktop coordinates changed after round trip')
+              if coords()!=baseline: failures.append(('desktop coordinates changed',baseline,coords()))
               page.set_viewport_size({'width':384,'height':1080})
               for game in ['pk','bj','dm','uno']:
-                  page.locator('#'+game+' .'+game+'-tab').click()
+                  page.locator('#'+game+' .'+game+'-tab').click(timeout=5000)
                   panel=page.locator('#'+game+'Panel')
                   assert 'show' in (panel.get_attribute('class') or ''),game
                   page.screenshot(path=f'qa-shots/game-{game}.png',animations='disabled')
                   panel.locator('.compact-game-close').click()
                   assert 'show' not in (panel.get_attribute('class') or ''),game
+              touch=browser.new_page(viewport={'width':390,'height':844},has_touch=True,is_mobile=True)
+              touch.route('**/*',lambda r:r.continue_() if r.request.url.startswith('http://127.0.0.1:8765/') else r.abort())
+              touch.goto('http://127.0.0.1:8765/index.html',wait_until='domcontentloaded')
+              touch.locator('.compact-search .compact-touch-reveal').tap(timeout=5000)
+              assert touch.locator('#browserSearchInput').is_visible()
+              touch.screenshot(path='qa-shots/touch-390x844.png',animations='disabled')
               print('PAGE ERRORS',errors)
               print('FAILURES',failures)
               browser.close()
