@@ -4457,7 +4457,7 @@ body.theme5-active .fog{display:none!important}
         <button class="ghost" id="soundBtn" type="button" aria-expanded="false">звуки</button>
         <div class="widgets-panel" id="soundPanel" style="display:none;position:absolute;top:100%;left:50%;transform:translateX(-50%);background:rgba(20,20,20,.85);border:1px solid rgba(255,255,255,.15);border-radius:8px;padding:10px;min-width:220px;z-index:100">
           <div class="check-ctl switch"><label for="soundOn">звуки</label><input id="soundOn" type="checkbox" checked /></div>
-          <div class="check-ctl switch"><label for="gameSoundOn">звуки игр</label><input id="gameSoundOn" type="checkbox" checked /></div><div class="fade-ctl"><label for="soundVolume">громкость</label><div class="fade-row"><input id="soundVolume" type="range" min="0" max="100" value="85"/><span id="soundVolumeVal">85%</span></div></div>
+          <div id="soundStatus" hidden style="font-size:11px;white-space:normal;max-width:240px;opacity:.8;margin:6px 0" role="status"></div><div class="check-ctl switch"><label for="gameSoundOn">звуки игр</label><input id="gameSoundOn" type="checkbox" checked /></div><div class="fade-ctl"><label for="soundVolume">громкость</label><div class="fade-row"><input id="soundVolume" type="range" min="0" max="100" value="85"/><span id="soundVolumeVal">85%</span></div></div>
           <div class="sound-preview-row"><span>начало работы</span><button type="button" class="ghost" data-sound-preview="start" aria-label="Прослушать: начало работы">▷</button></div>
           <div class="sound-preview-row"><span>начало обеда</span><button type="button" class="ghost" data-sound-preview="brk0" aria-label="Прослушать: начало обеда">▷</button></div>
           <div class="sound-preview-row"><span>конец обеда</span><button type="button" class="ghost" data-sound-preview="brk1" aria-label="Прослушать: конец обеда">▷</button></div>
@@ -4967,60 +4967,86 @@ body.theme5-active .fog{display:none!important}
     const soundLevel = () => Number(soundVolume.value)/100;
     audio.volume = soundLevel();
     const queue = [];
-    let active = null, priming = false, unlocked = false;
-    function drainAudio() {
-      if (!soundOn.checked || active || priming || !queue.length) return;
-      const item = queue[0];
-      active = item;
-      audio.src = item.url;
-      audio.volume = soundLevel();
-      audio.play().then(() => {
-        if (active !== item) return;
-        unlocked = true;
-        queue.shift();
-        item.started = true;
-        if (item.onStart) item.onStart();
-      }).catch(() => { if (active === item) active = null; unlocked = false; });
+    let active = null, priming = false, unlocked = false, retryAt = 0, generation = 0;
+    // A real audio track with zero samples: permission check without an audible bell.
+    const silentPrime = (() => {
+      const n=4000, buf=new ArrayBuffer(44+n*2), v=new DataView(buf);
+      const str=(o,s)=>{for(let i=0;i<s.length;i++)v.setUint8(o+i,s.charCodeAt(i));};
+      str(0,"RIFF");v.setUint32(4,36+n*2,true);str(8,"WAVE");str(12,"fmt ");
+      v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);
+      v.setUint32(24,16000,true);v.setUint32(28,32000,true);v.setUint16(32,2,true);
+      v.setUint16(34,16,true);str(36,"data");v.setUint32(40,n*2,true);
+      return URL.createObjectURL(new Blob([buf],{type:"audio/wav"}));
+    })();
+    function audioStatus(state) {
+      const button=document.getElementById("soundBtn"), hint=document.getElementById("soundStatus");
+      const text=state==="ready"?"Звук разрешён":state==="blocked"?"Браузер заблокировал звук. Нажмите на страницу или разрешите автовоспроизведение в настройках сайта.":state==="off"?"Звук выключен":"Проверка разрешения на звук";
+      button.title=text; hint.textContent=text; hint.hidden=state==="ready"||state==="off";
     }
-    audio.addEventListener("ended", () => { active = null; drainAudio(); });
-    function unlockAudio() {
-      if (!soundOn.checked || active || priming) return;
-      if (queue.length) { drainAudio(); return; }
-      if (unlocked) return;
-      priming = true;
-      audio.src = up;
-      audio.volume = 0.001;
+    function failedAudio() {
+      unlocked=false;retryAt=Date.now()+5000;audioStatus("blocked");
+    }
+    function drainAudio(force=false) {
+      if (!soundOn.checked || active || priming || !queue.length || (!force&&Date.now()<retryAt)) return;
+      const item=queue[0], token=++generation;
+      active=item;
+      audio.src=item.url;audio.volume=soundLevel();
       audio.play().then(() => {
-        audio.pause(); audio.currentTime = 0; unlocked = true;
-      }).catch(() => { unlocked = false; }).finally(() => {
-        audio.volume = soundLevel(); priming = false; drainAudio();
+        if (token!==generation||active!==item) return;
+        unlocked=true;retryAt=0;audioStatus("ready");
+        const i=queue.indexOf(item);if(i>=0)queue.splice(i,1);
+        item.started=true;
+        if(item.onStart)item.onStart();
+      }).catch(() => {
+        if(token!==generation||active!==item)return;
+        active=null;failedAudio();
       });
     }
-    for (const event of ["pointerdown","click","keydown","touchend"])
-      document.addEventListener(event, unlockAudio, {passive:true});
-    window.addEventListener("focus", () => { drainAudio(); tick(); });
-    document.addEventListener("visibilitychange", () => {
-      if (!document.hidden) { drainAudio(); tick(); }
+    audio.addEventListener("ended", () => {
+      if(priming||!active||!active.started)return;
+      active=null;drainAudio(true);
     });
-    window.addEventListener("pageshow", () => { drainAudio(); tick(); });
+    function unlockAudio(force=false) {
+      if (!soundOn.checked || active || priming) return;
+      if (queue.length) { drainAudio(force); return; }
+      if (unlocked || (!force&&Date.now()<retryAt)) return;
+      priming=true;const token=++generation;
+      audio.src=silentPrime;audio.volume=soundLevel();
+      audio.play().then(() => {
+        if(token!==generation)return;
+        audio.pause();audio.currentTime=0;unlocked=true;retryAt=0;audioStatus("ready");
+      }).catch(() => {if(token===generation)failedAudio();}).finally(() => {
+        if(token!==generation)return;
+        priming=false;audio.volume=soundLevel();drainAudio();
+      });
+    }
+    function retryAudio() {if(queue.length)drainAudio();else if(!unlocked)unlockAudio();}
+    for (const event of ["pointerdown","click","keydown","touchend"])
+      document.addEventListener(event, () => unlockAudio(true), {passive:true});
+    window.addEventListener("focus", () => { unlockAudio(true); tick(); });
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden) { unlockAudio(true); tick(); }
+    });
+    window.addEventListener("pageshow", () => { unlockAudio(true); tick(); });
     window.hmpgSound = {
       play(id,url,onStart) {
-        if (!soundOn.checked || active?.id === id || queue.some(item => item.id === id)) return;
-        queue.push({id,url,onStart,started:false}); drainAudio();
+        if (!soundOn.checked) return;
+        if(active?.id===id||queue.some(item=>item.id===id)){drainAudio();return;}
+        queue.push({id,url,onStart,started:false});drainAudio();
       },
       stop(id) {
-        for (let i=queue.length-1;i>=0;i--) if(queue[i].id===id) queue.splice(i,1);
-        if(active?.id===id){active=null;audio.pause();drainAudio();}
+        for(let i=queue.length-1;i>=0;i--)if(queue[i].id===id)queue.splice(i,1);
+        if(active?.id===id){generation++;active=null;audio.pause();drainAudio(true);}
       },
-      retry: drainAudio,
-      unlock: unlockAudio
+      retry: retryAudio,
+      unlock: () => unlockAudio(true)
     };
     function syncSound() {
       document.getElementById("soundVolumeVal").textContent = soundVolume.value + "%";
       audio.volume = soundLevel();
       try { localStorage.setItem("wd_sound_on",soundOn.checked?"1":"0"); localStorage.setItem("wd_sound_volume",soundVolume.value); } catch (_) {}
-      if (!soundOn.checked) { queue.length=0; active=null; audio.pause(); stopGameSounds(); }
-      else unlockAudio();
+      if (!soundOn.checked) { generation++; queue.length=0; active=null; priming=false; unlocked=false; retryAt=0; audio.pause(); audioStatus("off"); stopGameSounds(); }
+      else unlockAudio(true);
     }
     soundOn.addEventListener("change",syncSound);
     soundVolume.addEventListener("input",syncSound);
@@ -5053,6 +5079,7 @@ body.theme5-active .fog{display:none!important}
       }
     }
     function tick() {
+      retryAudio();
       const now = new Date();
       setTextIfChanged(hhEl, pad(now.getHours()));
       setTextIfChanged(mmEl, pad(now.getMinutes()));
@@ -6328,6 +6355,7 @@ body.theme5-active .fog{display:none!important}
       window.refreshOne = scheduleWidgetRefresh(load, 60 * 1000);
     })();
 
+    audioStatus(soundOn.checked?"checking":"off");
     tick();
     setInterval(tick, 1000);
     document.addEventListener('visibilitychange',()=>{if(!document.hidden)tick();});
@@ -9981,6 +10009,6 @@ start.onclick=()=>{unlock();silence();if(end){remaining=Math.max(0,end-Date.now(
 .sound-preview-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:4px 0;border-top:1px solid #ffffff20;white-space:nowrap}.sound-preview-row button{min-width:28px}.sound-ctl #soundPanel .fade-ctl{width:100%;margin:8px 0}
 #hmpgBuildVersion{position:fixed;left:50%;bottom:calc(4px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:3;color:var(--ink,#fff);opacity:.38;font:10px/1.2 system-ui,sans-serif;font-variant-numeric:tabular-nums;letter-spacing:.04em;white-space:nowrap;pointer-events:none;user-select:none;text-shadow:0 1px 3px #000}
 </style>
-<div id="hmpgBuildVersion" aria-label="Версия HMPG 2026.12.04.17">v2026.12.04.17</div>
+<div id="hmpgBuildVersion" aria-label="Версия HMPG 2026.12.04.18">v2026.12.04.18</div>
 </body>
 </html>
