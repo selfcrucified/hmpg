@@ -1431,6 +1431,7 @@
       color: #ffd24a !important;
     }
     .uav[hidden] { display: none; }
+    body:not(.preview-on) .uav[data-status="stale"] { color: #aaa !important; }
     .uav svg { width: 36px; height: 36px; display: block; stroke: currentColor; fill: none; stroke-width: 1.5; opacity: var(--ui-opacity); filter: drop-shadow(0 0 10px rgba(0,0,0,.6)); }
     .uav-panel {
       position: absolute;
@@ -5417,7 +5418,7 @@ body.theme5-active .fog{display:none!important}
         $("jamN").textContent = "4";
         $("jamText").textContent = "Местами затруднения";
         $("uav").hidden = false;
-        $("uavPanel").textContent = "14:20: Угроза атаки БПЛА";
+        $("uavPanel").textContent = "ДЕМО: Угроза атаки БПЛА";
         $("fxUsd").textContent = "$ 92.4";
         $("fxEur").textContent = "€ 100.1";
         $("khl").hidden = false;
