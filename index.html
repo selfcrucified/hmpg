@@ -674,6 +674,15 @@
       --hmpg-casino-npc-avatar-mobile-max-width: 72px;
       --hmpg-casino-npc-speech-radius: 8px;
       --hmpg-casino-npc-speech-shadow: 0 2px 6px #0006;
+      /* Start page / widget design tokens. */
+      --hmpg-ui-panel-radius: 16px;
+      --hmpg-ui-panel-filter: blur(18px) saturate(1.2);
+      --hmpg-ui-panel-padding: 12px 14px;
+      --hmpg-ui-icon-size: 36px;
+      --hmpg-ui-icon-stroke: 1.5;
+      --hmpg-ui-icon-shadow: drop-shadow(0 0 10px rgba(0,0,0,.6));
+      --hmpg-ui-field-line: rgba(255,255,255,.28);
+      --hmpg-ui-popup-transition: .2s ease;
     }
     * { box-sizing: border-box; }
     html, body {
@@ -1062,11 +1071,11 @@
     .menu-tab.on svg { opacity: .75; }
     .menu-tab:hover { opacity: 1; }
     .dock, .khl-panel, .one-panel, .wx-panel, .task-panel, .uav-panel, .rgb-panel, .cal-panel, #timerPanel, .cal-note, .region-panel, .gh-panel, .font-menu, .theme-menu, .jam-panel, .anim-panel, .bj-panel, .pk-panel {
-      background: rgba(18, 20, 22, .62) !important;
-      border: 1px solid rgba(255,255,255,.38) !important;
-      border-radius: 16px !important;
-      backdrop-filter: blur(18px) saturate(1.2) !important;
-      -webkit-backdrop-filter: blur(18px) saturate(1.2) !important;
+      background: var(--panel) !important;
+      border: 1px solid var(--panel-line) !important;
+      border-radius: var(--hmpg-ui-panel-radius) !important;
+      backdrop-filter: var(--hmpg-ui-panel-filter) !important;
+      -webkit-backdrop-filter: var(--hmpg-ui-panel-filter) !important;
       box-shadow: none;
       color: var(--text, #fff);
       font-family: "Oswald", sans-serif;
@@ -1151,7 +1160,7 @@
       appearance: none;
       background: transparent;
       border: 0;
-      border-bottom: 1px solid rgba(255,255,255,.28);
+      border-bottom: 1px solid var(--hmpg-ui-field-line);
       color: var(--ink);
       font-size: 18px;
       font-weight: 300;
@@ -1245,7 +1254,7 @@
       top: 100%;
       transform: translateX(-50%);
       width: 220px;
-      padding: 12px 14px;
+      padding: var(--hmpg-ui-panel-padding);
       opacity: 0;
       pointer-events: none;
       z-index: 8;
@@ -1262,7 +1271,7 @@
       appearance: none;
       background: transparent;
       border: 0;
-      border-bottom: 1px solid rgba(255,255,255,.28);
+      border-bottom: 1px solid var(--hmpg-ui-field-line);
       color: #fff;
       font-size: 13px;
       padding: 6px 2px;
@@ -1304,7 +1313,7 @@
       appearance: none;
       background: transparent;
       border: 0;
-      border-bottom: 1px solid rgba(255,255,255,.28);
+      border-bottom: 1px solid var(--hmpg-ui-field-line);
       color: #fff;
       font-size: 13px;
       padding: 6px 2px;
@@ -1383,7 +1392,7 @@
       width: 100%;
       background: transparent;
       border: 0;
-      border-bottom: 1px solid rgba(255,255,255,.28);
+      border-bottom: 1px solid var(--hmpg-ui-field-line);
       color: #fff;
       font: inherit;
       font-size: 13px;
@@ -1402,7 +1411,7 @@
     }
     .task-panel {
       margin-bottom: 14px;
-      padding: 12px 14px;
+      padding: var(--hmpg-ui-panel-padding);
       opacity: 0;
       pointer-events: none;
       transition: opacity .25s ease;
@@ -1413,7 +1422,7 @@
       width: 100%;
       background: transparent;
       border: 0;
-      border-bottom: 1px solid rgba(255,255,255,.28);
+      border-bottom: 1px solid var(--hmpg-ui-field-line);
       color: var(--ink);
       font-family: inherit;
       font-weight: 100;
@@ -1455,14 +1464,14 @@
     }
     .uav[hidden] { display: none; }
     body:not(.preview-on) .uav[data-status="stale"] { color: #aaa !important; }
-    .uav svg { width: 36px; height: 36px; display: block; stroke: currentColor; fill: none; stroke-width: 1.5; opacity: var(--ui-opacity); filter: drop-shadow(0 0 10px rgba(0,0,0,.6)); }
+    .uav svg { width: var(--hmpg-ui-icon-size); height: var(--hmpg-ui-icon-size); display: block; stroke: currentColor; fill: none; stroke-width: var(--hmpg-ui-icon-stroke); opacity: var(--ui-opacity); filter: var(--hmpg-ui-icon-shadow); }
     .uav-panel {
       position: absolute;
       left: 50%;
       top: 44px;
       transform: translateX(-50%);
       width: 260px;
-      padding: 12px 14px;
+      padding: var(--hmpg-ui-panel-padding);
       color: var(--text, #fff);
       font-size: 14px;
       letter-spacing: 0.04em;
@@ -1501,16 +1510,16 @@
     .cal-panel, .cal-note { z-index: 41; }
     .wx-wrap:hover, .jam:hover, .uav:hover { z-index: 30; }
     .cal.holiday { color: #ff7a7a; }
-    .cal svg { width: 36px; height: 36px; display: block; stroke: currentColor; fill: none; stroke-width: 1.5; opacity: var(--ui-opacity); filter: drop-shadow(0 0 10px rgba(0,0,0,.6)); }
+    .cal svg { width: var(--hmpg-ui-icon-size); height: var(--hmpg-ui-icon-size); display: block; stroke: currentColor; fill: none; stroke-width: var(--hmpg-ui-icon-stroke); opacity: var(--ui-opacity); filter: var(--hmpg-ui-icon-shadow); }
     .cal-panel, .cal-note {
       position: absolute;
       right: 0;
       top: 44px;
-      padding: 12px 14px;
+      padding: var(--hmpg-ui-panel-padding);
       color: var(--text, #fff);
       opacity: 0;
       pointer-events: none;
-      transition: opacity .2s ease;
+      transition: opacity var(--hmpg-ui-popup-transition);
     }
     .cal-panel { width: 340px; }
     .cal-panel::before, .cal-note::before, .jam-panel::before, .wx-panel::before, .uav-panel::before { content: ""; position: absolute; left: 0; right: 0; top: -16px; height: 16px; }
@@ -1550,7 +1559,7 @@
       width: 100%;
       background: transparent;
       border: 0;
-      border-bottom: 1px solid rgba(255,255,255,.28);
+      border-bottom: 1px solid var(--hmpg-ui-field-line);
       color: var(--ink);
       font-family: inherit;
       font-weight: 100;
@@ -1590,7 +1599,7 @@
     .jam.mid { color: #ffd24a; }
     .jam.bad { color: #ff7a7a; }
     .jam[hidden] { display: none; }
-    .jam svg { width: 22px; height: 36px; display: block; stroke: currentColor; fill: none; stroke-width: 1.5; filter: drop-shadow(0 0 10px rgba(0,0,0,.6)); opacity: var(--ui-opacity); }
+    .jam svg { width: 22px; height: var(--hmpg-ui-icon-size); display: block; stroke: currentColor; fill: none; stroke-width: var(--hmpg-ui-icon-stroke); filter: var(--hmpg-ui-icon-shadow); opacity: var(--ui-opacity); }
     .jam .lamp { fill: currentColor; stroke: none; opacity: .18; }
     .jam.good .lamp.g, .jam.mid .lamp.y, .jam.bad .lamp.r { opacity: 1; }
     .jam .n { font-size: 28px; letter-spacing: 0.04em; line-height: 1; text-shadow: 0 0 12px rgba(0,0,0,.65), 0 0 24px rgba(0,0,0,.45); opacity: var(--ui-opacity); }
@@ -1599,15 +1608,14 @@
       left: 0;
       top: calc(100% + 8px);
       width: 220px;
-      padding: 12px 14px;
+      padding: var(--hmpg-ui-panel-padding);
       color: var(--text, #fff) !important;
-      color: var(--text, #fff);
       font-size: 14px;
       line-height: 1.4;
       letter-spacing: 0.02em;
       opacity: 0;
       pointer-events: none;
-      transition: opacity .2s ease;
+      transition: opacity var(--hmpg-ui-popup-transition);
     }
     .jam-panel::before { content: ""; position: absolute; left: 0; right: 0; top: -10px; height: 10px; }
     .jam:hover .jam-panel { opacity: 1; pointer-events: auto; }
@@ -1617,7 +1625,7 @@
       left: 0;
       top: calc(100% + 8px);
       width: 280px;
-      padding: 12px 14px 10px;
+      padding: var(--hmpg-ui-panel-padding) 10px;
       color: var(--text, #fff);
       font-size: 14px;
       line-height: 1.4;
@@ -1627,7 +1635,7 @@
       opacity: 0;
       pointer-events: none;
       transform: translateY(-6px);
-      transition: opacity .2s ease, transform .2s ease;
+      transition: opacity var(--hmpg-ui-popup-transition), transform var(--hmpg-ui-popup-transition);
     }
     .weather:hover ~ .wx-panel,
     .wx-wrap:hover .wx-panel,
@@ -1656,7 +1664,7 @@
       opacity: .8;
     }
     .weather .w-row { display: flex; align-items: center; gap: 10px; }
-    .weather svg#wIcon, .weather #wIcon svg { width: 36px; height: 36px; stroke: var(--text, #fff); fill: none; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+    .weather svg#wIcon, .weather #wIcon svg { width: var(--hmpg-ui-icon-size); height: var(--hmpg-ui-icon-size); stroke: var(--text, #fff); fill: none; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
     .weather .w-temp { font-size: 28px; letter-spacing: 0.04em; }
     .weather .w-alert { font-size: clamp(11px, 0.95vw, 14px); letter-spacing: 0.08em; text-transform: uppercase; opacity: .8; }
     .weather .w-desc { font-size: clamp(11px, 0.95vw, 14px); letter-spacing: 0.08em; text-transform: uppercase; opacity: .8; }
@@ -1675,7 +1683,7 @@
       top: 50%;
       width: 360px;
       max-height: calc(100vh - 48px);
-      padding: 12px 14px 10px;
+      padding: var(--hmpg-ui-panel-padding) 10px;
       color: var(--text, #fff);
       font-size: 14px;
       opacity: 0;
@@ -1980,7 +1988,7 @@
       width: max-content;
       max-width: min(920px, calc(100vw - 48px));
       max-height: calc(100vh - 48px);
-      padding: 12px 14px 10px;
+      padding: var(--hmpg-ui-panel-padding) 10px;
       opacity: 0;
       visibility: hidden;
       pointer-events: none;
@@ -9874,16 +9882,16 @@ $('unoHand').onclick=e=>{let b=e.target.closest('[data-card]');if(b&&turn===0&&!
 #dmPanel #dmFelt .dm-seat.turn:not(.dm-flash-play):not(.dm-flash-pass):not(.dm-flash-win) .dm-avatar,
 #unoPanel .unoSeat.active img {animation:none!important;filter:var(--hmpg-casino-turn-avatar-glow)!important;}
 :is(#pkFelt,#bjFelt,#dmFelt,#unoFelt).human-turn:not(.flash-win):not(.flash-lose):not(.flash-push):not(.flash-bj){box-shadow:var(--hmpg-casino-turn-table-glow)!important;}
-</style><style>.page-timer{position:relative;width:36px;height:36px;z-index:4;color:var(--text,#fff)}.page-timer:hover,.page-timer:focus-within{z-index:42}.page-timer>button{opacity:var(--ui-opacity);border:0;background:none;padding:0;color:inherit;cursor:pointer}.page-timer svg{width:36px;height:36px;stroke:currentColor;fill:none;stroke-width:1.5;filter:drop-shadow(0 0 10px #0009)}#timerPanel{position:absolute;right:0;top:44px;width:220px;padding:12px 14px;color:var(--text,#fff);text-align:center;z-index:41;font-size:14px;line-height:1.4;letter-spacing:.02em;box-sizing:border-box}
+</style><style>.page-timer{position:relative;width:var(--hmpg-ui-icon-size);height:var(--hmpg-ui-icon-size);z-index:4;color:var(--text,#fff)}.page-timer:hover,.page-timer:focus-within{z-index:42}.page-timer>button{opacity:var(--ui-opacity);border:0;background:none;padding:0;color:inherit;cursor:pointer}.page-timer svg{width:var(--hmpg-ui-icon-size);height:var(--hmpg-ui-icon-size);stroke:currentColor;fill:none;stroke-width:var(--hmpg-ui-icon-stroke);filter:var(--hmpg-ui-icon-shadow)}#timerPanel{position:absolute;right:0;top:44px;width:220px;padding:var(--hmpg-ui-panel-padding);color:var(--text,#fff);text-align:center;z-index:41;font-size:14px;line-height:1.4;letter-spacing:.02em;box-sizing:border-box}
 #timerPanel[hidden],#timerBadge[hidden]{display:none!important}
 .timer-head{letter-spacing:.12em;text-transform:uppercase;font-size:16px;margin-bottom:10px}
 .timer-fields{display:flex;align-items:center;justify-content:center;gap:6px}
-#timerPanel input{width:46px;color:inherit;background:transparent;border:0;border-bottom:1px solid rgba(255,255,255,.28);font:inherit;text-align:center;outline:none;padding:4px 0;box-sizing:border-box}
+#timerPanel input{width:46px;color:inherit;background:transparent;border:0;border-bottom:1px solid var(--hmpg-ui-field-line);font:inherit;text-align:center;outline:none;padding:4px 0;box-sizing:border-box}
 #timerPanel button{color:inherit;background:transparent;border:0;font:inherit;letter-spacing:.08em;text-transform:uppercase;cursor:pointer;padding:5px 8px}
 #timerPanel button:hover{color:#fff;text-shadow:0 0 10px #fff}
 #timerReadout{font-size:28px;text-align:center;margin:8px 0;font-variant-numeric:tabular-nums}
 .timer-actions{display:flex;justify-content:center;gap:8px;border-top:1px solid rgba(255,255,255,.18);padding-top:5px}
-#timerOpen{position:relative;display:block;width:36px;height:36px;overflow:visible}
+#timerOpen{position:relative;display:block;width:var(--hmpg-ui-icon-size);height:var(--hmpg-ui-icon-size);overflow:visible}
 #timerBadge{position:absolute;top:100%;left:50%;transform:translateX(-50%);white-space:nowrap;font-family:Oswald,sans-serif;font-size:12px;line-height:14px;font-variant-numeric:tabular-nums;letter-spacing:.02em;text-shadow:0 0 5px #000,0 0 10px #000;pointer-events:none}
 body.drag-on #timerPanel{display:none!important}body.no-timer .page-timer{display:none}</style><script>(()=>{const $=id=>document.getElementById(id), sw=$('timerOn'), panel=$('timerPanel'), start=$('timerStart'), root=$('pageTimer'), badge=$('timerBadge');let end=0,remaining=300000,shown=false,closeTimer=0;
 function silence(){window.hmpgSound.stop('countdown')}
@@ -9920,6 +9928,6 @@ start.onclick=()=>{unlock();silence();if(end){remaining=Math.max(0,end-Date.now(
 .sound-preview-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:4px 0;border-top:1px solid #ffffff20;white-space:nowrap}.sound-preview-row button{min-width:28px}.sound-ctl #soundPanel .fade-ctl{width:100%;margin:8px 0}
 #hmpgBuildVersion{position:fixed;left:50%;bottom:calc(4px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:3;color:var(--ink,#fff);opacity:.38;font:10px/1.2 system-ui,sans-serif;font-variant-numeric:tabular-nums;letter-spacing:.04em;white-space:nowrap;pointer-events:none;user-select:none;text-shadow:0 1px 3px #000}
 </style>
-<div id="hmpgBuildVersion" aria-label="Версия HMPG 2026.12.04.5">v2026.12.04.5</div>
+<div id="hmpgBuildVersion" aria-label="Версия HMPG 2026.12.04.6">v2026.12.04.6</div>
 </body>
 </html>
