@@ -1,0 +1,95 @@
+name: HMPG browser baseline
+on:
+  push:
+    branches: ['qa/performance-2026-12-04-37']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, webkit]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --no-package-lock playwright@1.56.1
+      - run: npx playwright install --with-deps ${{ matrix.engine }}
+      - name: Test browser
+        env:
+          ENGINE: ${{ matrix.engine }}
+        run: |
+          node <<'NODE'
+          const {chromium,webkit}=require('playwright');
+          const fs=require('fs'),http=require('http'),path=require('path');
+          const root=process.cwd(), mime={'.html':'text/html; charset=utf-8','.js':'text/javascript','.css':'text/css','.webp':'image/webp','.png':'image/png','.svg':'image/svg+xml','.woff2':'font/woff2','.woff':'font/woff','.ttf':'font/ttf'};
+          const server=http.createServer((req,res)=>{const p=path.resolve(root,'.'+decodeURIComponent(new URL(req.url,'http://localhost').pathname));if(!p.startsWith(root+path.sep)&&p!==root){res.writeHead(403);return res.end()}const f=p===root?path.join(root,'index.html'):p;fs.readFile(f,(e,b)=>{if(e){res.writeHead(404);return res.end()}res.writeHead(200,{'Content-Type':mime[path.extname(f)]||'application/octet-stream'});res.end(b)})});
+          (async()=>{
+            await new Promise(r=>server.listen(0,'127.0.0.1',r));
+            const origin='http://127.0.0.1:'+server.address().port;
+            const engine=process.env.ENGINE,browser=await ({chromium,webkit}[engine]).launch();
+            const report={engine,network:'external requests aborted; real feeds not tested',themes:[],viewports:[],games:[],errors:[],failed:[],externalRequests:0,localMissing:[]};
+            try{
+              const context=await browser.newContext({viewport:{width:1920,height:1080}});
+              await context.route('**/*',r=>{if(r.request().url().startsWith(origin))return r.continue();report.externalRequests++;return r.abort()});
+              const page=await context.newPage();
+              page.on('pageerror',e=>report.errors.push(e.message));
+              page.on('console',m=>{if(m.type()==='error'&&m.text().includes('Animation layer failed'))report.errors.push(m.text())});
+              page.on('response',r=>{if(r.url().startsWith(origin)&&r.status()>=400)report.localMissing.push(r.url().slice(origin.length))});
+              await page.goto(origin,{waitUntil:'load'});await page.waitForTimeout(1600);
+              const check=(name,ok,details)=>{if(!ok)report.failed.push({name,details})};
+              const cdp=engine==='chromium'?await context.newCDPSession(page):null;
+              if(cdp)await cdp.send('Performance.enable');
+              const metrics=async()=>cdp?Object.fromEntries((await cdp.send('Performance.getMetrics')).metrics.map(m=>[m.name,m.value])):{};
+              for(const n of [1,2,3,4,5,6,1,4,5,6]){
+                await page.locator('[data-theme="theme'+n+'"]').evaluate(el=>el.click());
+                await page.waitForTimeout(250);
+                const a=await metrics(),start=Date.now();
+                await page.waitForTimeout(1000);
+                const b=await metrics(),wall=(Date.now()-start)/1000;
+                const state=await page.evaluate(()=>({classes:[...document.body.classList],nodes:document.getElementsByTagName('*').length,canvases:[...document.querySelectorAll('canvas')].map(c=>({id:c.id,w:c.width,h:c.height})),clock:document.querySelector('#clock')?.innerText}));
+                const bytes=state.canvases.reduce((s,c)=>s+c.w*c.h*4,0);
+                const selected=n===1?!state.classes.some(c=>/^theme[2-6]-active$/.test(c)):state.classes.includes('theme'+n+'-active');
+                check('theme '+n,selected,state.classes);
+                report.themes.push({theme:n,selected,nodes:state.nodes,canvasEstimatedRGBABytes:bytes,allocated:state.canvases.filter(c=>c.w>1&&c.h>1),taskMsPerSecond:cdp?Math.round((b.TaskDuration-a.TaskDuration)*1000/wall):null,scriptMsPerSecond:cdp?Math.round((b.ScriptDuration-a.ScriptDuration)*1000/wall):null,jsHeapBytes:cdp?b.JSHeapUsedSize:null});
+              }
+              for(const [w,h] of [[1920,1080],[1600,900],[1536,864],[1280,720],[1024,600],[800,500],[390,844],[844,390],[1920,1080]]){
+                await page.setViewportSize({width:w,height:h});await page.waitForTimeout(350);
+                const state=await page.evaluate(()=>{const rect=id=>{const el=document.getElementById(id),r=el.getBoundingClientRect(),s=getComputedStyle(el);let opacity=1,p=el;while(p){opacity*=Number(getComputedStyle(p).opacity);p=p.parentElement}return{x:Math.round(r.x),y:Math.round(r.y),w:Math.round(r.width),h:Math.round(r.height),visible:r.width>0&&r.height>0&&s.display!=='none'&&s.visibility!=='hidden',opacity}};return{mode:document.body.classList.contains('mini-hmpg')?'mini':document.body.classList.contains('compact-hmpg')?'compact':'desktop',clock:rect('clock'),games:Object.fromEntries(['pk','bj','dm','uno'].map(id=>[id,rect(id)])),viewport:[innerWidth,innerHeight],scrollWidth:document.documentElement.scrollWidth}});
+                check('clock visible '+w+'x'+h,state.clock.visible,state.clock);
+                check('all game launchers exist '+w+'x'+h,Object.values(state.games).every(r=>r.visible),state.games);
+                report.viewports.push({w,h,...state});
+              }
+              for(const [w,h] of [[1920,1080],[800,500]]){
+                await page.setViewportSize({width:w,height:h});await page.waitForTimeout(350);
+                for(const [id,deal,actions] of [['pk','pkNew',['pkCall','pkFold']],['bj','bjDeal',['bjHit','bjStand']],['dm','dmNext',['dmPass']],['uno','unoNext',['unoDraw','unoPass']]]){
+                  try{
+                    const tab=page.locator('#'+id+' .'+id+'-tab');
+                    await tab.click({timeout:2500});
+                    const panel=page.locator('#'+id+'Panel');
+                    await panel.waitFor({state:'visible',timeout:2000});
+                    const exclusive=await page.evaluate(id=>['pk','bj','dm','uno'].filter(k=>window.hmpgPanels.isOpen(k)).join(',')===id,id);
+                    const bounds=await panel.boundingBox();
+                    const newRound=page.locator('#'+deal);let dealt=false,action=null;
+                    if(await newRound.isVisible()&&await newRound.isEnabled()){await newRound.click({timeout:2000});dealt=true;await page.waitForTimeout(700)}
+                    for(const a of actions){const el=page.locator('#'+a);if(await el.isVisible()&&await el.isEnabled()){await el.click({timeout:2000});action=a;break}}
+                    report.games.push({id,w,h,exclusive,dealt,action,bounds});
+                    check('exclusive '+id+' '+w,exclusive);
+                    await page.keyboard.press('Escape');
+                  }catch(e){report.games.push({id,w,h,error:e.message.split('\n')[0]});report.failed.push({name:'game '+id+' '+w,error:e.message.split('\n')[0]});await page.keyboard.press('Escape')}
+                }
+              }
+              await context.close();
+            }finally{await browser.close();server.close();console.log('HMPG_REPORT '+JSON.stringify(report));fs.writeFileSync('hmpg-'+engine+'.json',JSON.stringify(report,null,2));if(report.errors.length||report.failed.length)process.exitCode=1;}
+          })().catch(e=>{console.error(e);server.close();process.exitCode=1});
+          NODE
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: hmpg-${{ matrix.engine }}
+          path: hmpg-${{ matrix.engine }}.json
