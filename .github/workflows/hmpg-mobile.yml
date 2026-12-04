@@ -28,7 +28,22 @@ jobs:
           const {chromium,webkit,devices}=require('playwright'),fs=require('fs'),http=require('http'),path=require('path');
           const root=process.cwd(),mime={'.html':'text/html; charset=utf-8','.webp':'image/webp','.png':'image/png','.svg':'image/svg+xml','.woff2':'font/woff2','.woff':'font/woff','.ttf':'font/ttf'};
           const server=http.createServer((req,res)=>{const p=path.resolve(root,'.'+decodeURIComponent(new URL(req.url,'http://localhost').pathname));if(p!==root&&!p.startsWith(root+path.sep)){res.writeHead(403);return res.end()}const f=p===root?path.join(root,'index.html'):p;fs.readFile(f,(e,b)=>{if(e){res.writeHead(404);return res.end()}res.writeHead(200,{'Content-Type':mime[path.extname(f)]||'application/octet-stream'});res.end(b)})});
-          const report={engine:process.env.ENGINE,errors:[],failed:[],cases:[]};
+          const report={engine:process.env.ENGINE,errors:[],failed:[],cases:[],domino:[]};
+          const source=fs.readFileSync('index.html','utf8');
+          const marker="root.addEventListener('click',e=>e.stopPropagation());\nrender();\n})();";
+          if(source.split(marker).length!==2)throw Error('domino fixture marker');
+          const seam=`window.__qaDomino=(count)=>{
+            clearTimeout(timer);Object.keys(dmFx).forEach(k=>delete dmFx[k]);
+            round++;done=false;busy=false;turn=0;opening=null;selected=null;hovered=null;chain=[];layout=[];bazaar=[];
+            const used=new Set(),stack=[0],vertices=[];
+            while(stack.length){const a=stack.at(-1);let b=0;for(;b<=6;b++)if(!used.has(Math.min(a,b)*7+Math.max(a,b)))break;
+             if(b>6)vertices.push(stack.pop());else{used.add(Math.min(a,b)*7+Math.max(a,b));stack.push(b);}}
+            const tiles=vertices.slice(1).map((b,i)=>({a:vertices[i],b,id:Math.min(vertices[i],b)*7+Math.max(vertices[i],b)}));
+            for(const t of tiles.slice(0,count)){const p=candidates(t).find(p=>p.side==='right');if(!p)throw Error('fixture chain '+chain.length);layout.push({...p,id:t.id});chain.push({id:t.id,a:p.a,b:p.b});}
+            hands=[tiles.slice(count,count+7),[],[],[]];selected=hands[0][0]||null;hovered=selected;dmBoardKey=null;open();render();
+            return {count:chain.length,legal:selected?candidates(selected).length:0};
+          };`;
+          const fixtureSource=source.replace(marker,seam+'\n'+marker);
           (async()=>{await new Promise(r=>server.listen(0,'127.0.0.1',r));const origin='http://127.0.0.1:'+server.address().port,browser=await ({chromium,webkit}[process.env.ENGINE]).launch();
           try{
             for(const [w,h,vh] of [[390,844,650],[375,667,520],[430,932,780],[844,390,320]]){
@@ -49,6 +64,28 @@ jobs:
                 await page.locator('#'+id+' .'+id+'-tab').evaluate(e=>e.click());await page.locator('#'+id+'Panel').waitFor({state:'visible',timeout:4000});await capture(id,'idle');
                 const btn=page.locator('#'+deal);if(await btn.isVisible()&&await btn.isEnabled()){await btn.click({timeout:4000});await page.waitForTimeout(350);await capture(id,'active');}
                 await page.locator('#'+id+'Panel .compact-game-close').click({timeout:4000});await page.locator('#'+id+'Panel').waitFor({state:'hidden',timeout:4000});
+              }
+              await context.close();
+            }
+            for(const [w,h] of [[1920,1080],[800,500],[390,650]]){
+              const context=await browser.newContext({viewport:{width:w,height:h}});
+              await context.route('**/*',r=>r.request().url().startsWith(origin)?r.continue():r.abort());
+              const page=await context.newPage();page.on('pageerror',e=>report.errors.push(e.message));
+              await page.route(origin+'/?domino-fixture',r=>r.fulfill({contentType:'text/html; charset=utf-8',body:fixtureSource}));
+              await page.goto(origin+'/?domino-fixture',{waitUntil:'domcontentloaded'});
+              for(const n of [7,14,18,21,27,28]){
+                const fixture=await page.evaluate(n=>window.__qaDomino(n),n);await page.waitForTimeout(350);
+                const state=await page.evaluate(()=>{
+                  const b=document.querySelector('#dmChain'),br=b.getBoundingClientRect(),tiles=[...b.querySelectorAll('.dm-tile')],targets=[...b.querySelectorAll('.dm-target')],rects=[...tiles,...targets].map(e=>e.getBoundingClientRect());
+                  const inside=rects.every(r=>r.width>0&&r.height>0&&r.left>=br.left-1&&r.right<=br.right+1&&r.top>=br.top-1&&r.bottom<=br.bottom+1);
+                  let overlap=0;for(let i=0;i<rects.length;i++)for(let j=i+1;j<rects.length;j++){const a=rects[i],b=rects[j];if(Math.min(a.right,b.right)-Math.max(a.left,b.left)>1&&Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)>1)overlap++;}
+                  const reachable=targets.every(e=>{const r=e.getBoundingClientRect();return e.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))});
+                  const rs=tiles.map(e=>e.getBoundingClientRect()),width=Math.max(...rs.map(r=>r.right))-Math.min(...rs.map(r=>r.left)),height=Math.max(...rs.map(r=>r.bottom))-Math.min(...rs.map(r=>r.top));
+                  return {tiles:tiles.length,targets:targets.length,inside,overlap,reachable,width,height,boardWidth:br.width,boardHeight:br.height};
+                });
+                const item={w,h,n,...fixture,...state};report.domino.push(item);if(!state.inside||state.overlap||!state.reachable||state.tiles!==n||state.targets!==fixture.legal)report.failed.push(item);
+                console.log('DOMINO_CASE '+JSON.stringify(item));
+                if(n===18)await page.screenshot({path:'mobile-'+process.env.ENGINE+'-'+w+'-domino-chain.png'});
               }
               await context.close();
             }
