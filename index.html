@@ -4777,38 +4777,38 @@ body.theme5-active .fog{display:none!important}
       const day = days[d.getDay()];
       return `${day[0].toUpperCase()}${day.slice(1)}, ${d.getDate()} ${months[d.getMonth()]}`;
     }
-    function wavUrl(notes) {
-      const rate = 22050;
-      const samples = [];
-      notes.forEach((n, i) => {
-        const start = Math.floor(i * 0.18 * rate);
-        const len = Math.floor(0.42 * rate);
-        for (let s = 0; s < len; s++) {
-          const env = Math.sin(Math.PI * s / len);
-          const v = Math.sin(2 * Math.PI * n * s / rate) * env * 0.55;
-          samples[start + s] = (samples[start + s] || 0) + v;
+    // Original bell / mallet sound set, rendered locally as stereo PCM.
+    function wavUrl(notes, timbre="glass") {
+      const rate=32000, duration=Math.max(...notes.map(n=>n[0]))+1.9;
+      const n=Math.ceil(duration*rate), left=new Float32Array(n), right=new Float32Array(n);
+      const partials=timbre==="wood"?[[1,1,.32],[3.99,.24,.095],[9.02,.06,.045]]:timbre==="bell"?[[1,1,.62],[2.01,.27,.31],[2.76,.16,.22],[4.08,.08,.13]]:[[1,1,.48],[2.002,.23,.24],[3.01,.09,.12],[4.17,.035,.07]];
+      for(const [at,f,amp=1,pan=0] of notes){
+        const offset=Math.round(at*rate), l=Math.sqrt((1-pan)/2), r=Math.sqrt((1+pan)/2);
+        for(let k=0;k<Math.min(n-offset,rate*1.65);k++){
+          const t=k/rate, attack=1-Math.exp(-t/.006), tail=Math.min(1,(1.65-t)/.12);
+          let x=0;for(const [ratio,gain,decay] of partials)x+=gain*Math.exp(-t/decay)*Math.sin(2*Math.PI*f*ratio*t);
+          x*=amp*attack*tail;left[offset+k]+=x*l;right[offset+k]+=x*r;
         }
-      });
-      const n = samples.length;
-      const data = n * 2;
-      const buf = new ArrayBuffer(44 + data);
-      const v = new DataView(buf);
-      const str = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
-      str(0, "RIFF"); v.setUint32(4, 36 + data, true); str(8, "WAVE");
-      str(12, "fmt "); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
-      v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
-      str(36, "data"); v.setUint32(40, data, true);
-      for (let i = 0; i < n; i++) {
-        const x = Math.max(-1, Math.min(1, samples[i] || 0));
-        v.setInt16(44 + i * 2, x * 0x7fff, true);
       }
-      return URL.createObjectURL(new Blob([buf], { type: "audio/wav" }));
+      for(const [delay,gain] of [[.071,.11],[.119,.075],[.193,.045]]){
+        const d=Math.round(delay*rate);for(let k=n-1;k>=d;k--){const l=left[k-d],r=right[k-d];left[k]+=r*gain;right[k]+=l*gain;}
+      }
+      let peak=.001;for(let k=0;k<n;k++)peak=Math.max(peak,Math.abs(left[k]),Math.abs(right[k]));
+      const buf=new ArrayBuffer(44+n*4),v=new DataView(buf),str=(o,s)=>{for(let k=0;k<s.length;k++)v.setUint8(o+k,s.charCodeAt(k))};
+      str(0,"RIFF");v.setUint32(4,36+n*4,true);str(8,"WAVE");str(12,"fmt ");v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,2,true);v.setUint32(24,rate,true);v.setUint32(28,rate*4,true);v.setUint16(32,4,true);v.setUint16(34,16,true);str(36,"data");v.setUint32(40,n*4,true);
+      for(let k=0;k<n;k++){v.setInt16(44+k*4,Math.round(left[k]/peak*24500),true);v.setInt16(46+k*4,Math.round(right[k]/peak*24500),true);}
+      return URL.createObjectURL(new Blob([buf],{type:"audio/wav"}));
     }
-    const up = wavUrl([392, 494, 587]);
-    const down = wavUrl([587, 494, 392]);
-    const soon = wavUrl([494, 494, 659]);
-    // One reusable media element for every alert (including the countdown).
-    const sounds = {start:up,soon:soon,end:down,brk0:down,brk1:up};
+    const sounds={
+      start:wavUrl([[0,523.25,.8,-.3],[.16,659.25,.75,.2],[.34,783.99,1,.3],[.34,1046.5,.23,-.2]]),
+      brk0:wavUrl([[0,440,.9,-.25],[.19,329.63,.75,.25],[.36,261.63,.7,0]],"wood"),
+      brk1:wavUrl([[0,587.33,.8,-.25],[.22,880,1,.25]],"bell"),
+      soon:wavUrl([[0,659.25,.75,-.2],[.26,587.33,.6,.2]],"wood"),
+      end:wavUrl([[0,783.99,.7,.3],[.19,659.25,.7,-.2],[.38,523.25,1,0],[.38,329.63,.35,-.3]]),
+      countdown:wavUrl(Array.from({length:4},(_,k)=>[[k*1.05,880,1,-.2],[k*1.05+.19,1174.66,.85,.2]]).flat(),"bell")
+    };
+    const up=sounds.start;
+    window.hmpgCountdownSound=sounds.countdown;
     const audio = new Audio(up);
     audio.preload = "auto";
     const soundOn = document.getElementById("soundOn"), soundVolume = document.getElementById("soundVolume");
@@ -9794,11 +9794,7 @@ $('unoHand').onclick=e=>{let b=e.target.closest('[data-card]');if(b&&turn===0&&!
 body.drag-on #timerPanel{display:none!important}body.no-timer .page-timer{display:none}</style><script>(()=>{const $=id=>document.getElementById(id), sw=$('timerOn'), panel=$('timerPanel'), start=$('timerStart'), root=$('pageTimer'), badge=$('timerBadge');let end=0,remaining=300000,shown=false,closeTimer=0;
 function silence(){window.hmpgSound.stop('countdown')}
 function unlock(){window.hmpgSound.unlock()}
-let alarmUrl;
-function ring(){
- if(!alarmUrl){const rate=22050,n=Math.ceil(rate*3.5),buf=new ArrayBuffer(44+n*2),v=new DataView(buf);const str=(o,s)=>{for(let i=0;i<s.length;i++)v.setUint8(o+i,s.charCodeAt(i))};str(0,'RIFF');v.setUint32(4,36+n*2,true);str(8,'WAVE');str(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,rate,true);v.setUint32(28,rate*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);str(36,'data');v.setUint32(40,n*2,true);for(let j=0;j<4;j++)for(let k=0;k<3;k++){const at=Math.round((j*.95+k*.18)*rate);for(let i=0;i<rate*.14&&at+i<n;i++){const t=i/rate,env=Math.max(0,Math.min(1,t/.008,(.13-t)/.04));v.setInt16(44+2*(at+i),Math.round(Math.sin(2*Math.PI*2200*t)*env*.22*32767),true)}}alarmUrl=URL.createObjectURL(new Blob([buf],{type:'audio/wav'}))}
- window.hmpgSound.play('countdown',alarmUrl);
-}
+function ring(){window.hmpgSound.play('countdown',window.hmpgCountdownSound);}
 window.hmpgPreviewTimer=()=>{window.hmpgSound.stop('countdown');ring()};
 function sync(){document.body.classList.toggle('no-timer',!sw.checked);try{localStorage.setItem('wd_timer',sw.checked?'1':'0')}catch(_){}if(!sw.checked)panel.hidden=true}try{sw.checked=localStorage.getItem('wd_timer')!=='0'}catch(_){}sw.addEventListener('change',sync);sync();
 function open(){clearTimeout(closeTimer);if(!sw.checked||document.body.classList.contains('drag-on'))return;panel.hidden=false;panel.style.left='auto';panel.style.right='0';panel.style.top='56px';let r=panel.getBoundingClientRect();if(r.left<8){panel.style.right='auto';panel.style.left='0'}r=panel.getBoundingClientRect();if(r.right>innerWidth-8){panel.style.right='auto';panel.style.left=(r.left-root.getBoundingClientRect().left+innerWidth-8-r.right)+'px'}if(r.bottom>innerHeight-8)panel.style.top=(-panel.offsetHeight-8)+'px'}
