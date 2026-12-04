@@ -7079,6 +7079,37 @@ body.theme5-active .fog{display:none!important}
         el.className = "casino-msg" + (cls ? " " + cls : "");
       }
       function living() { return pkPlayers.filter((p) => !p.fold && p.stack + p.bet > 0); }
+      const pokerSeatNodes=new WeakMap();
+      function syncPokerSeat(root,p,i,state){
+        let node=root.children[i];
+        if(!node||pokerSeatNodes.get(node)?.player!==p){
+          const template=document.createElement("template");
+          template.innerHTML='<div class="pk-seat">'+(p.you?'<span class="avatar-spacer" aria-hidden="true"></span>':'<div class="npc-name"></div><img class="avatar" alt="">')+'<div class="who"></div><div class="mini"></div>'+(p.you?'<div class="pk-combo"></div><div class="meta"></div>':'<div class="meta npc-meta"></div>')+'</div>';
+          node=template.content.firstElementChild;
+          pokerSeatNodes.set(node,{player:p,glow:0,who:node.querySelector(".who"),mini:node.querySelector(".mini"),name:node.querySelector(".npc-name"),avatar:node.querySelector("img"),combo:node.querySelector(".pk-combo"),meta:node.querySelector(".meta"),speech:null});
+          if(root.children[i])root.children[i].replaceWith(node);else root.append(node);
+        }
+        const view=pokerSeatNodes.get(node);
+        if(view.glow!==state.glow&&state.glow&&node.classList.contains("pulse")){
+          node.classList.remove("pulse","pulse-check","pulse-raise","pulse-fold","pulse-call","pulse-deal");
+          void node.offsetWidth;
+        }
+        view.glow=state.glow;
+        if(node.className!==state.cls)node.className=state.cls;
+        const left=state.pos.x+"%",top=state.pos.y+"%";
+        if(node.style.left!==left)node.style.left=left;
+        if(node.style.top!==top)node.style.top=top;
+        if(view.name)setTextIfChanged(view.name,p.name);
+        if(view.avatar){if(view.avatar.getAttribute("src")!==state.avatar)view.avatar.setAttribute("src",state.avatar);if(view.avatar.alt!==p.name)view.avatar.alt=p.name;}
+        if(state.line){
+          if(!view.speech){view.speech=document.createElement("div");view.speech.className="speech npc-win-speech";node.prepend(view.speech);}
+          setTextIfChanged(view.speech,state.line);
+        }else if(view.speech){view.speech.remove();view.speech=null;}
+        if(view.who.className!==state.who) view.who.className=state.who;
+        if(view.combo)setTextIfChanged(view.combo,state.combo);
+        setTextIfChanged(view.meta,state.meta);
+        syncCardRow(view.mini,state.cards);
+      }
       function pkPaint() {
         const board = document.getElementById("pkBoard");
         // Five fixed board slots prevent the community cards from recentering
@@ -7092,14 +7123,15 @@ body.theme5-active .fog{display:none!important}
         }));
         const n = pkPlayers.length;
         const spots = seatSpots(n);
-        document.getElementById("pkSeats").innerHTML = pkPlayers.map((p, i) => {
+        const seatRoot=document.getElementById("pkSeats");
+        pkPlayers.forEach((p,i)=>{
           const show = p.you || pkStreet === "show";
           const cards = p.cards.map((c, k) => {
             const key = (p.you ? "y" : "p" + i) + k + (show ? c.r + c.s : "x");
             const fresh = !pkSeen.has(key);
             pkSeen.add(key);
-            return cardHTML(show ? c : null, !show).replace('class="card', `class="card${fresh ? " in d" + (k + 1) : ""}`);
-          }).join("");
+            return {key,fresh,html:cardHTML(show ? c : null,!show).replace('class="card',`class="card${fresh ? " in d" + (k+1) : ""}`)};
+          });
           const tag = p.you ? "" : p.name; const blind = (!p.act && !p.fold && pkStreet === "pre") ? (i === pkSbIdx ? "SB" : i === pkBbIdx ? "BB" : "") : "";
           const winCls = pkStreet === "show" && p.hand
             ? (pkPlayers.filter(x => x.hand).every(x => cmpHand(p.hand, x.hand) >= 0) ? " win" : " lose")
@@ -7107,9 +7139,7 @@ body.theme5-active .fog{display:none!important}
           const avaImgs = { wolf: window.__hmpgSharedPortraits[0], cobra: window.__hmpgSharedPortraits[1], shark: window.__hmpgSharedPortraits[2], hawk: window.__hmpgSharedPortraits[3], nitro: window.__hmpgSharedPortraits[4] };
           const nameMap = { "Волк": "wolf", "Кобра": "cobra", "Акула": "shark", "Орёл": "hawk", "Пантера": "nitro" };
           const avaName = nameMap[p.name] || "wolf";
-          const line = p.line ? `<div class="speech npc-win-speech">${p.line}</div>` : "";
-          const ava = p.you ? `<span class="avatar-spacer" aria-hidden="true"></span>` : `<img class="avatar" src="${avaImgs[avaName]}" alt="${p.name}" />`;
-          const st = p.fold ? "фолд" : (p.act || ""); const blindSt = blind; const sep = p.you ? "" : ((st || blindSt) ? " · " : "");
+          const st=p.fold?"фолд":(p.act||"");
           const combo = p.you && p.cards.length
             ? (pkBoard.length >= 3 ? describePokerHand(currentHand(p)) : preflopCombo(p.cards))
             : "";
@@ -7128,11 +7158,9 @@ body.theme5-active .fog{display:none!important}
           const glowClass = !p.you && glowKind
             ? ` pulse pulse-${glowKind}`
             : "";
-          const npcName = !p.you ? `<div class="npc-name">${tag}</div>` : "";
-          const npcMeta = !p.you ? `<div class="meta npc-meta">${p.stack} · ${st || blindSt || "—"}</div>` : "";
-          const userMeta = p.you ? `<div class="meta">${p.stack}${p.bet ? " · " + p.bet : ""}</div>` : "";
-          return `<div class="pk-seat${p.you ? " you" : ""}${p.fold ? " fold" : ""}${glowClass}${isActiveNpc ? " turn-thinking" : ""}" style="left:${pos.x}%;top:${pos.y}%">${line}${npcName}${ava}<div class="who${winCls}">${p.you ? tag : ""}</div><div class="mini">${cards}</div>${p.you ? `<div class="pk-combo">${combo}</div>` : ""}${npcMeta}${userMeta}</div>`;
-        }).join("");
+          syncPokerSeat(seatRoot,p,i,{cards,pos,avatar:avaImgs[avaName],line:p.line||"",who:"who"+winCls,combo,glow:actionGlowLive?p._actionGlowUntil:0,cls:"pk-seat"+(p.you?" you":"")+(p.fold?" fold":"")+glowClass+(isActiveNpc?" turn-thinking":""),meta:p.you?String(p.stack)+(p.bet?" · "+p.bet:""):p.stack+" · "+(st||blind||"—")});
+        });
+        while(seatRoot.children.length>n)seatRoot.lastElementChild.remove();
         pkPlayers.forEach(p => { p._glowPending = false; });
         document.getElementById("pkPot").textContent = pkPot;
         document.getElementById("pkBots").textContent = n;
@@ -9786,7 +9814,8 @@ function candidates(t){
  }
  return out;
 }
-function board(){const el=$('dmChain');const t=selected||hovered;const opts=t&&!done&&!busy&&turn===0&&playable(0).some(v=>v.id===t.id)?candidates(t):[];const reserve=chain.length?[...new Set(ends())].flatMap(v=>[...candidates({a:v,b:v}),...candidates({a:v,b:(v+1)%7})]):[];const cells=[...layout,...reserve,...opts].flatMap(p=>p.cells);if(!cells.length){el.innerHTML='';dmAnimSeen.delete('table');return}const xs=cells.map(c=>c[0]),ys=cells.map(c=>c[1]),minX=Math.min(...xs),maxX=Math.max(...xs),minY=Math.min(...ys),maxY=Math.max(...ys);const u=Math.max(1,Math.min(29,(el.clientWidth-8)/(maxX-minX+1),(el.clientHeight-8)/(maxY-minY+1)));const ox=(el.clientWidth-(maxX-minX+1)*u)/2-minX*u,oy=(el.clientHeight-(maxY-minY+1)*u)/2-minY*u;function style(p){const [a,b]=p.cells;return `left:${ox+(a[0]+b[0]+1)*u/2-u+1}px;top:${oy+(a[1]+b[1]+1)*u/2-u/2+1}px;width:${2*u-2}px;height:${u-2}px;transform:rotate(${Math.round(Math.atan2(b[1]-a[1],b[0]-a[0])*2/Math.PI)*90}deg)`}el.innerHTML=layout.map(p=>tile(p).replace('data-id=',`style="${style(p)}" data-id=`)).join('')+opts.map((p,i)=>`<button class="dm-target" style="${style(p)}" data-target="${i}" aria-label="Положить кость"></button>`).join('');animateBones(el,'table','table');el.querySelectorAll('.dm-target').forEach(b=>b.onclick=()=>place(0,t,opts[+b.dataset.target].side,opts[+b.dataset.target]));}
+let dmBoardKey=null;
+function board(){const el=$('dmChain');const t=selected||hovered;const active=t&&!done&&!busy&&turn===0&&playable(0).some(v=>v.id===t.id);const key=JSON.stringify([round,el.clientWidth,el.clientHeight,layout.map(p=>[p.id,p.a,p.b,p.cells]),active?t.id:null]);if(key===dmBoardKey)return;dmBoardKey=key;const opts=active?candidates(t):[];const reserve=chain.length?[...new Set(ends())].flatMap(v=>[...candidates({a:v,b:v}),...candidates({a:v,b:(v+1)%7})]):[];const cells=[...layout,...reserve,...opts].flatMap(p=>p.cells);if(!cells.length){el.innerHTML='';dmAnimSeen.delete('table');return}const xs=cells.map(c=>c[0]),ys=cells.map(c=>c[1]),minX=Math.min(...xs),maxX=Math.max(...xs),minY=Math.min(...ys),maxY=Math.max(...ys);const u=Math.max(1,Math.min(29,(el.clientWidth-8)/(maxX-minX+1),(el.clientHeight-8)/(maxY-minY+1)));const ox=(el.clientWidth-(maxX-minX+1)*u)/2-minX*u,oy=(el.clientHeight-(maxY-minY+1)*u)/2-minY*u;function style(p){const [a,b]=p.cells;return `left:${ox+(a[0]+b[0]+1)*u/2-u+1}px;top:${oy+(a[1]+b[1]+1)*u/2-u/2+1}px;width:${2*u-2}px;height:${u-2}px;transform:rotate(${Math.round(Math.atan2(b[1]-a[1],b[0]-a[0])*2/Math.PI)*90}deg)`}el.innerHTML=layout.map(p=>tile(p).replace('data-id=',`style="${style(p)}" data-id=`)).join('')+opts.map((p,i)=>`<button class="dm-target" style="${style(p)}" data-target="${i}" aria-label="Положить кость"></button>`).join('');animateBones(el,'table','table');el.querySelectorAll('.dm-target').forEach(b=>b.onclick=()=>place(0,t,opts[+b.dataset.target].side,opts[+b.dataset.target]));}
 new ResizeObserver(board).observe($('dmChain'));
 function render(){
  $("dmFelt").classList.toggle("human-turn", !done && turn===0 && !busy);
@@ -10006,7 +10035,21 @@ body.drag-on:not(.no-uno) #uno > .uno-tab,body.grid-visible .uno-tab,body.grid-a
 </style><section id="unoPanel" role="dialog" aria-label="Уно"><div id="unoFelt"><div id="unoMark">UNO<svg id="unoDirection" viewBox="0 0 300 300" aria-hidden="true"><g id="unoDirectionRing" fill="currentColor"><path d="M 15.081 126.210 A 137 137 0 0 1 263.578 73.391 L 273.527 66.680 L 273.101 128.294 L 233.733 93.522 L 243.681 86.811 A 113 113 0 0 0 38.717 130.378 Z"/><path d="M 15.081 126.210 A 137 137 0 0 1 263.578 73.391 L 273.527 66.680 L 273.101 128.294 L 233.733 93.522 L 243.681 86.811 A 113 113 0 0 0 38.717 130.378 Z" transform="rotate(180 150 150)"/></g></svg></div><button id="unoClose">×</button><div id="unoSeats"></div><div class="unoCenter"><button id="unoDeck" class="unoCard" style="--uc:#252525"><span>UNO</span></button><div id="unoDiscard"></div></div><div id="unoHand"></div><div id="unoColors" hidden></div></div><div id="unoStatus"></div><div id="unoScore"></div><div id="unoActions"><div><button id="unoMinus">− игрок</button><button id="unoPlus">+ игрок</button></div><div class="main"><button id="unoDraw">Взять</button><button id="unoPass">Пас</button><button id="unoCall">UNO!</button><button id="unoChallenge">Оспорить +4</button><button id="unoNext">Начать игру</button></div><div><button id="unoReset">Новая игра</button></div></div></section><script>(()=>{'use strict';const $=id=>document.getElementById(id),P=$('unoPanel'),root=$('uno'),colors=['r','y','g','b'],paint={r:'#b52c36',y:'#b88b19',g:'#28844b',b:'#2861a7',w:'#24262b'},names=['Ты','Волк','Кобра','Акула','Орёл','Пантера'];let count=4,seats=[],hands=[],scores=[],deck=[],pile=[],color='r',turn=0,dir=1,done=true,round=0,timer=null,drawn=null,called=false,pending=null,choice=null,serial=0,msg='Начни игру',speech={},seen=new Set(),lastTop=-1;const pick=a=>a[Math.floor(Math.random()*a.length)],shuffle=a=>{for(let i=a.length-1;i>0;i--){let j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};const next=(i,n=1)=>(i+dir*n+count*10)%count;function roster(){seats=['Ты',...shuffle(names.slice(1)).slice(0,count-1)];scores=Array(count).fill(0);hands=Array.from({length:count},()=>[])}roster();function makeDeck(){let a=[];for(const c of colors){a.push({c,v:'0',id:serial++});for(const v of ['1','2','3','4','5','6','7','8','9','S','R','+2'])for(let j=0;j<2;j++)a.push({c,v,id:serial++})}for(let j=0;j<4;j++)for(const v of ['W','+4'])a.push({c:'w',v,id:serial++});return shuffle(a)}function take(i,n=1){let a=[];while(n--){if(!deck.length&&pile.length>1){const t=pile.pop();deck=shuffle(pile);pile=[t]}if(!deck.length)break;let c=deck.pop();hands[i].push(c);a.push(c)}if(a.length)window.hmpgGameSound("card","unoPanel");return a}function legal(c){let t=pile.at(-1);return !!t&&(c.c==='w'||c.c===color||c.v===t.v)}function label(c){return ({S:'⊘',R:'↻',W:'◈'})[c.v]||c.v}const unoFaceCache=new Map();function unoFace(c){const cacheKey=c.c+":"+c.v;if(unoFaceCache.has(cacheKey))return unoFaceCache.get(cacheKey);const palette={r:'#ed1c24',y:'#ffcc00',g:'#159447',b:'#0069bd',w:'#171717'},ink=palette[c.c],v=c.v;let center='',corner=label(c);const rect=(x,y,col)=>`<rect x="${x}" y="${y}" width="24" height="34" rx="3" fill="${col}" stroke="white" stroke-width="2"/>`;if(v==='W'){center=`<defs><clipPath id="oval"><ellipse cx="50" cy="71" rx="35" ry="58" transform="rotate(26 50 71)"/></clipPath></defs><g clip-path="url(#oval)"><path fill="#ed1c24" d="M0 0H50V71H0Z"/><path fill="#0069bd" d="M50 0H100V71H50Z"/><path fill="#ffcc00" d="M0 71H50V142H0Z"/><path fill="#159447" d="M50 71H100V142H50Z"/></g>`;corner='◆'}else if(v==='+4'){center=rect(24,52,palette.r)+rect(48,43,palette.b)+rect(28,77,palette.y)+rect(52,68,palette.g)}else if(v==='+2'){center=rect(28,62,ink)+rect(47,46,ink)}else if(v==='R'){center=`<g fill="${ink}"><path d="M23 62h45V49l19 23-19 19V79H23z" transform="translate(0 -12)"/><path d="M23 62h45V49l19 23-19 19V79H23z" transform="rotate(180 50 71) translate(0 -12)"/></g>`}else if(v==='S'){center=`<g stroke="${ink}" stroke-width="9" fill="none"><circle cx="50" cy="71" r="24"/><path d="M33 88L67 54"/></g>`}else{center=`<text x="50" y="91" text-anchor="middle" font-family="Arial,sans-serif" font-weight="900" font-size="66" fill="${ink}" stroke="#111" stroke-width="1.5" paint-order="stroke">${v}</text>${v==='6'||v==='9'?`<path d="M34 98H66" stroke="${ink}" stroke-width="4"/>`:''}`}let svg=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 142"><rect width="100" height="142" rx="8" fill="#fff"/><rect x="4" y="4" width="92" height="134" rx="6" fill="${ink}"/>${v==='W'?'':`<ellipse cx="50" cy="71" rx="32" ry="57" transform="rotate(26 50 71)" fill="white"/>`}${center}<g fill="white" stroke="#222" stroke-width=".7" paint-order="stroke" font-family="Arial,sans-serif" font-weight="900" font-size="17"><text x="9" y="22">${corner}</text><text x="9" y="22" transform="rotate(180 50 71)">${corner}</text></g></svg>`;const uri='data:image/svg+xml,'+encodeURIComponent(svg).replace(/'/g,'%27');unoFaceCache.set(cacheKey,uri);return uri}function card(c,click=false,fresh=false){return `<${click?'button':'div'} class="unoCard ${click?'legal':''} ${fresh?'new':''}" style="--uc:${paint[c.c]};--face:url('${unoFace(c)}')" aria-label="${label(c)}" ${click?'data-card="'+c.id+'"':''}></${click?'button':'div'}>`}const lines={'Волк':['Не спешу','Теперь мой ход','Стая не сдаётся'],'Кобра':['Терпение','Как предсказуемо','Всё по плану'],'Акула':['Плывём дальше','Попробуй ответить','Моя очередь'],'Орёл':['Точный расчёт','Меняем направление','Ход просчитан'],'Пантера':['Не расслабляйся','Как интересно','Мягко, но точно']};function say(i,t){if(!i)return;let key=Date.now()+Math.random();speech[i]={t,key};setTimeout(()=>{if(speech[i]?.key===key){delete speech[i];render()}},1800)}let ringTarget=null,ringTimer=null;
 function syncUnoDirection(ccw){const arrow=$('unoDirection');if(ringTarget===ccw)return;const initial=ringTarget===null;ringTarget=ccw;clearTimeout(ringTimer);if(initial){arrow.classList.toggle('counterclockwise',ccw);return}arrow.classList.add('ringFade');ringTimer=setTimeout(()=>{arrow.classList.toggle('counterclockwise',ringTarget);arrow.classList.remove('ringFade')},100)}
 const unoMarkupCache=new WeakMap();function unoStaticHTML(el,html){if(unoMarkupCache.get(el)===html)return;el.innerHTML=html;unoMarkupCache.set(el,html)}
-function render(){$("unoFelt").classList.toggle("human-turn", !done&&turn===0);let live=!done&&turn===0&&!choice&&!pending;let top=pile.at(-1);$('unoDirection').style.color=top&&paint[color]?({r:'#ff4148',y:'#ffd740',g:'#42df75',b:'#459cff'}[color]||'#fff'):'#fff';$('unoStatus').textContent=msg;unoStaticHTML($('unoScore'),seats.map((n,i)=>'<span>'+n+' <strong>'+scores[i]+'</strong></span>').join('')+'<span>/ <strong>500</strong></span>');unoStaticHTML($('unoSeats'),seats.slice(1).map((n,j)=>{let i=j+1,pos=count===2?'top':count===3?['left','right'][j]:['left','top','right'][j];return `<div class="unoSeat ${pos} ${!done&&turn===i?'active':''}"><b>${n}</b><img src="${window.unoPortraits?.[n]||''}"><div class="unoBacks ${done?'revealed':''}" style="--reveal-count:${Math.max(1,hands[i].length)}">${done?hands[i].map(c=>card(c)).join(''):Array.from({length:Math.min(12,hands[i].length)},()=>'<span class="unoBack"></span>').join('')}</div>${speech[i]?`<div class="unoSpeech">${speech[i].t}</div>`:''}</div>`}).join(''));$('unoHand').innerHTML=hands[0].map(c=>card(c,live&&legal(c)&&(drawn===null||drawn===c.id),!seen.has(c.id))).join('');seen=new Set(hands[0].map(c=>c.id));if(top&&top.id!==lastTop){$('unoDiscard').innerHTML=card(top,false,true);lastTop=top.id}else if(!top){$('unoDiscard').innerHTML='';lastTop=-1}syncUnoDirection(dir!==1);$('unoDeck').disabled=!live||drawn!==null;$('unoDraw').hidden=done;$('unoDraw').disabled=!(pending&&turn===0)&&(!live||drawn!==null);$('unoDraw').textContent=pending&&turn===0?'Принять +4':'Взять';$('unoPass').hidden=done;$('unoPass').disabled=!live||drawn===null;$('unoCall').hidden=done;$('unoCall').disabled=!live||hands[0].length!==2||called;$('unoChallenge').hidden=!pending||turn!==0;$('unoChallenge').disabled=!pending;$('unoNext').hidden=!done;$('unoNext').textContent=scores.some(x=>x>=500)?'Новая партия':round?'Новый раунд':'Начать игру';$('unoMinus').hidden=$('unoPlus').hidden=$('unoReset').hidden=!done;$('unoMinus').disabled=count<=2;$('unoPlus').disabled=count>=4;$('unoColors').hidden=!choice;}
+const unoHandKeys=new WeakMap();
+function syncUnoHand(root,entries){
+ const wanted=new Set(entries.map(e=>e.id)),existing=new Map();
+ for(const node of [...root.children]){const key=unoHandKeys.get(node);if(!key||!wanted.has(key.id))node.remove();else existing.set(key.id,node);}
+ for(let i=0;i<entries.length;i++){
+  const e=entries[i];let node=existing.get(e.id);
+  if(!node||unoHandKeys.get(node).legal!==e.legal||e.fresh){
+   const template=document.createElement("template");template.innerHTML=e.html;
+   const next=template.content.firstElementChild;unoHandKeys.set(next,{id:e.id,legal:e.legal});
+   if(node)node.replaceWith(next);node=next;
+  }
+  if(root.children[i]!==node)root.insertBefore(node,root.children[i]||null);
+ }
+}
+function render(){$("unoFelt").classList.toggle("human-turn", !done&&turn===0);let live=!done&&turn===0&&!choice&&!pending;let top=pile.at(-1);$('unoDirection').style.color=top&&paint[color]?({r:'#ff4148',y:'#ffd740',g:'#42df75',b:'#459cff'}[color]||'#fff'):'#fff';$('unoStatus').textContent=msg;unoStaticHTML($('unoScore'),seats.map((n,i)=>'<span>'+n+' <strong>'+scores[i]+'</strong></span>').join('')+'<span>/ <strong>500</strong></span>');unoStaticHTML($('unoSeats'),seats.slice(1).map((n,j)=>{let i=j+1,pos=count===2?'top':count===3?['left','right'][j]:['left','top','right'][j];return `<div class="unoSeat ${pos} ${!done&&turn===i?'active':''}"><b>${n}</b><img src="${window.unoPortraits?.[n]||''}"><div class="unoBacks ${done?'revealed':''}" style="--reveal-count:${Math.max(1,hands[i].length)}">${done?hands[i].map(c=>card(c)).join(''):Array.from({length:Math.min(12,hands[i].length)},()=>'<span class="unoBack"></span>').join('')}</div>${speech[i]?`<div class="unoSpeech">${speech[i].t}</div>`:''}</div>`}).join(''));syncUnoHand($('unoHand'),hands[0].map(c=>{const playable=live&&legal(c)&&(drawn===null||drawn===c.id),fresh=!seen.has(c.id);return {id:c.id,legal:playable,fresh,html:card(c,playable,fresh)}}));seen=new Set(hands[0].map(c=>c.id));if(top&&top.id!==lastTop){$('unoDiscard').innerHTML=card(top,false,true);lastTop=top.id}else if(!top){$('unoDiscard').innerHTML='';lastTop=-1}syncUnoDirection(dir!==1);$('unoDeck').disabled=!live||drawn!==null;$('unoDraw').hidden=done;$('unoDraw').disabled=!(pending&&turn===0)&&(!live||drawn!==null);$('unoDraw').textContent=pending&&turn===0?'Принять +4':'Взять';$('unoPass').hidden=done;$('unoPass').disabled=!live||drawn===null;$('unoCall').hidden=done;$('unoCall').disabled=!live||hands[0].length!==2||called;$('unoChallenge').hidden=!pending||turn!==0;$('unoChallenge').disabled=!pending;$('unoNext').hidden=!done;$('unoNext').textContent=scores.some(x=>x>=500)?'Новая партия':round?'Новый раунд':'Начать игру';$('unoMinus').hidden=$('unoPlus').hidden=$('unoReset').hidden=!done;$('unoMinus').disabled=count<=2;$('unoPlus').disabled=count>=4;$('unoColors').hidden=!choice;}
 function finish(i,note=''){if(done)return;window.hmpgGameSound(i?"lose":"win","unoPanel");done=true;clearTimeout(timer);scores[i]+=hands.reduce((sum,h,j)=>sum+(j===i?0:h.reduce((a,c)=>a+(c.c==='w'?50:isNaN(+c.v)?20:+c.v),0)),0);msg=(note?note+' · ':'')+(i?seats[i]+' победил':'Ты победил')+(scores[i]>=500?' · ПАРТИЯ ОКОНЧЕНА':' · Раунд окончен');say(i,'Победа!');$('unoFelt').classList.add(i?'lose':'win');render()}
 function schedule(note=''){clearTimeout(timer);if(done)return;msg=(note?note+' · ':'')+(turn===0?(pending?'Оспорить +4 или принять штраф':'Твой ход'):seats[turn]+' · думает');render();if(turn!==0)timer=setTimeout(bot,500+Math.floor(Math.random()*1701))}function move(i,c,chosen){if(done||turn!==i||pending||!c||!legal(c)||!hands[i].includes(c)||(i===0&&drawn!==null&&drawn!==c.id)||(choice&&(choice.i!==i||choice.c!==c))||(c.c==='w'&&chosen&&!colors.includes(chosen)))return;let note='';let had=hands[i].some(x=>x!==c&&x.c===color);if(c.c==='w'&&!chosen){choice={i,c};msg='Выбери цвет';render();return}choice=null;hands[i].splice(hands[i].indexOf(c),1);pile.push(c);window.hmpgGameSound("card","unoPanel");color=c.c==='w'?chosen:c.c;drawn=null;if(hands[i].length===1){if(i===0&&!called){const n=take(i,2).length;note='Забыл UNO: +'+n}else say(i,'UNO!')}else if(Math.random()<.35)say(i,pick(lines[seats[i]]||['Ход сделан']));called=false;let target=next(i);if(c.v==='R'){dir=-dir;target=next(i,count===2?2:1);syncUnoDirection(dir!==1)}if(c.v==='S')target=next(i,2);if(c.v==='+2'){take(target,2);say(i,'Две карты!');target=next(target)}if(c.v==='+4'){pending={i,target,had,win:hands[i].length===0};turn=target;say(i,'Четыре карты!');schedule(note);return}if(!hands[i].length){finish(i,note);return}turn=target;schedule(note)}
 function resolve(challenge){if(done||!pending||turn!==pending.target)return;let p=pending;pending=null;let note;if(challenge&&p.had){const n=take(p.i,4).length;turn=p.target;note='Оспаривание успешно: '+seats[p.i]+' +'+n}else{const n=take(p.target,challenge?6:4).length;turn=next(p.target);note=(challenge?'Оспаривание не удалось: ':'Штраф принят: ')+seats[p.target]+' +'+n}if(p.win&&!hands[p.i].length){finish(p.i,note);return}schedule(note)}
@@ -10122,7 +10165,7 @@ start.onclick=()=>{unlock();silence();if(end){remaining=Math.max(0,end-Date.now(
 .sound-preview-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:4px 0;border-top:1px solid #ffffff20;white-space:nowrap}.sound-preview-row button{min-width:28px}.sound-ctl #soundPanel .fade-ctl{width:100%;margin:8px 0}
 #hmpgBuildVersion{position:fixed;left:50%;bottom:calc(4px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:3;color:var(--ink,#fff);opacity:.38;font:10px/1.2 system-ui,sans-serif;font-variant-numeric:tabular-nums;letter-spacing:.04em;white-space:nowrap;pointer-events:none;user-select:none;text-shadow:0 1px 3px #000}
 </style>
-<div id="hmpgBuildVersion" aria-label="Версия HMPG 2026.12.04.33">v2026.12.04.33</div>
+<div id="hmpgBuildVersion" aria-label="Версия HMPG 2026.12.04.34">v2026.12.04.34</div>
 <style id="compact-dashboard">
 #compactDashboard{display:none}
 body.compact-hmpg #compactDashboard{position:fixed;inset:0;z-index:4;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;gap:clamp(10px,2.5vh,22px);overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;padding:calc(42px + env(safe-area-inset-top,0px)) max(12px,env(safe-area-inset-right,0px)) calc(30px + env(safe-area-inset-bottom,0px)) max(12px,env(safe-area-inset-left,0px));scrollbar-width:thin}
