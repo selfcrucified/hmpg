@@ -1,0 +1,40 @@
+name: HMPG forest profile
+on:
+  push:
+    branches: ['qa/performance-2026-12-04-37']
+    paths: ['.github/workflows/hmpg-forest-profile.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  profile:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --no-package-lock playwright@1.56.1
+      - run: npx playwright install --with-deps chromium
+      - name: Compare isolated layers and lower-resolution soft effects
+        run: |
+          node <<'NODE'
+          const {chromium}=require('playwright'),fs=require('fs'),http=require('http'),path=require('path');
+          const root=process.cwd(),source=fs.readFileSync('index.html','utf8'),mime={'.webp':'image/webp','.png':'image/png','.svg':'image/svg+xml','.woff2':'font/woff2','.woff':'font/woff','.ttf':'font/ttf'};
+          const anchor='const j={enabled,draw,clear,resize,canvases,active:false,allocated:false,size:null};';
+          if(source.split(anchor).length!==2)throw Error('scheduler anchor');
+          const soft=source.replace('const dpr=forestAnimation.dpr(width,height);','const dpr=Math.min(1,forestAnimation.dpr(width,height)*.5);').replace('function resize(){w=innerWidth;h=innerHeight;const dpr=forestAnimation.dpr(w,h);','function resize(){w=innerWidth;h=innerHeight;const dpr=document.body.classList.contains("theme4-active")?Math.min(1,forestAnimation.dpr(w,h)*.5):forestAnimation.dpr(w,h);');
+          if(soft===source)throw Error('soft variant missing');
+          const cases=['base','noSun','noParticles','noShadows','soft','base','soft','base','soft'];
+          let mode='base';
+          const server=http.createServer((req,res)=>{let p=path.resolve(root,'.'+decodeURIComponent(new URL(req.url,'http://localhost').pathname));if(p===root){let html=mode==='soft'?soft:source;const id={noSun:'forestSunlight',noParticles:'forestParticles',noShadows:'ambientAtmosphere'}[mode];if(id)html=html.replace(anchor,'const originalEnabled=enabled;enabled=()=>originalEnabled()&&!canvases.some(c=>c.id==='+JSON.stringify(id)+');'+anchor);res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'});return res.end(html)}if(!p.startsWith(root+path.sep)){res.writeHead(403);return res.end()}fs.readFile(p,(e,b)=>{if(e){res.writeHead(404);return res.end()}res.writeHead(200,{'Content-Type':mime[path.extname(p)]||'application/octet-stream'});res.end(b)})});
+          (async()=>{await new Promise(r=>server.listen(0,'127.0.0.1',r));const origin='http://127.0.0.1:'+server.address().port;const browser=await chromium.launch();const report=[];
+          try{for(const m of cases){mode=m;const c=await browser.newContext({viewport:{width:1920,height:1080}});await c.route('**/*',r=>r.request().url().startsWith(origin)?r.continue():r.abort());const p=await c.newPage();const errors=[];p.on('pageerror',e=>errors.push(e.message));await p.goto(origin,{waitUntil:'domcontentloaded'});await p.locator('[data-theme="theme4"]').evaluate(e=>e.click());await p.waitForTimeout(900);const cdp=await c.newCDPSession(p);await cdp.send('Performance.enable');const metrics=async()=>Object.fromEntries((await cdp.send('Performance.getMetrics')).metrics.map(x=>[x.name,x.value]));const a=await metrics(),start=Date.now();await p.waitForTimeout(3000);const b=await metrics(),wall=(Date.now()-start)/1000;const state=await p.evaluate(()=>({active:document.body.classList.contains('theme4-active'),canvases:['forestSunlight','forestParticles','ambientAtmosphere'].map(id=>{const c=document.getElementById(id);return {id,w:c.width,h:c.height}})}));const entry={mode:m,taskMs:Math.round((b.TaskDuration-a.TaskDuration)*1000/wall),scriptMs:Math.round((b.ScriptDuration-a.ScriptDuration)*1000/wall),...state,errors};report.push(entry);console.log('FOREST_PROFILE '+JSON.stringify(entry));await c.close();}
+          }finally{await browser.close();server.close();fs.writeFileSync('forest-profile.json',JSON.stringify(report,null,2));if(report.some(r=>!r.active||r.errors.length))process.exitCode=1}})().catch(e=>{console.error(e);server.close();process.exitCode=1});
+          NODE
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: forest-profile
+          path: forest-profile.json
