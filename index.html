@@ -10313,7 +10313,7 @@ start.onclick=()=>{unlock();silence();if(end){remaining=Math.max(0,end-Date.now(
 .sound-preview-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:4px 0;border-top:1px solid #ffffff20;white-space:nowrap}.sound-preview-row button{min-width:28px}.sound-ctl #soundPanel .fade-ctl{width:100%;margin:8px 0}
 #hmpgBuildVersion{position:fixed;left:50%;bottom:calc(4px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:3;color:var(--ink,#fff);opacity:.38;font:10px/1.2 system-ui,sans-serif;font-variant-numeric:tabular-nums;letter-spacing:.04em;white-space:nowrap;pointer-events:none;user-select:none;text-shadow:0 1px 3px #000}
 </style>
-<div id="hmpgBuildVersion" aria-label="Версия HMPG 1.0.1">v1.0.1</div>
+<div id="hmpgBuildVersion" aria-label="Версия HMPG 1.0.2">v1.0.2</div>
 <style id="compact-dashboard">
 #compactDashboard{display:none}
 body.compact-hmpg #compactDashboard{position:fixed;inset:0;z-index:4;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;gap:clamp(10px,2.5vh,22px);overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;padding:calc(42px + env(safe-area-inset-top,0px)) max(12px,env(safe-area-inset-right,0px)) calc(30px + env(safe-area-inset-bottom,0px)) max(12px,env(safe-area-inset-left,0px));scrollbar-width:thin}
@@ -10496,10 +10496,14 @@ body.compact-hmpg #dmPanel #dmFelt .dm-bazaar .dm-back{width:7px;height:13px}
  body.compact-hmpg :is(#pkPanel,#bjPanel) .casino-actions :is(.pk-player-tools,.pk-tournament-tools,.tournament-tools){flex-wrap:wrap!important;gap:2px!important}
  body.compact-hmpg :is(#pkPanel,#bjPanel) .casino-actions .side-btn{font-size:8px!important;padding:3px 4px!important;min-width:0!important;max-width:100%!important}
  body.compact-hmpg :is(#pkPanel,#bjPanel) .casino-actions :is(#pkDealRow,#bjDealRow){position:static!important;transform:none!important;max-width:100%!important;min-height:38px!important;height:38px!important}
- body.compact-hmpg :is(#pkPanel,#bjPanel) .casino-actions :is(#pkNew,#bjDeal){height:36px!important;min-height:36px!important;max-height:36px!important}
+ body.compact-hmpg :is(#pkPanel,#bjPanel) .casino-actions :is(#pkNew,#bjDeal){width:min(180px,100%)!important;min-width:0!important;max-width:100%!important;flex:0 1 180px!important;height:36px!important;min-height:36px!important;max-height:36px!important;box-sizing:border-box!important;font-size:11px!important;letter-spacing:.02em!important;padding:0 8px!important;white-space:normal!important;line-height:1.1!important}
  body.compact-hmpg #bjPanel #bjChips{gap:2px!important;min-width:0!important;flex:0 1 auto!important;display:flex!important}
  body.compact-hmpg #bjPanel #bjChips .chip{width:clamp(24px,8vw,34px)!important;height:clamp(24px,8vw,34px)!important;min-width:0!important;margin:0!important;font-size:10px!important;flex:none!important}
  body.compact-hmpg #pkPanel #pkSeats .pk-seat:not(.you){width:16%!important;min-width:0!important;height:auto!important;top:4%!important;transform:translateX(-50%)!important;gap:2px!important}
+ /* The mobile NPC row sits near the top of the felt, so speech opens below it. */
+ body.compact-hmpg #pkPanel #pkSeats .pk-seat:not(.you) .npc-win-speech{top:calc(100% + 5px)!important;bottom:auto!important;left:50%!important;right:auto!important;transform:translateX(-50%)!important;box-sizing:border-box!important;width:max-content!important;max-width:min(104px,27vw)!important;padding:4px 6px!important;font-size:10px!important;line-height:1.15!important;z-index:40!important}
+ body.compact-hmpg #pkPanel #pkSeats .pk-seat:not(.you) .npc-win-speech::after{top:-5px!important;bottom:auto!important;left:50%!important;transform:translateX(-50%) rotate(225deg)!important}
+ body.compact-hmpg.game-open .hotzone{display:none!important}
  body.compact-hmpg #pkPanel #pkSeats .pk-seat:not(.you) .npc-name{width:100%;font-size:clamp(8px,2.3vw,10px)!important;letter-spacing:0!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center}
  body.compact-hmpg #pkPanel #pkSeats .pk-seat:not(.you) .avatar{width:100%!important;max-width:100%!important;height:clamp(28px,12vw,54px)!important;flex:0 0 auto!important}
  body.compact-hmpg #pkPanel #pkSeats .pk-seat:not(.you) .npc-meta{max-width:100%;font-size:9px!important;overflow:hidden;text-overflow:ellipsis}
