@@ -4742,18 +4742,30 @@ body.theme5-active .fog{display:none!important}
           return parse(await response.json(),limit);
         } finally { clearTimeout(timer); }
       }
-      function apply(data) {
-        if(stamp(data.updated)<lastUpdated) return;
-        lastUpdated=stamp(data.updated); lastData=data;
+      function apply(data, fromPrimary) {
+        const updated=stamp(data.updated), age=Date.now()-updated;
+        if(updated<lastUpdated) return;
+        lastUpdated=updated; lastData=data;
+        const freshPrimary=fromPrimary===true && age>=-60000 && age<=180000;
         for (const id of Object.keys(names)) {
           const a=data.active[id], clear=data.cleared[id];
           const prev=saved[id], at=a?.last || a?.since;
+          // An observation of absence is not an official all-clear. A newer
+          // snapshot may report an ongoing alert with an older start/last time.
+          const observation=prev?.status==="no-active";
           if (a?.uav===true && Number.isFinite(stamp(at)) &&
-              (!prev || stamp(at)>=stamp(prev.at))) {
+              (!prev || (observation ? updated>stamp(prev.at) : stamp(at)>=stamp(prev.at)))) {
             saved[id]={status:"alert",at,stale:a.stale===true};
           } else if (Number.isFinite(stamp(clear)) &&
                      (!prev || stamp(clear)>=stamp(prev.at)) && a?.uav!==true) {
             saved[id]={status:"clear",at:clear};
+          } else if (prev?.status==="alert" && freshPrimary &&
+                     updated>=stamp(prev.at) &&
+                     (!Object.prototype.hasOwnProperty.call(data.active,id) ||
+                      (a && !Array.isArray(a) && typeof a==="object" && a.uav===false))) {
+            // The fresh primary feed no longer reports this alert. Keep the
+            // original event timestamp; never invent an official end time.
+            saved[id]={status:"no-active",at:data.updated,lastAlertAt:prev.at};
           }
         }
         try { localStorage.setItem(key,JSON.stringify(saved)); } catch (_) {}
@@ -4782,10 +4794,10 @@ body.theme5-active .fog{display:none!important}
         if(Date.now()-lastTry<55000){render();return;}
         busy=true; lastTry=Date.now();
         try {
-          let data;
-          try { data=await get(primary,180000); }
+          let data, fromPrimary=false;
+          try { data=await get(primary,180000); fromPrimary=true; }
           catch (_) { data=await get(fallback,1200000); }
-          apply(data);
+          apply(data,fromPrimary);
         } catch (_) { /* отсутствие связи не является отбоем */ }
         finally { busy=false; render(); }
       }
@@ -10313,7 +10325,7 @@ start.onclick=()=>{unlock();silence();if(end){remaining=Math.max(0,end-Date.now(
 .sound-preview-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:4px 0;border-top:1px solid #ffffff20;white-space:nowrap}.sound-preview-row button{min-width:28px}.sound-ctl #soundPanel .fade-ctl{width:100%;margin:8px 0}
 #hmpgBuildVersion{position:fixed;left:50%;bottom:calc(4px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:3;color:var(--ink,#fff);opacity:.38;font:10px/1.2 system-ui,sans-serif;font-variant-numeric:tabular-nums;letter-spacing:.04em;white-space:nowrap;pointer-events:none;user-select:none;text-shadow:0 1px 3px #000}
 </style>
-<div id="hmpgBuildVersion" aria-label="Версия HMPG 1.0.2">v1.0.2</div>
+<div id="hmpgBuildVersion" aria-label="Версия HMPG 1.0.3">v1.0.3</div>
 <style id="compact-dashboard">
 #compactDashboard{display:none}
 body.compact-hmpg #compactDashboard{position:fixed;inset:0;z-index:4;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;gap:clamp(10px,2.5vh,22px);overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;padding:calc(42px + env(safe-area-inset-top,0px)) max(12px,env(safe-area-inset-right,0px)) calc(30px + env(safe-area-inset-bottom,0px)) max(12px,env(safe-area-inset-left,0px));scrollbar-width:thin}
