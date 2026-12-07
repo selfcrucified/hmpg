@@ -1,12 +1,15 @@
 <div align="center">
 
-<img src="./hmpg-icon.svg" width="100" height="100" alt="HMPG">
+<img src="./hmpg-icon.png" width="100" alt="HMPG">
 
 # HMPG.
 
 **Персональная стартовая страница браузера с настраиваемым рабочим пространством.**
 
-![Version: 1.0.3 · Web: responsive · JavaScript: vanilla · Storage: local](./readme-badges.svg)
+![Version](https://img.shields.io/badge/version-1.0.3-555555)
+![Web](https://img.shields.io/badge/web-responsive-555555)
+![JavaScript](https://img.shields.io/badge/JavaScript-vanilla-555555)
+![Storage](https://img.shields.io/badge/storage-local-555555)
 
 [Открыть HMPG](https://selfcrucified.github.io/hmpg/)
 
@@ -70,7 +73,8 @@ HMPG. — персональная домашняя страница брауз�
 hmpg/
 ├── index.html      # Интерфейс, стили и логика приложения
 ├── assets/         # Фоны, шрифты и графика игр
-├── hmpg-icon.svg   # Иконка проекта
+├── hmpg-icon.svg   # Векторная иконка проекта
+├── hmpg-icon.png   # Иконка для README
 └── README.md       # Документация
 ```
 
