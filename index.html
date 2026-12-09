@@ -5364,6 +5364,7 @@ body.theme5-active .fog{display:none!important}
         localStorage.setItem("wd_games", gamesEl.checked ? "1" : "0");
         localStorage.setItem("wd_region", $("regionPick").value);
         localStorage.setItem("wd_jam_region", $("jamRegion").value);
+        localStorage.setItem("wd_jam_region_index", String($("jamRegion").selectedIndex));
       } catch (error) {
         console.warn("Не удалось сохранить настройки страницы в localStorage:", error);
       }
@@ -5371,14 +5372,16 @@ body.theme5-active .fog{display:none!important}
     try {
       const s = localStorage.getItem("wd_start");
       const e = localStorage.getItem("wd_end");
-      if (s && s !== "09:00") startEl.value = s;
+      // A valid user-selected time must survive reload, including 09:00–18:00.
+      const validTime = v => typeof v === "string" && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(v);
+      if (validTime(s)) startEl.value = s;
       else startEl.value = "07:30";
-      if (e && e !== "18:00") endEl.value = e;
+      if (validTime(e)) endEl.value = e;
       else endEl.value = "16:00";
       const bs = localStorage.getItem("wd_break_start");
       const be = localStorage.getItem("wd_break_end");
-      if (bs) breakStartEl.value = bs;
-      if (be) breakEndEl.value = be;
+      if (validTime(bs)) breakStartEl.value = bs;
+      if (validTime(be)) breakEndEl.value = be;
       const fd = localStorage.getItem("wd_fade");
       if (fd) fadeEl.value = fd;
       const dim = localStorage.getItem("wd_bgdim");
@@ -5386,7 +5389,7 @@ body.theme5-active .fog{display:none!important}
       const fs = localStorage.getItem("wd_fontsize");
       if (fs) fontSizeEl.value = fs;
       const ff = localStorage.getItem("wd_font");
-      if (ff) fontPickEl.value = ff;
+      if (ff && [...fontPickEl.options].some(o=>o.value===ff)) fontPickEl.value = ff;
       const col = (localStorage.getItem("wd_color") || "").split(",");
       if (col.length === 3) { colorR.value = col[0]; colorG.value = col[1]; colorB.value = col[2]; }
       shortDayEl.checked = localStorage.getItem("wd_short") === "1";
@@ -5400,9 +5403,14 @@ body.theme5-active .fog{display:none!important}
       jamEl.checked = localStorage.getItem("wd_jam") !== "0";
       gamesEl.checked = localStorage.getItem("wd_games") !== "0";
       const region = localStorage.getItem("wd_region");
-      if (region) $("regionPick").value = region;
+      if (region && [...$("regionPick").options].some(o=>o.value===region)) $("regionPick").value = region;
       const jamRegion = localStorage.getItem("wd_jam_region");
-      if (jamRegion && [...$("jamRegion").options].some((o) => o.value === jamRegion)) $("jamRegion").value = jamRegion;
+      const jamIndexRaw = localStorage.getItem("wd_jam_region_index");
+      const jamIndex = jamIndexRaw===null || !/^\d+$/.test(jamIndexRaw) ? -1 : Number(jamIndexRaw);
+      const jamPick = $("jamRegion");
+      // Two regions share the same 2GIS city ID, but fuel data uses the option index.
+      if (Number.isSafeInteger(jamIndex) && jamIndex>=0 && jamPick.options[jamIndex]?.value===jamRegion) jamPick.selectedIndex=jamIndex;
+      else if (jamRegion && [...jamPick.options].some(o=>o.value===jamRegion)) jamPick.value=jamRegion;
     } catch (_) {}
     applyFade();
     applyDim();
