@@ -74,6 +74,17 @@ jobs:
               });
               report.regions??=[];report.regions.push({w,h,...regionResult});
               if(!regionResult.panelFits||regionResult.count!==4||regionResult.searchCount!==1||!regionResult.hiddenInitially||!regionResult.alertVisible||!regionResult.saved?.includes('RU-KRS')||regionResult.reset?.length!==2)report.failed.push({region:w,...regionResult});
+              await page.evaluate(()=>{
+                const change=(id,value)=>{const e=document.getElementById(id);e.value=value;e.dispatchEvent(new Event('change',{bubbles:true}));};
+                change('start','09:00');change('end','18:00');
+                const jam=document.getElementById('jamRegion');jam.selectedIndex=2;jam.dispatchEvent(new Event('change',{bubbles:true}));
+                const task=document.getElementById('taskInput');task.value='QA note';task.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true}));
+              });
+              await page.reload({waitUntil:'domcontentloaded'});
+              await page.waitForTimeout(500);
+              const restored=await page.evaluate(()=>({start:document.getElementById('start').value,end:document.getElementById('end').value,region:document.getElementById('jamRegion').selectedIndex,note:document.getElementById('taskList').textContent.includes('QA note')}));
+              report.persistence??=[];report.persistence.push({w,h,...restored});
+              if(restored.start!=='09:00'||restored.end!=='18:00'||restored.region!==2||!restored.note)report.failed.push({persistence:w,...restored});
               const capture=async(id,phase)=>{await page.waitForFunction(id=>{const p=document.getElementById(id+'Panel');return p.getAnimations().every(a=>a.playState!=='running'&&a.playState!=='pending')},id,{timeout:3000});const state=await page.evaluate(({id,vh,w})=>{
                 const p=document.getElementById(id+'Panel'),r=p.getBoundingClientRect(),rect=e=>{const r=e.getBoundingClientRect();return {x:r.x,y:r.y,w:r.width,h:r.height,right:r.right,bottom:r.bottom}},visible=e=>{const s=getComputedStyle(e),r=e.getBoundingClientRect();return s.visibility!=='hidden'&&s.display!=='none'&&r.width>0&&r.height>0};
                 const controls=[...p.querySelectorAll('.casino-actions button,#unoActions button,.compact-game-close')].filter(visible).map(e=>({id:e.id||'close',...rect(e)}));
