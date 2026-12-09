@@ -49,6 +49,17 @@ jobs:
             for(const [w,h,vh] of [[390,844,650],[375,667,520],[430,932,780],[844,390,320]]){
               const context=await browser.newContext({...devices['iPhone 13'],viewport:{width:w,height:h},deviceScaleFactor:1});
               await context.route('**/*',r=>r.request().url().startsWith(origin)?r.continue():r.fulfill({status:503,headers:{'access-control-allow-origin':'*'},contentType:'application/json',body:'{}'}));
+              await context.addInitScript(()=>{
+                const native=window.fetch.bind(window);
+                window.fetch=(input,init)=>{
+                  const url=new URL(typeof input==='string'?input:input.url,location.href);
+                  if(url.origin===location.origin)return native(input,init);
+                  const response=d=>Promise.resolve(new Response(JSON.stringify(d),{status:200,headers:{'Content-Type':'application/json'}}));
+                  if(url.hostname==='pulse.errata.page')return response({schema:2,updated:new Date().toISOString(),sources:['test'],active:{'RU-KRS':{uav:true,last:new Date().toISOString()}},cleared:{}});
+                  if(url.hostname==='raw.githubusercontent.com'&&url.pathname.includes('hmpg-uav-feed'))return response({schema:2,updated:new Date().toISOString(),sources:['test'],active:{},cleared:{},hmpg_scope:'all',hmpg_regions:{'RU-SPE':'Санкт-Петербург','RU-LEN':'Ленинградская область','RU-KRS':'Курская область','RU-MOS':'Москва'}});
+                  return Promise.resolve(new Response('{}',{status:503}));
+                };
+              });
               await context.addInitScript(({w,h,vh})=>{const vv=new EventTarget();Object.assign(vv,{width:w,height:vh,offsetLeft:0,offsetTop:0,scale:1});Object.defineProperty(window,'visualViewport',{configurable:true,value:vv})},{w,h,vh});
               const page=await context.newPage();page.on('pageerror',e=>report.errors.push(e.message));
               await page.goto(origin,{waitUntil:'domcontentloaded'});await page.waitForTimeout(700);
@@ -86,6 +97,43 @@ jobs:
               const restored=await page.evaluate(()=>({start:document.getElementById('start').value,end:document.getElementById('end').value,region:document.getElementById('jamRegion').selectedIndex,note:document.getElementById('taskList').textContent.includes('QA note')}));
               report.persistence??=[];report.persistence.push({w,h,...restored});
               if(restored.start!=='09:00'||restored.end!=='18:00'||restored.region!==2||!restored.note)report.failed.push({persistence:w,...restored});
+              // Exercise actual exported file, invalid input rejection, and restore across a clean profile.
+              if(w===390){
+                const backup=await page.evaluate(async()=>{
+                  const blob=new Blob([Uint8Array.from(atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+Xb1sAAAAASUVORK5CYII='),c=>c.charCodeAt(0))],{type:'image/png'});
+                  const input=document.getElementById('bgFile'),dt=new DataTransfer();dt.items.add(new File([blob],'qa.png',{type:'image/png'}));input.files=dt.files;input.dispatchEvent(new Event('change',{bubbles:true}));
+                  localStorage.setItem('wd_fx_rates_v1',JSON.stringify({sentinel:true}));
+                  localStorage.setItem('wd_uav_confirmed_v2',JSON.stringify({sentinel:true}));
+                  document.getElementById('dataOpen').click();
+                  let exported=null;const old=URL.createObjectURL;
+                  URL.createObjectURL=function(b){if(b.type==='application/json')exported=b;return old.call(URL,b)};
+                  document.getElementById('dataExport').click();
+                  for(let i=0;i<60&&!exported;i++)await new Promise(r=>setTimeout(r,100));
+                  URL.createObjectURL=old;
+                  if(!exported)throw Error('Export failed: '+document.getElementById('dataStatus').textContent);
+                  return JSON.parse(await exported.text());
+                });
+                if(backup.format!=='HMPG-backup'||backup.settings.wd_start!=='09:00'||!backup.background||backup.settings.wd_fx_rates_v1||backup.settings.wd_uav_confirmed_v2)throw Error('Invalid exported contents');
+                await page.evaluate(()=>document.getElementById('dataClose').click());
+                const clean=await browser.newContext({viewport:{width:1280,height:800}});
+                await clean.route('**/*',r=>r.request().url().startsWith(origin)?r.continue():r.abort());
+                await clean.addInitScript(()=>{const native=window.fetch.bind(window);window.fetch=(input,init)=>new URL(typeof input==='string'?input:input.url,location.href).origin===location.origin?native(input,init):Promise.resolve(new Response('{}',{status:503}));});
+                const target=await clean.newPage();target.on('pageerror',e=>report.errors.push(e.message));
+                await target.goto(origin,{waitUntil:'domcontentloaded'});
+                await target.evaluate(()=>document.getElementById('dataOpen').click());
+                const invalid={...backup,settings:{...backup.settings,wd_fx_rates_v1:'{}'}};
+                await target.locator('#dataFile').setInputFiles({name:'invalid.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(invalid))});
+                await target.waitForFunction(()=>document.getElementById('dataStatus').textContent.includes('отклонена'));
+                await target.locator('#dataFile').setInputFiles({name:'backup.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(backup))});
+                await target.waitForFunction(()=>!document.getElementById('dataApply').hidden);
+                target.once('dialog',d=>d.accept());
+                await Promise.all([target.waitForNavigation({waitUntil:'domcontentloaded'}),target.locator('#dataApply').click()]);
+                await target.waitForFunction(()=>document.body.classList.contains('custom-bg'));
+                const restored=await target.evaluate(()=>({start:document.getElementById('start').value,end:document.getElementById('end').value,note:document.getElementById('taskList').textContent.includes('QA note'),background:document.body.classList.contains('custom-bg'),cacheExcluded:!JSON.parse(localStorage.getItem('wd_fx_rates_v1')||'{}').sentinel}));
+                report.backup={exported:Object.keys(backup.settings).length,invalidRejected:true,restored};
+                if(restored.start!=='09:00'||restored.end!=='18:00'||!restored.note||!restored.background||!restored.cacheExcluded)report.failed.push({backup:report.backup});
+                await clean.close();
+              }
               const capture=async(id,phase)=>{await page.waitForFunction(id=>{const p=document.getElementById(id+'Panel');return p.getAnimations().every(a=>a.playState!=='running'&&a.playState!=='pending')},id,{timeout:3000});const state=await page.evaluate(({id,vh,w})=>{
                 const p=document.getElementById(id+'Panel'),r=p.getBoundingClientRect(),rect=e=>{const r=e.getBoundingClientRect();return {x:r.x,y:r.y,w:r.width,h:r.height,right:r.right,bottom:r.bottom}},visible=e=>{const s=getComputedStyle(e),r=e.getBoundingClientRect();return s.visibility!=='hidden'&&s.display!=='none'&&r.width>0&&r.height>0};
                 const controls=[...p.querySelectorAll('.casino-actions button,#unoActions button,.compact-game-close')].filter(visible).map(e=>({id:e.id||'close',...rect(e)}));
@@ -104,6 +152,17 @@ jobs:
             for(const [w,h] of [[1920,1080],[800,500],[390,650]]){
               const context=await browser.newContext({viewport:{width:w,height:h}});
               await context.route('**/*',r=>r.request().url().startsWith(origin)?r.continue():r.fulfill({status:503,headers:{'access-control-allow-origin':'*'},contentType:'application/json',body:'{}'}));
+              await context.addInitScript(()=>{
+                const native=window.fetch.bind(window);
+                window.fetch=(input,init)=>{
+                  const url=new URL(typeof input==='string'?input:input.url,location.href);
+                  if(url.origin===location.origin)return native(input,init);
+                  const response=d=>Promise.resolve(new Response(JSON.stringify(d),{status:200,headers:{'Content-Type':'application/json'}}));
+                  if(url.hostname==='pulse.errata.page')return response({schema:2,updated:new Date().toISOString(),sources:['test'],active:{'RU-KRS':{uav:true,last:new Date().toISOString()}},cleared:{}});
+                  if(url.hostname==='raw.githubusercontent.com'&&url.pathname.includes('hmpg-uav-feed'))return response({schema:2,updated:new Date().toISOString(),sources:['test'],active:{},cleared:{},hmpg_scope:'all',hmpg_regions:{'RU-SPE':'Санкт-Петербург','RU-LEN':'Ленинградская область','RU-KRS':'Курская область','RU-MOS':'Москва'}});
+                  return Promise.resolve(new Response('{}',{status:503}));
+                };
+              });
               const page=await context.newPage();page.on('pageerror',e=>report.errors.push(e.message));
               await page.route(origin+'/?domino-fixture',r=>r.fulfill({contentType:'text/html; charset=utf-8',body:fixtureSource}));
               await page.goto(origin+'/?domino-fixture',{waitUntil:'domcontentloaded'});
