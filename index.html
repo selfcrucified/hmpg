@@ -1398,6 +1398,16 @@
       outline: none;
     }
     .region-panel option { background: #1a1c1e; color: #fff; }
+    #uavRegionSettings {box-sizing:border-box;width:100%;max-width:min(300px,75vw);padding:6px 4px;color:var(--text,#fff);font-size:12px;text-transform:none}
+    #uavRegionSettings[open] {min-width:min(230px,70vw)}
+    #uavRegionSettings summary {cursor:pointer;text-align:left;line-height:1.5;list-style-position:inside;letter-spacing:.05em}
+    #uavRegionSearch {box-sizing:border-box;width:100%;min-width:0;margin:6px 0;background:transparent;color:inherit;font:inherit;border:0;border-bottom:1px solid var(--hmpg-ui-field-line);padding:5px 2px}
+    #uavRegionList {max-height:min(220px,32dvh);overflow:auto;overscroll-behavior:contain;display:flex;flex-direction:column;gap:3px}
+    #uavRegionList label {display:flex;align-items:center;gap:8px;height:auto;min-height:25px;margin:0;padding:3px 2px;text-align:left;font:inherit;letter-spacing:normal;text-transform:none;cursor:pointer;white-space:normal}
+    #uavRegionList input[type="checkbox"] {appearance:auto;width:15px;height:15px;min-width:15px;margin:0;flex:0 0 15px;accent-color:#aaa}
+    #uavRegionSettings button {width:100%;height:auto;margin:5px 0;padding:5px;border:1px solid var(--hmpg-ui-field-line);background:transparent;color:inherit;font:inherit;cursor:pointer}
+    #uavRegionInfo {font-size:10px;line-height:1.35;opacity:.75;text-align:left;white-space:normal}
+
     .task-hot {
       position: fixed;
       top: calc(50% - 23vh);
@@ -4528,6 +4538,13 @@ body.theme5-active .fog{display:none!important}
               </select>
             </div>
           </div>
+          <details id="uavRegionSettings" class="uav-region-settings">
+            <summary id="uavRegionSummary">БПЛА · 2</summary>
+            <input type="search" id="uavRegionSearch" placeholder="Найти регион" aria-label="Поиск региона БПЛА" autocomplete="off">
+            <div id="uavRegionList" role="group" aria-label="Отслеживаемые регионы"></div>
+            <button type="button" id="uavRegionReset">По умолчанию</button>
+            <div id="uavRegionInfo" role="status">Покрытие источников неодинаково.</div>
+          </details>
           <div class="check-ctl switch"><label for="fxOn">валюта</label><input id="fxOn" type="checkbox" checked /></div>
           <div class="check-ctl switch"><label for="gamesOn">игры</label><input id="gamesOn" type="checkbox" checked /></div>
           <div class="check-ctl switch"><label for="workOn">рабочий день</label><input id="workOn" type="checkbox" /></div>
@@ -4722,13 +4739,34 @@ body.theme5-active .fog{display:none!important}
     }
     (function uavWidget() {
       const box = $("uav"), panel = $("uavPanel");
-      const names = {"RU-SPE":"Санкт-Петербург","RU-LEN":"Ленинградская область"};
-      const key = "wd_uav_confirmed_v2";
-      const primary = "https://pulse.errata.page/api/alerts/?series=0&region=RU-LEN,RU-SPE";
+      const defaults = {"RU-SPE":"Санкт-Петербург","RU-LEN":"Ленинградская область"};
+      const names = {...defaults};
+      const key = "wd_uav_confirmed_v2", selectionKey="wd_uav_regions_v1", catalogKey="wd_uav_catalog_v1";
+      const primary = "https://pulse.errata.page/api/alerts/?series=0";
+      const catalogURL = "https://api.errata.page/v1/regions?lang=ru";
+      function readLocal(k,f){try{return JSON.parse(localStorage.getItem(k)||"null")??f}catch(_){return f}}
+      function writeLocal(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch(_){return false}}
+      function mergeCatalog(data) {
+        if(!data || typeof data!=="object" || Array.isArray(data)) return false;
+        const entries=Object.entries(data).filter(([id,name])=>/^RU-[A-Z0-9]{2,4}$/.test(id)&&typeof name==="string"&&name.trim()&&name.length<=120);
+        if(entries.length<=2 || !entries.some(([id])=>id==="RU-LEN") || !entries.some(([id])=>id==="RU-SPE")) return false;
+        for(const [id,name] of entries) names[id]=name.trim();
+        return true;
+      }
+      mergeCatalog(readLocal(catalogKey,null));
+      let selected=readLocal(selectionKey,Object.keys(defaults));
+      selected=Array.isArray(selected)?[...new Set(selected.filter(id=>typeof id==="string"&&Object.prototype.hasOwnProperty.call(names,id)))]:[];
+      if(!selected.length) selected=Object.keys(defaults);
+      const settings=$("uavRegionSettings"), regionList=$("uavRegionList"), regionSearch=$("uavRegionSearch"), regionSummary=$("uavRegionSummary"), regionInfo=$("uavRegionInfo");
+      let catalogBusy=false,catalogChecked=false, storageOK=true;
+      function covered(data,fromPrimary,id) {
+        return !!data && (fromPrimary===true || data.hmpg_scope==="all" || Object.prototype.hasOwnProperty.call(defaults,id));
+      }
       const fallback = "https://raw.githubusercontent.com/selfcrucified/hmpg/hmpg-uav-feed/uav-status.json";
       let saved = {}, busy = false, lastTry = -Infinity, lastUpdated = 0, lastData = null;
       let lastSource = null, requestOK = false, retryDelay = 60000, timerId = 0, generation = 0;
-      try { saved = JSON.parse(localStorage.getItem(key) || "{}") || {}; } catch (_) {}
+      saved=readLocal(key,{});
+      if(!saved || typeof saved!=="object" || Array.isArray(saved))saved={};
       const stamp = v => typeof v === "string" ? Date.parse(v) : NaN;
       const time = v => Number.isFinite(stamp(v)) ? new Date(v).toLocaleString("ru-RU",{timeZone:"Europe/Moscow",day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"})+" МСК" : "";
       function parse(data, limit) {
@@ -4752,7 +4790,9 @@ body.theme5-active .fog{display:none!important}
         if(updated<lastUpdated) return false;
         lastUpdated=updated; lastData=data; lastSource=fromPrimary?"primary":"fallback";
         const freshPrimary=fromPrimary===true && age>=-60000 && age<=180000;
-        for (const id of Object.keys(names)) {
+        if(mergeCatalog(data.hmpg_regions)){writeLocal(catalogKey,names);if(settings?.open)drawRegions();}
+        for (const id of selected) {
+          if(!covered(data,fromPrimary,id))continue;
           const a=data.active[id], clear=data.cleared[id];
           const prev=saved[id], at=a?.last || a?.since;
           // An observation of absence is not an official all-clear. A newer
@@ -4782,17 +4822,18 @@ body.theme5-active .fog{display:none!important}
         let live=false;
         const age=Date.now()-lastUpdated;
         const fresh=!!lastData && requestOK && navigator.onLine!==false && age>=-60000 && age<=180000;
-        for(const id of Object.keys(names)) {
+        for(const id of selected) {
           const prev=saved[id];
           if(prev?.status!=="alert") continue;
           const a=lastData?.active[id];
-          const confirmed=fresh && a?.uav===true && a.stale!==true;
+          const confirmed=fresh && covered(lastData,lastSource==="primary",id) && a?.uav===true && a.stale!==true && Number.isFinite(stamp(a.last||a.since)) && stamp(a.last||a.since)>=stamp(prev.at);
           live ||= !!confirmed;
           rows.push(names[id]+": "+(confirmed?"Опасность БПЛА":"Последняя угроза, актуальность не подтверждена")+" ("+time(prev.at)+")");
         }
         // Silence is not an all-clear. Hide the aircraft only if the feed
         // is fresh and no saved alert remains; use a neutral ? otherwise.
-        const unknown=!fresh || Object.keys(names).some(id=>{
+        const unknown=!fresh || selected.some(id=>{
+          if(!covered(lastData,lastSource==="primary",id))return true;
           const entry=lastData?.active[id];
           return Object.prototype.hasOwnProperty.call(lastData?.active||{},id) &&
             (!entry || typeof entry!=="object" || Array.isArray(entry) ||
@@ -4835,11 +4876,84 @@ body.theme5-active .fog{display:none!important}
         } catch (_) { if(token===generation) requestOK=false; }
         finally {
           busy=false;
-          retryDelay=fromPrimary&&requestOK?60000:30000;
+          // The provider caches answers for a minute and asks clients to poll no faster.
+          retryDelay=60000;
           render();
           if(token!==generation && navigator.onLine!==false) schedule(0);
           else schedule(Math.max(0,retryDelay-(Date.now()-lastTry)));
         }
+      }
+      function updateRegionSummary() {
+        if(!regionSummary)return;
+        regionSummary.textContent="БПЛА · "+selected.length;
+        regionSummary.title=selected.map(id=>names[id]).join(", ");
+      }
+      function setRegions(ids) {
+        const next=[...new Set(ids.filter(id=>Object.prototype.hasOwnProperty.call(names,id)))];
+        if(!next.length)return false;
+        selected=next;
+        storageOK=writeLocal(selectionKey,selected);
+        // The last national snapshot can be used immediately, but a legacy
+        // regional fallback must never confirm an unrequested region.
+        const age=Date.now()-lastUpdated;
+        if(requestOK&&lastData&&navigator.onLine!==false&&age>=-60000&&age<=(lastSource==="primary"?180000:1200000))apply(lastData,lastSource==="primary");
+        updateRegionSummary();render();return true;
+      }
+      function drawRegions() {
+        if(!regionList || !regionSearch)return;
+        const q=regionSearch.value.trim().toLocaleLowerCase("ru");
+        const items=Object.entries(names).sort((a,b)=>a[1].localeCompare(b[1],"ru")).filter(([id,name])=>!q||(name+" "+id).toLocaleLowerCase("ru").includes(q));
+        const frag=document.createDocumentFragment();
+        for(const [id,name] of items){
+          const label=document.createElement("label"),input=document.createElement("input"),span=document.createElement("span");
+          input.type="checkbox";input.checked=selected.includes(id);input.disabled=input.checked&&selected.length===1;input.dataset.region=id;span.textContent=name;
+          input.addEventListener("change",()=>{
+            const next=input.checked?[...selected,id]:selected.filter(x=>x!==id);
+            setRegions(next);drawRegions();
+            const replacement=[...regionList.querySelectorAll("input")].find(el=>el.dataset.region===id);
+            replacement?.focus({preventScroll:true});
+          });
+          label.append(input,span);frag.append(label);
+        }
+        if(!items.length){const empty=document.createElement("div");empty.textContent="Регионы не найдены";frag.append(empty);}
+        const scroll=regionList.scrollTop;
+        regionList.replaceChildren(frag);regionList.scrollTop=scroll;
+        updateRegionSummary();
+      }
+      async function getCatalogJSON(url){
+        const c=new AbortController(), timer=setTimeout(()=>c.abort(),8000);
+        try{
+          const response=await fetch(url,{cache:"no-store",signal:c.signal});
+          if(!response.ok)throw Error("HTTP "+response.status);
+          return await response.json();
+        }finally{clearTimeout(timer);}
+      }
+      function catalogNotice(message) {
+        if(regionInfo)regionInfo.textContent=message+(storageOK?"":" Настройки не удалось сохранить в браузере.");
+      }
+      async function refreshCatalog() {
+        if(catalogBusy||catalogChecked)return;
+        if(navigator.onLine===false){catalogNotice("Нет связи. Доступны ранее загруженные регионы.");return;}
+        catalogBusy=true;catalogNotice("Загрузка справочника…");
+        try{
+          let ok=false;
+          try{const d=await getCatalogJSON(fallback);ok=mergeCatalog(d?.hmpg_regions);}catch(_){}
+          if(!ok){
+            const d=await getCatalogJSON(catalogURL);
+            if(!Array.isArray(d?.regions))throw Error("Invalid region catalog");
+            ok=mergeCatalog(Object.fromEntries(d.regions.filter(r=>r&&typeof r.code==="string").map(r=>[r.code,r.name_ru||r.name_en||r.code])));
+          }
+          if(!ok)throw Error("Incomplete region catalog");
+          catalogChecked=true;writeLocal(catalogKey,names);drawRegions();
+          catalogNotice("Доступно регионов: "+Object.keys(names).length+". Покрытие источников неодинаково.");
+        }catch(_){catalogNotice("Справочник недоступен. Показаны ранее известные регионы.");}
+        finally{catalogBusy=false;}
+      }
+      if(settings&&regionList&&regionSearch){
+        updateRegionSummary();drawRegions();
+        regionSearch.addEventListener("input",drawRegions);
+        settings.addEventListener("toggle",()=>{if(settings.open){drawRegions();refreshCatalog();}});
+        $("uavRegionReset")?.addEventListener("click",()=>{setRegions(Object.keys(defaults));drawRegions();});
       }
       window.refreshUav=()=>load();
       render(); load();
@@ -10365,7 +10479,7 @@ start.onclick=()=>{unlock();silence();if(end){remaining=Math.max(0,end-Date.now(
 .sound-preview-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:4px 0;border-top:1px solid #ffffff20;white-space:nowrap}.sound-preview-row button{min-width:28px}.sound-ctl #soundPanel .fade-ctl{width:100%;margin:8px 0}
 #hmpgBuildVersion{position:fixed;left:50%;bottom:calc(4px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:3;color:var(--ink,#fff);opacity:.38;font:10px/1.2 system-ui,sans-serif;font-variant-numeric:tabular-nums;letter-spacing:.04em;white-space:nowrap;pointer-events:none;user-select:none;text-shadow:0 1px 3px #000}
 </style>
-<div id="hmpgBuildVersion" aria-label="Версия HMPG 1.0.4">v1.0.4</div>
+<div id="hmpgBuildVersion" aria-label="Версия HMPG 1.0.5">v1.0.5</div>
 <style id="compact-dashboard">
 #compactDashboard{display:none}
 body.compact-hmpg #compactDashboard{position:fixed;inset:0;z-index:4;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;gap:clamp(10px,2.5vh,22px);overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;padding:calc(42px + env(safe-area-inset-top,0px)) max(12px,env(safe-area-inset-right,0px)) calc(30px + env(safe-area-inset-bottom,0px)) max(12px,env(safe-area-inset-left,0px));scrollbar-width:thin}
