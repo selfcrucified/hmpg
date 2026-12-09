@@ -5528,7 +5528,7 @@ body.theme5-active .fog{display:none!important}
       const db = await idb();
       await new Promise((resolve, reject) => {
         const tx = db.transaction("kv", "readwrite");
-        tx.objectStore("kv").put(blob, "bg");
+        try { tx.objectStore("kv").put(blob, "bg"); } catch(error) { db.close(); reject(error); return; }
         tx.oncomplete = () => { db.close(); resolve(); };
         tx.onerror = () => { const error = tx.error; db.close(); reject(error); };
         tx.onabort = () => { const error = tx.error; db.close(); reject(error || new Error("Транзакция IndexedDB отменена")); };
@@ -5620,12 +5620,24 @@ body.theme5-active .fog{display:none!important}
       const file = bgFile.files && bgFile.files[0];
       if (!file) return;
       const operation = ++bgOperation;
-      applyPhoto(URL.createObjectURL(file));
-      localStorage.setItem("wd_custom_bg_enabled", "1");
-      await queueBgOperation(async () => {
-        if (operation === bgOperation) await saveBlob(file);
-      });
       bgFile.value = "";
+      await queueBgOperation(async () => {
+        if (operation !== bgOperation) return;
+        try {
+          // A plain Blob avoids Safari's File/DataTransfer serialization issues.
+          const blob = new Blob([await file.arrayBuffer()], {type:file.type});
+          if (operation !== bgOperation) return;
+          const previous=await loadBlob();
+          await saveBlob(blob);
+          if (operation !== bgOperation) return;
+          try{localStorage.setItem("wd_custom_bg_enabled", "1");}
+          catch(error){if(previous)await saveBlob(previous);else await clearBlob();throw error;}
+          applyPhoto(URL.createObjectURL(blob));
+        } catch(error) {
+          console.warn("Не удалось сохранить выбранный фон:",error);
+          if(operation===bgOperation)alert("Не удалось сохранить фон. Прежний фон не изменён.");
+        }
+      });
     });
     document.addEventListener("dragover", (e) => e.preventDefault());
     document.addEventListener("drop", (e) => { e.preventDefault(); });
