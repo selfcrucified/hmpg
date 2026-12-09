@@ -5695,11 +5695,12 @@ body.theme5-active .fog{display:none!important}
         let background=null;
         if(doc.background!==null&&doc.background!==undefined){
           const d=doc.background;
-          if(!isObj(d)||typeof d.mime!=="string"||!/^image\/(?:png|jpeg|webp|gif|avif|bmp|x-icon|vnd.microsoft.icon)$/.test(d.mime)||typeof d.base64!=="string"||d.base64.length>Math.ceil(MAX_BG/3)*4||!/^([A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(d.base64))throw Error("Недопустимый формат фона");
+          if(!isObj(d)||typeof d.mime!=="string"||!/^image\/(?:png|jpeg|webp|gif|avif|bmp|x-icon|vnd.microsoft.icon)$/.test(d.mime)||typeof d.base64!=="string"||d.base64.length>Math.ceil(MAX_BG/3)*4||d.base64.length%4!==0||/[^A-Za-z0-9+/=]/.test(d.base64)||/=/.test(d.base64.slice(0,-2))||!/[A-Za-z0-9+/]{2,4}={0,2}$/.test(d.base64))throw Error("Недопустимый формат фона");
           const raw=atob(d.base64);if(!raw.length||raw.length>MAX_BG)throw Error("Фон слишком большой");
           background=new Blob([Uint8Array.from(raw,c=>c.charCodeAt(0))],{type:d.mime});
         }
         if(settings.wd_custom_bg_enabled==="1"&&!background)throw Error("В копии отсутствует активный фон");
+        if(background&&!Object.hasOwn(settings,"wd_custom_bg_enabled"))throw Error("В копии отсутствует настройка пользовательского фона");
         return {settings,background};
       }
       async function encodeBlob(blob){
@@ -5713,7 +5714,7 @@ body.theme5-active .fog{display:none!important}
         if(taskSaveFailed)throw Error("Есть несохранённые заметки; сначала освободите место в хранилище");
         const settings=capture(),background=await encodeBlob(await loadBlob());
         const doc={format:"HMPG-backup",version:1,createdAt:new Date().toISOString(),settings,background};
-        validate(doc);return doc;
+        validate(doc);if(JSON.stringify(doc).length>MAX_FILE)throw Error("Копия больше 32 МБ");return doc;
       }
       async function restore(data){
         // Merge only supplied keys. Background is restored if the backup contains
@@ -5765,7 +5766,7 @@ body.theme5-active .fog{display:none!important}
         apply.addEventListener("click",async()=>{
           if(busy||!pending||!confirm("Восстановить данные из выбранной копии? Совпадающие настройки и заметки будут заменены."))return;
           setBusy(true);say("Восстановление…");
-          try{await restore(pending);say("Готово. Перезагрузка страницы…");location.reload();}
+          try{if(taskSaveFailed)throw Error("Есть несохранённые заметки. Импорт отменён.");await restore(pending);say("Готово. Перезагрузка страницы…");location.reload();}
           catch(e){say(e.message||String(e));setBusy(false);}
         });
       },{once:true});
