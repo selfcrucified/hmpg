@@ -99,9 +99,13 @@ jobs:
               if(restored.start!=='09:00'||restored.end!=='18:00'||restored.region!==2||!restored.note)report.failed.push({persistence:w,...restored});
               // Exercise actual exported file, invalid input rejection, and restore across a clean profile.
               if(w===390){
+                const diagnostics=[];
+                page.on('console',m=>{if(m.type()==='warning'||m.type()==='error')diagnostics.push(m.text());});
+                page.on('dialog',async d=>{diagnostics.push(d.message());await d.dismiss();});
+                const png=await page.evaluate(()=>{const c=document.createElement('canvas');c.width=16;c.height=16;const ctx=c.getContext('2d');ctx.fillStyle='#123456';ctx.fillRect(0,0,16,16);return c.toDataURL('image/png').split(',')[1];});
+                await page.locator('#bgFile').setInputFiles({name:'qa.png',mimeType:'image/png',buffer:Buffer.from(png,'base64')});
+                try{await page.waitForFunction(()=>localStorage.getItem('wd_custom_bg_enabled')==='1'&&document.body.classList.contains('custom-bg'),null,{timeout:10000});}catch(e){throw Error('Wallpaper was not saved: '+JSON.stringify(diagnostics));}
                 const backup=await page.evaluate(async()=>{
-                  const blob=new Blob([Uint8Array.from(atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+Xb1sAAAAASUVORK5CYII='),c=>c.charCodeAt(0))],{type:'image/png'});
-                  const input=document.getElementById('bgFile'),dt=new DataTransfer();dt.items.add(new File([blob],'qa.png',{type:'image/png'}));input.files=dt.files;input.dispatchEvent(new Event('change',{bubbles:true}));
                   localStorage.setItem('wd_fx_rates_v1',JSON.stringify({sentinel:true}));
                   localStorage.setItem('wd_uav_confirmed_v2',JSON.stringify({sentinel:true}));
                   document.getElementById('dataOpen').click();
@@ -121,6 +125,9 @@ jobs:
                 const target=await clean.newPage();target.on('pageerror',e=>report.errors.push(e.message));
                 await target.goto(origin,{waitUntil:'domcontentloaded'});
                 await target.evaluate(()=>document.getElementById('dataOpen').click());
+                const badImage={...backup,background:{mime:'image/png',base64:'AQID'}};
+                await target.locator('#dataFile').setInputFiles({name:'bad-image.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(badImage))});
+                await target.waitForFunction(()=>document.getElementById('dataStatus').textContent.includes('отклонена'));
                 const invalid={...backup,settings:{...backup.settings,wd_fx_rates_v1:'{}'}};
                 await target.locator('#dataFile').setInputFiles({name:'invalid.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(invalid))});
                 await target.waitForFunction(()=>document.getElementById('dataStatus').textContent.includes('отклонена'));
