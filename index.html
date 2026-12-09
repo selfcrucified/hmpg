@@ -5720,17 +5720,24 @@ body.theme5-active .fog{display:none!important}
       }
       async function checkBackground(blob){
         if(!blob)return;
-        const url=URL.createObjectURL(blob);
-        let timer;
-        try{
-          await new Promise((resolve,reject)=>{
+        function decode(src){
+          return new Promise((resolve,reject)=>{
             const img=new Image();
-            img.onload=()=>{if(img.naturalWidth>0&&img.naturalHeight>0)resolve();else reject(Error("Некорректные размеры фона"));};
-            img.onerror=()=>reject(Error("Изображение фона повреждено или не поддерживается браузером"));
-            timer=setTimeout(()=>reject(Error("Не удалось проверить изображение фона")),10000);
-            img.src=url;
+            const finish=error=>{clearTimeout(timer);img.onload=null;img.onerror=null;if(error)reject(error);else resolve();};
+            const timer=setTimeout(()=>finish(Error("Не удалось проверить изображение фона")),5000);
+            img.onload=()=>finish(img.naturalWidth>0&&img.naturalHeight>0?null:Error("Некорректные размеры фона"));
+            img.onerror=()=>finish(Error("Изображение фона повреждено или не поддерживается браузером"));
+            img.src=src;
           });
-        }finally{clearTimeout(timer);URL.revokeObjectURL(url);}
+        }
+        const url=URL.createObjectURL(blob);
+        try{
+          try{await decode(url);}
+          catch(_){
+            const data=await encodeBlob(blob);
+            await decode("data:"+data.mime+";base64,"+data.base64);
+          }
+        }finally{URL.revokeObjectURL(url);}
       }
       async function encodeBlob(blob){
         if(!blob)return null;
@@ -5743,7 +5750,7 @@ body.theme5-active .fog{display:none!important}
         if(taskSaveFailed)throw Error("Есть несохранённые заметки; сначала освободите место в хранилище");
         const settings=capture(),background=await encodeBlob(await loadBlob());
         const doc={format:"HMPG-backup",version:1,createdAt:new Date().toISOString(),settings,background};
-        validate(doc);if(JSON.stringify(doc).length>MAX_FILE)throw Error("Копия больше 32 МБ");return doc;
+        validate(doc);if(new Blob([JSON.stringify(doc)]).size>MAX_FILE)throw Error("Копия больше 32 МБ");return doc;
       }
       async function restore(data){
         // Merge only supplied keys. Background is restored if the backup contains
@@ -5784,7 +5791,7 @@ body.theme5-active .fog{display:none!important}
         });
         importBtn.addEventListener("click",()=>{if(!busy){reset();file.click();}});
         file.addEventListener("change",async()=>{
-          if(!file.files[0]||busy)return;setBusy(true);pending=null;apply.hidden=true;
+          if(!file.files[0]||busy)return;setBusy(true);pending=null;apply.hidden=true;say("Проверка копии…");
           try{
             const f=file.files[0];if(f.size>MAX_FILE)throw Error("Файл больше 32 МБ");
             const candidate=validate(JSON.parse(await f.text()));
