@@ -1,0 +1,48 @@
+
+@media(max-width:600px),(pointer:coarse) and (max-height:600px){
+ body.compact-hmpg :is(#pkPanel,#bjPanel,#dmPanel,#unoPanel){
+   left:var(--game-vv-x,50vw)!important;top:var(--game-vv-y,50dvh)!important;
+   width:calc(var(--game-vv-w,100vw) - max(8px,env(safe-area-inset-left,0px)) - max(8px,env(safe-area-inset-right,0px)))!important;
+   max-width:none!important;
+   height:calc(var(--game-vv-h,100dvh) - max(8px,env(safe-area-inset-top,0px)) - max(8px,env(safe-area-inset-bottom,0px)))!important;
+   max-height:none!important;padding:7px!important;min-height:0!important;gap:4px!important;
+ }
+ body.compact-hmpg :is(#pkPanel,#bjPanel,#dmPanel,#unoPanel) .compact-game-close{top:3px;right:3px;width:32px;height:32px}
+ body.compact-hmpg :is(#pkPanel,#bjPanel,#dmPanel) :is(.felt,.dm-wood),body.compact-hmpg #unoPanel #unoFelt{flex:1 1 0!important;min-height:0!important;min-width:0!important;overflow:hidden}
+ body.compact-hmpg :is(#pkPanel,#bjPanel,#dmPanel) .casino-msg,body.compact-hmpg #unoPanel #unoStatus{flex:0 0 16px!important;min-height:16px!important;height:16px!important;margin:0!important;font-size:10px!important}
+ body.compact-hmpg :is(#pkPanel,#bjPanel,#dmPanel) .casino-bar,body.compact-hmpg #unoPanel #unoScore{flex:0 0 auto!important;min-height:24px!important;height:auto!important;margin:0!important;padding:3px 4px!important;gap:3px!important;font-size:9px!important;min-width:0!important;width:100%!important;box-sizing:border-box}
+ body.compact-hmpg :is(#pkPanel,#bjPanel) .casino-bar b{font-size:clamp(14px,4vw,19px)!important}
+ body.compact-hmpg :is(#pkPanel,#bjPanel,#dmPanel) .casino-actions,body.compact-hmpg #unoPanel #unoActions{grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important;grid-template-rows:auto auto!important;flex:0 0 auto!important;height:auto!important;min-height:0!important;width:100%!important;margin:0!important;gap:3px!important;padding:4px!important;box-sizing:border-box}
+ body.compact-hmpg #pkPanel #pkActionBar>.main,body.compact-hmpg #bjPanel #bjActionBar>.main{grid-column:1/-1!important;width:100%!important;min-width:0!important;max-width:100%!important}
+ body.compact-hmpg :is(#pkPanel,#bjPanel,#dmPanel) .casino-actions>.main,body.compact-hmpg #unoPanel #unoActions>.main{grid-column:1/-1!important;grid-row:1!important;width:100%!important;max-width:100%!important;min-width:0!important;margin:0!important}
+ body.compact-hmpg :is(#pkPanel,#bjPanel,#dmPanel) .casino-actions>.corner.left,body.compact-hmpg #unoPanel #unoActions>div:first-child{grid-column:1!important;grid-row:2!important;min-width:0!important;max-width:100%!important}
+ body.compact-hmpg :is(#pkPanel,#bjPanel,#dmPanel) .casino-actions>.corner.right,body.compact-hmpg #unoPanel #unoActions>div:last-child{grid-column:2!important;grid-row:2!important;min-width:0!important;max-width:100%!important}
+ body.compact-hmpg #pkPanel #pkActionBar #pkActionSet,body.compact-hmpg #bjPanel #bjActionBar #bjActionSet{width:100%!important;min-width:0!important;max-width:100%!important;flex:0 1 100%!important;box-sizing:border-box!important}
+ body.compact-hmpg :is(#pkPanel,#bjPanel) .casino-actions .action-set{width:100%!important;min-width:0!important;max-width:100%!important;display:flex;flex-wrap:wrap!important;gap:3px!important;justify-content:center!important}
+ body.compact-hmpg :is(#pkPanel,#bjPanel) .casino-actions .action-set .act,body.compact-hmpg #unoPanel #unoActions>.main button{flex:1 1 0!important;width:auto!important;min-width:0!important;max-width:100%!important;padding:0 2px!important;letter-spacing:0!important;font-size:10px!important;height:36px!important;min-height:36px!important;white-space:nowrap}
+ body.compact-hmpg :is(#pkPanel,#bjPanel) .casino-actions :is(.pk-player-tools,.pk-tournament-tools,.tournament-tools){flex-wrap:wrap!important;gap:2px!important}
+ body.compact-hmpg :is(#pkPanel,#bjPanel) .casino-actions .side-btn{font-size:8px!important;padding:3px 4px!important;min-width:0!important;max-width:100%!important}
+ body.compact-hmpg :is(#pkPanel,#bjPanel) .casino-actions :is(#pkDealRow,#bjDealRow){position:static!important;transform:none!important;max-width:100%!important;min-height:38px!important;height:38px!important}
+ body.compact-hmpg :is(#pkPanel,#bjPanel) .casino-actions :is(#pkNew,#bjDeal){width:min(180px,100%)!important;min-width:0!important;max-width:100%!important;flex:0 1 180px!important;height:36px!important;min-height:36px!important;max-height:36px!important;box-sizing:border-box!important;font-size:11px!important;letter-spacing:.02em!important;padding:0 8px!important;white-space:normal!important;line-height:1.1!important}
+ body.compact-hmpg #bjPanel #bjChips{gap:2px!important;min-width:0!important;flex:0 1 auto!important;display:flex!important}
+ body.compact-hmpg #bjPanel #bjChips .chip{width:clamp(24px,8vw,34px)!important;height:clamp(24px,8vw,34px)!important;min-width:0!important;margin:0!important;font-size:10px!important;flex:none!important}
+ body.compact-hmpg #pkPanel #pkSeats .pk-seat:not(.you){width:16%!important;min-width:0!important;height:auto!important;top:4%!important;transform:translateX(-50%)!important;gap:2px!important}
+ /* The mobile NPC row sits near the top of the felt, so speech opens below it. */
+ body.compact-hmpg #pkPanel #pkSeats .pk-seat:not(.you) .npc-win-speech{top:calc(100% + 5px)!important;bottom:auto!important;left:50%!important;right:auto!important;transform:translateX(-50%)!important;box-sizing:border-box!important;width:max-content!important;max-width:min(104px,27vw)!important;padding:4px 6px!important;font-size:10px!important;line-height:1.15!important;z-index:40!important}
+ body.compact-hmpg #pkPanel #pkSeats .pk-seat:not(.you) .npc-win-speech::after{top:-5px!important;bottom:auto!important;left:50%!important;transform:translateX(-50%) rotate(225deg)!important}
+ body.compact-hmpg.game-open .hotzone{display:none!important}
+ body.compact-hmpg #pkPanel #pkSeats .pk-seat:not(.you) .npc-name{width:100%;font-size:clamp(8px,2.3vw,10px)!important;letter-spacing:0!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center}
+ body.compact-hmpg #pkPanel #pkSeats .pk-seat:not(.you) .avatar{width:100%!important;max-width:100%!important;height:clamp(28px,12vw,54px)!important;flex:0 0 auto!important}
+ body.compact-hmpg #pkPanel #pkSeats .pk-seat:not(.you) .npc-meta{max-width:100%;font-size:9px!important;overflow:hidden;text-overflow:ellipsis}
+ body.compact-hmpg #pkPanel #pkSeats .pk-seat:not(.you) .mini{width:100%;min-height:0!important;height:auto!important;flex:0 0 auto!important;gap:2px!important;margin:0!important}
+ body.compact-hmpg #pkPanel #pkSeats .pk-seat:not(.you) .mini .card{width:min(42%,25px)!important;height:auto!important;aspect-ratio:5/7;min-width:0!important;flex:none!important}
+ body.compact-hmpg #pkPanel #pkSeats .pk-seat:not(.you) .mini .card :is(.rk,.st){font-size:9px!important}
+ body.compact-hmpg #pkPanel #pkSeats .pk-seat.you{top:auto!important;bottom:3%!important;height:auto!important;transform:translateX(-50%)!important;min-width:0!important;gap:2px!important}
+ body.compact-hmpg #pkPanel #pkSeats .pk-seat.you .avatar-spacer{display:none!important}
+ body.compact-hmpg #pkPanel #pkSeats .pk-seat.you .mini{margin:0!important;min-height:0!important;height:auto!important;flex:0 0 auto!important}
+ body.compact-hmpg #pkPanel #pkSeats .pk-seat.you .mini .card{width:clamp(32px,11vw,52px)!important;height:auto!important;aspect-ratio:5/7}
+ body.compact-hmpg #pkPanel .pk-board{top:51%!important;width:100%!important;gap:3px!important;max-width:100%!important}
+ body.compact-hmpg #pkPanel .pk-board .card{width:min(17%,44px)!important;height:auto!important;aspect-ratio:5/7;min-width:0!important}
+ body.compact-hmpg #pkPanel #pkTitle{top:40%!important}
+ body.compact-hmpg #bjPanel #bjFelt .dealer-ava{height:clamp(36px,12dvh,68px)!important;max-width:100%!important}
+}

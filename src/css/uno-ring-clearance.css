@@ -1,0 +1,14 @@
+
+#unoPanel #unoMark{color:#ffffff20!important;font-size:clamp(36px,7cqw,90px);white-space:nowrap}
+#unoPanel #unoDirection{width:180%;max-width:none;opacity:.48; color:#fff;}
+#unoPanel #unoDirection.ringFade{opacity:0}
+
+#unoPanel .unoSeat .unoBacks.revealed {gap:2px; padding:0 2px; max-width:100%;}
+#unoPanel .unoSeat .unoBacks.revealed .unoCard {flex:0 0 auto!important;width:min(42px,calc((100% - (var(--reveal-count) - 1)*2px - 4px)/var(--reveal-count)))!important;min-width:0!important;height:auto!important;aspect-ratio:100/142!important;margin:0!important;padding:0!important;border-radius:4px!important;box-shadow:0 2px 4px #0008;pointer-events:none;}
+
+/* Persistent turn indicators; existing action/result animations take precedence. */
+#pkPanel #pkSeats .pk-seat.turn-thinking:not(.pulse) .avatar,
+#bjPanel .dealer-box.pulse .dealer-ava,
+#dmPanel #dmFelt .dm-seat.turn:not(.dm-flash-play):not(.dm-flash-pass):not(.dm-flash-win) .dm-avatar,
+#unoPanel .unoSeat.active img {animation:none!important;filter:var(--hmpg-casino-turn-avatar-glow)!important;}
+:is(#pkFelt,#bjFelt,#dmFelt,#unoFelt).human-turn:not(.flash-win):not(.flash-lose):not(.flash-push):not(.flash-bj){box-shadow:var(--hmpg-casino-turn-table-glow)!important;}

@@ -1,0 +1,10 @@
+
+
+#unoPanel #unoMark{z-index:0;overflow:visible;isolation:isolate}
+#unoPanel #unoDirection{position:absolute;left:50%;right:auto;top:50%;overflow:visible;transform:translate(-50%,-50%);pointer-events:none;text-shadow:none;z-index:-1}
+#unoDirection.counterclockwise #unoDirectionRing{transform:scaleX(-1)}
+
+
+#unoPanel #unoDirection{height:auto;aspect-ratio:1;transition:opacity 100ms linear;animation:none!important;filter:none!important}
+#unoDirectionRing{transform-origin:150px 150px}
+

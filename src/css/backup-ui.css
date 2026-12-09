@@ -1,0 +1,11 @@
+
+#dataDialog{box-sizing:border-box;width:min(380px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto;background:#191c20f5;color:#eee;border:1px solid #ffffff30;border-radius:12px;padding:20px;font:14px/1.5 system-ui,sans-serif;text-align:left;box-shadow:0 12px 60px #0009}
+#dataDialog::backdrop{background:#0008;backdrop-filter:blur(4px)}
+#dataDialog h2{font-size:17px;font-weight:500;margin:0 0 12px}
+#dataDialog p{margin:8px 0;color:#ccc}
+#dataDialog button{background:#ffffff0b;color:inherit;border:1px solid #ffffff30;border-radius:7px;padding:10px 12px;font:inherit;cursor:pointer}
+#dataDialog button:disabled{opacity:.45;cursor:default}
+#dataDialog .data-buttons{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}
+#dataDialog #dataStatus{font-size:12px;white-space:pre-wrap;overflow-wrap:anywhere;min-height:20px}
+#dataDialog #dataApply{border-color:#ac7777}
+#dataDialog [hidden]{display:none!important}

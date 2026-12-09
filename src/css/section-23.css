@@ -1,0 +1,5 @@
+
+#wxPanel .wx-section-divider{border-top:1px solid #ffffff38;margin-top:8px;padding-top:8px}#fuelBlock[hidden],#fuelBlock small[hidden]{display:none!important}#fuelText{white-space:pre-line}
+#timerPanel{opacity:1!important}#timerPanel::before,#timerPanel::after{content:"";position:absolute;left:0;right:0;height:22px}#timerPanel::before{top:-22px}#timerPanel::after{bottom:-22px}
+.sound-preview-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:4px 0;border-top:1px solid #ffffff20;white-space:nowrap}.sound-preview-row button{min-width:28px}.sound-ctl #soundPanel .fade-ctl{width:100%;margin:8px 0}
+#hmpgBuildVersion{position:fixed;left:50%;bottom:calc(4px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:3;color:var(--ink,#fff);opacity:.38;font:10px/1.2 system-ui,sans-serif;font-variant-numeric:tabular-nums;letter-spacing:.04em;white-space:nowrap;pointer-events:none;user-select:none;text-shadow:0 1px 3px #000}

@@ -1,0 +1,5 @@
+
+#winterSnow{z-index:2;opacity:calc(1 - var(--bg-dim,0)*.65)}
+body.theme5-active:not(.custom-bg):not(.no-anim) #winterSnow{display:block}
+body.theme5-active .fog{display:none!important}
+

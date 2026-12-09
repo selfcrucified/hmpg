@@ -1,0 +1,4 @@
+
+#pk > .pk-tab, #bj > .bj-tab, #dm > .dm-tab, #uno > .uno-tab {filter:drop-shadow(0 2px 7px rgba(0,0,0,.72)) !important;}
+body:not(.no-glow) #pk:hover > .pk-tab, body:not(.no-glow) #bj:hover > .bj-tab, body:not(.no-glow) #dm:hover > .dm-tab, body:not(.no-glow) #uno:hover > .uno-tab {filter:drop-shadow(0 0 8px rgba(255,255,255,.85)) drop-shadow(0 0 14px rgba(255,255,255,.35)) !important;}
+body.no-glow #pk > .pk-tab, body.no-glow #bj > .bj-tab, body.no-glow #dm > .dm-tab, body.no-glow #uno > .uno-tab {filter:drop-shadow(0 2px 7px rgba(0,0,0,.72)) !important;}

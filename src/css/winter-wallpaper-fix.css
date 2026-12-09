@@ -1,0 +1,1 @@
+body.theme5-active:not(.custom-bg) .bg { background-image: linear-gradient(180deg,rgba(8,10,12,.12),rgba(8,10,12,.22)),var(--hmpg-wallpaper-winter); background-size:cover; background-position:center; }

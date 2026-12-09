@@ -1,0 +1,5 @@
+
+body:not(.theme2-active):not(.theme3-active):not(.theme4-active):not(.theme5-active):not(.theme6-active) .fog{display:none!important}
+body:not(.theme2-active):not(.theme3-active):not(.theme4-active):not(.theme5-active):not(.theme6-active):not(.custom-bg) .bg{background-image:var(--photo);filter:none}
+#darkNight{z-index:0}
+body:not(.theme2-active):not(.theme3-active):not(.theme4-active):not(.theme5-active):not(.theme6-active):not(.custom-bg):not(.no-anim) #darkNight{display:block}

@@ -1,0 +1,4 @@
+
+#forestParticles {z-index:2;opacity:calc(1 - var(--bg-dim, 0));}
+body.theme4-active:not(.custom-bg):not(.no-anim) #forestParticles {display:block;}
+

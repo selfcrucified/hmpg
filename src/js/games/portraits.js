@@ -1,0 +1,1 @@
+window.__hmpgSharedPortraits=Object.freeze(["assets/c6aca46d02f0a8ceca66.webp","assets/8b15d4d81abf4f31b1be.webp","assets/24e944109ac2eda70a9e.webp","assets/d3a248549e7b94c12c59.webp","assets/cee357091756d6d0e48e.webp"]);

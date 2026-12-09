@@ -1,0 +1,15 @@
+
+#unoPanel .unoCenter{top:54%}
+#unoPanel #unoDirection{font-size:clamp(40px,6cqw,64px);line-height:1}
+
+#unoPanel #unoDiscard .unoCard{width:clamp(58px,13cqw,120px);height:auto;aspect-ratio:65/92;font-size:clamp(28px,5.5cqw,51px)!important}
+#unoPanel .unoBack{background:#151515 url("assets/65f3657c5c4ee30dfeb8.svg") center/100% 100% no-repeat!important;border:1px solid #eee}
+#unoPanel .unoBack:before,#unoPanel .unoBack:after{content:none!important}
+@media(max-height:650px){#unoPanel #unoDiscard .unoCard{width:min(120px,13cqw,18vh)}}
+
+/* UNO: same control metrics as blackjack; embedded classic vector faces */
+#unoPanel #unoActions .main button{box-sizing:border-box!important;flex:0 1 132px!important;width:132px!important;min-width:0!important;max-width:132px!important;padding:0 8px!important;letter-spacing:.08em!important}
+#unoPanel #unoActions .main{display:flex;align-items:center;justify-content:center;gap:5px!important;min-width:0}
+#unoPanel .unoCard{background:var(--face) center/100% 100% no-repeat!important;border:0!important;padding:0!important;overflow:hidden}
+#unoPanel #unoHand .unoCard{border-width:0!important}#unoPanel .unoCard:before{display:none!important}
+@media(max-width:600px){#unoPanel #unoActions .main button{flex:1 1 0!important;width:auto!important;max-width:none!important;padding:0 3px!important}#unoPanel #unoActions>div:not(.main) button{font-size:8px!important;height:24px!important;min-height:24px!important;padding:3px 5px!important}}
