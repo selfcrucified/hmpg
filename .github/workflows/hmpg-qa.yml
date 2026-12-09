@@ -127,12 +127,14 @@ jobs:
                 await target.evaluate(()=>document.getElementById('dataOpen').click());
                 const badImage={...backup,background:{mime:'image/png',base64:'AQID'}};
                 await target.locator('#dataFile').setInputFiles({name:'bad-image.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(badImage))});
-                await target.waitForFunction(()=>document.getElementById('dataStatus').textContent.includes('отклонена'));
+                await target.waitForFunction(()=>document.getElementById('dataStatus').textContent.includes('отклонена')&&!document.getElementById('dataImport').disabled&&!document.getElementById('dataFile').value);
                 const invalid={...backup,settings:{...backup.settings,wd_fx_rates_v1:'{}'}};
                 await target.locator('#dataFile').setInputFiles({name:'invalid.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(invalid))});
-                await target.waitForFunction(()=>document.getElementById('dataStatus').textContent.includes('отклонена'));
+                await target.waitForFunction(()=>document.getElementById('dataStatus').textContent.includes('отклонена')&&!document.getElementById('dataImport').disabled&&!document.getElementById('dataFile').value);
                 await target.locator('#dataFile').setInputFiles({name:'backup.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(backup))});
-                await target.waitForFunction(()=>!document.getElementById('dataApply').hidden);
+                await target.waitForFunction(()=>!document.getElementById('dataImport').disabled&&!document.getElementById('dataFile').value);
+                const importState=await target.evaluate(()=>({status:document.getElementById('dataStatus').textContent,hidden:document.getElementById('dataApply').hidden,disabled:document.getElementById('dataApply').disabled}));
+                if(importState.hidden||importState.disabled)throw Error('Valid backup rejected: '+JSON.stringify(importState));
                 target.once('dialog',d=>d.accept());
                 await Promise.all([target.waitForNavigation({waitUntil:'domcontentloaded'}),target.locator('#dataApply').click()]);
                 await target.waitForFunction(()=>document.body.classList.contains('custom-bg'));
