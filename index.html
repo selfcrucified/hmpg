@@ -5520,41 +5520,40 @@ body.theme5-active .fog{display:none!important}
           db.onversionchange = () => db.close();
           resolve(db);
         };
-        req.onerror = () => reject(req.error);
+        req.onerror = () => reject(req.error || Error("Не удалось открыть IndexedDB"));
         req.onblocked = () => reject(new Error("Открытие хранилища фона заблокировано другой вкладкой"));
       });
     }
+    // Store bytes rather than a Blob: WebKit can reject Blob serialization
+    // in ephemeral browser contexts. Older Blob records remain readable.
+    async function backgroundTransaction(mode, operation) {
+      const db=await idb();
+      try{
+        return await new Promise((resolve,reject)=>{
+          const tx=db.transaction("kv",mode);
+          const req=operation(tx.objectStore("kv"));
+          let result;
+          req.onsuccess=()=>{result=req.result;};
+          req.onerror=()=>reject(req.error||Error("Ошибка запроса IndexedDB"));
+          tx.oncomplete=()=>resolve(result);
+          tx.onerror=()=>reject(tx.error||req.error||Error("Ошибка транзакции IndexedDB"));
+          tx.onabort=()=>reject(tx.error||req.error||Error("Транзакция IndexedDB отменена"));
+        });
+      }finally{db.close();}
+    }
     async function saveBlob(blob) {
-      const db = await idb();
-      await new Promise((resolve, reject) => {
-        const tx = db.transaction("kv", "readwrite");
-        try { tx.objectStore("kv").put(blob, "bg"); } catch(error) { db.close(); reject(error); return; }
-        tx.oncomplete = () => { db.close(); resolve(); };
-        tx.onerror = () => { const error = tx.error; db.close(); reject(error); };
-        tx.onabort = () => { const error = tx.error; db.close(); reject(error || new Error("Транзакция IndexedDB отменена")); };
-      });
+      const bytes=await blob.arrayBuffer();
+      await backgroundTransaction("readwrite",store=>store.put({format:1,mime:blob.type,bytes},"bg"));
     }
     async function loadBlob() {
-      const db = await idb();
-      return new Promise((resolve, reject) => {
-        const tx = db.transaction("kv", "readonly");
-        const req = tx.objectStore("kv").get("bg");
-        req.onsuccess = () => resolve(req.result || null);
-        req.onerror = () => reject(req.error);
-        tx.oncomplete = () => db.close();
-        tx.onerror = () => db.close();
-        tx.onabort = () => db.close();
-      });
+      const data=await backgroundTransaction("readonly",store=>store.get("bg"));
+      if(data==null)return null;
+      if(data instanceof Blob)return data;
+      if(data.format===1&&data.bytes instanceof ArrayBuffer&&typeof data.mime==="string")return new Blob([data.bytes],{type:data.mime});
+      throw Error("Неизвестный формат сохранённого фона");
     }
     async function clearBlob() {
-      const db = await idb();
-      await new Promise((resolve, reject) => {
-        const tx = db.transaction("kv", "readwrite");
-        tx.objectStore("kv").delete("bg");
-        tx.oncomplete = () => { db.close(); resolve(); };
-        tx.onerror = () => { const error = tx.error; db.close(); reject(error); };
-        tx.onabort = () => { const error = tx.error; db.close(); reject(error || new Error("Транзакция IndexedDB отменена")); };
-      });
+      await backgroundTransaction("readwrite",store=>store.delete("bg"));
     }
     $("bgPick").addEventListener("click", () => bgFile.click());
     $("bgReset").addEventListener("click", async () => {
@@ -5586,7 +5585,7 @@ body.theme5-active .fog{display:none!important}
       const operation = ++bgOperation;
       applyPhoto("");
       await queueBgOperation(async () => {
-        if (operation === bgOperation) await clearBlob();
+        if (operation === bgOperation) {await clearBlob();localStorage.setItem("wd_custom_bg_enabled","0");}
       });
       startEl.value = "07:30";
       endEl.value = "16:00";
