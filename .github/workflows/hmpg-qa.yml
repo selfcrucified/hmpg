@@ -48,7 +48,7 @@ jobs:
           try{
             for(const [w,h,vh] of [[390,844,650],[375,667,520],[430,932,780],[844,390,320]]){
               const context=await browser.newContext({...devices['iPhone 13'],viewport:{width:w,height:h},deviceScaleFactor:1});
-              await context.route('**/*',r=>r.request().url().startsWith(origin)?r.continue():r.fulfill({status:503,headers:{'access-control-allow-origin':'*'},contentType:'application/json',body:'{}'}));
+              await context.route('**/*',r=>(r.request().url().startsWith(origin)||/^(?:blob:|data:)/.test(r.request().url()))?r.continue():r.fulfill({status:503,headers:{'access-control-allow-origin':'*'},contentType:'application/json',body:'{}'}));
               await context.addInitScript(()=>{
                 const native=window.fetch.bind(window);
                 window.fetch=(input,init)=>{
@@ -120,7 +120,7 @@ jobs:
                 if(backup.format!=='HMPG-backup'||backup.settings.wd_start!=='09:00'||!backup.background||backup.settings.wd_fx_rates_v1||backup.settings.wd_uav_confirmed_v2)throw Error('Invalid exported contents');
                 await page.evaluate(()=>document.getElementById('dataClose').click());
                 const clean=await browser.newContext({viewport:{width:1280,height:800}});
-                await clean.route('**/*',r=>r.request().url().startsWith(origin)?r.continue():r.abort());
+                await clean.route('**/*',r=>(r.request().url().startsWith(origin)||/^(?:blob:|data:)/.test(r.request().url()))?r.continue():r.abort());
                 await clean.addInitScript(()=>{const native=window.fetch.bind(window);window.fetch=(input,init)=>new URL(typeof input==='string'?input:input.url,location.href).origin===location.origin?native(input,init):Promise.resolve(new Response('{}',{status:503}));});
                 const target=await clean.newPage();target.on('pageerror',e=>report.errors.push(e.message));
                 await target.goto(origin,{waitUntil:'domcontentloaded'});
@@ -160,7 +160,7 @@ jobs:
             }
             for(const [w,h] of [[1920,1080],[800,500],[390,650]]){
               const context=await browser.newContext({viewport:{width:w,height:h}});
-              await context.route('**/*',r=>r.request().url().startsWith(origin)?r.continue():r.fulfill({status:503,headers:{'access-control-allow-origin':'*'},contentType:'application/json',body:'{}'}));
+              await context.route('**/*',r=>(r.request().url().startsWith(origin)||/^(?:blob:|data:)/.test(r.request().url()))?r.continue():r.fulfill({status:503,headers:{'access-control-allow-origin':'*'},contentType:'application/json',body:'{}'}));
               await context.addInitScript(()=>{
                 const native=window.fetch.bind(window);
                 window.fetch=(input,init)=>{
