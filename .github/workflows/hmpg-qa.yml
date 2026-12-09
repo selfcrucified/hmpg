@@ -48,7 +48,7 @@ jobs:
           try{
             for(const [w,h,vh] of [[390,844,650],[375,667,520],[430,932,780],[844,390,320]]){
               const context=await browser.newContext({...devices['iPhone 13'],viewport:{width:w,height:h},deviceScaleFactor:1});
-              await context.route('**/*',r=>r.request().url().startsWith(origin)?r.continue():r.abort());
+              await context.route('**/*',r=>r.request().url().startsWith(origin)?r.continue():r.fulfill({status:503,headers:{'access-control-allow-origin':'*'},contentType:'application/json',body:'{}'}));
               await context.addInitScript(({w,h,vh})=>{const vv=new EventTarget();Object.assign(vv,{width:w,height:vh,offsetLeft:0,offsetTop:0,scale:1});Object.defineProperty(window,'visualViewport',{configurable:true,value:vv})},{w,h,vh});
               const page=await context.newPage();page.on('pageerror',e=>report.errors.push(e.message));
               await page.goto(origin,{waitUntil:'domcontentloaded'});await page.waitForTimeout(700);
@@ -73,6 +73,7 @@ jobs:
                 return result;
               });
               report.regions??=[];report.regions.push({w,h,...regionResult});
+              // External feeds return a deterministic HTTP failure, not a WebKit routing/CORS error. Alert fixtures above still override this route.
               if(!regionResult.panelFits||regionResult.count!==4||regionResult.searchCount!==1||!regionResult.hiddenInitially||!regionResult.alertVisible||!regionResult.saved?.includes('RU-KRS')||regionResult.reset?.length!==2)report.failed.push({region:w,...regionResult});
               await page.evaluate(()=>{
                 const change=(id,value)=>{const e=document.getElementById(id);e.value=value;e.dispatchEvent(new Event('change',{bubbles:true}));};
@@ -102,7 +103,7 @@ jobs:
             }
             for(const [w,h] of [[1920,1080],[800,500],[390,650]]){
               const context=await browser.newContext({viewport:{width:w,height:h}});
-              await context.route('**/*',r=>r.request().url().startsWith(origin)?r.continue():r.abort());
+              await context.route('**/*',r=>r.request().url().startsWith(origin)?r.continue():r.fulfill({status:503,headers:{'access-control-allow-origin':'*'},contentType:'application/json',body:'{}'}));
               const page=await context.newPage();page.on('pageerror',e=>report.errors.push(e.message));
               await page.route(origin+'/?domino-fixture',r=>r.fulfill({contentType:'text/html; charset=utf-8',body:fixtureSource}));
               await page.goto(origin+'/?domino-fixture',{waitUntil:'domcontentloaded'});
