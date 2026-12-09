@@ -19,7 +19,8 @@ jobs:
       - uses: actions/checkout@v4
       - name: Fetch and validate public regional alert feed
         run: |
-          curl -fsSL --max-time 25 'https://pulse.errata.page/api/alerts/?series=0&region=RU-LEN,RU-SPE' -o /tmp/uav-status.json
+          curl -fsSL --max-time 25 'https://pulse.errata.page/api/alerts/?series=0' -o /tmp/uav-status.json
+          curl -fsSL --max-time 20 'https://api.errata.page/v1/regions?lang=ru' -o /tmp/uav-regions.json || rm -f /tmp/uav-regions.json
           python3 - <<'PY'
           import json
           from datetime import datetime, timezone
@@ -30,7 +31,21 @@ jobs:
           assert -60 <= age <= 180 and d['schema']==2 and d['sources'] and not d.get('unknown_regions')
           assert isinstance(d['active'],dict) and isinstance(d['cleared'],dict)
           keep=['schema','updated','sources','active','cleared','official_sources','official_regions']
-          p.write_text(json.dumps({k:d[k] for k in keep if k in d},ensure_ascii=False))
+          out={k:d[k] for k in keep if k in d}
+          out['hmpg_scope']='all'
+          try:
+              import re
+              rows=json.loads(Path('/tmp/uav-regions.json').read_text())['regions']
+              names={r['code']:r.get('name_ru') or r.get('name_en') or r['code']
+                     for r in rows if isinstance(r,dict) and isinstance(r.get('code'),str)
+                     and re.fullmatch(r'RU-[A-Z0-9]{2,4}',r['code'])}
+              assert 'RU-SPE' in names and 'RU-LEN' in names and len(names)>2
+              assert all(isinstance(v,str) and 0<len(v)<=120 for v in names.values())
+              out['hmpg_regions']=names
+              print('Region catalog entries:',len(names))
+          except (OSError,ValueError,KeyError,TypeError,AssertionError) as e:
+              print('Region catalog unavailable:',type(e).__name__)
+          p.write_text(json.dumps(out,ensure_ascii=False))
           print('Regional feed validated; age seconds:',round(age))
           PY
       - name: Publish snapshot to dedicated branch
