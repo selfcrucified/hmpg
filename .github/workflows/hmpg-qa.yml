@@ -73,8 +73,8 @@ jobs:
                 return result;
               });
               report.regions??=[];report.regions.push({w,h,...regionResult});
-              if(regionResult.count!==4||regionResult.searchCount!==1||!regionResult.hiddenInitially||!regionResult.alertVisible||!regionResult.saved?.includes('RU-KRS')||regionResult.reset?.length!==2)report.failed.push({region:w,...regionResult});
-              const capture=async(id,phase)=>{await page.waitForTimeout(260);const state=await page.evaluate(({id,vh,w})=>{
+              if(!regionResult.panelFits||regionResult.count!==4||regionResult.searchCount!==1||!regionResult.hiddenInitially||!regionResult.alertVisible||!regionResult.saved?.includes('RU-KRS')||regionResult.reset?.length!==2)report.failed.push({region:w,...regionResult});
+              const capture=async(id,phase)=>{await page.waitForFunction(id=>{const p=document.getElementById(id+'Panel');return p.getAnimations().every(a=>a.playState!=='running'&&a.playState!=='pending')},id,{timeout:3000});const state=await page.evaluate(({id,vh,w})=>{
                 const p=document.getElementById(id+'Panel'),r=p.getBoundingClientRect(),rect=e=>{const r=e.getBoundingClientRect();return {x:r.x,y:r.y,w:r.width,h:r.height,right:r.right,bottom:r.bottom}},visible=e=>{const s=getComputedStyle(e),r=e.getBoundingClientRect();return s.visibility!=='hidden'&&s.display!=='none'&&r.width>0&&r.height>0};
                 const controls=[...p.querySelectorAll('.casino-actions button,#unoActions button,.compact-game-close')].filter(visible).map(e=>({id:e.id||'close',...rect(e)}));
                 const inside=(q,b)=>q.x>=b.x-1&&q.y>=b.y-1&&q.right<=b.right+1&&q.bottom<=b.bottom+1;
