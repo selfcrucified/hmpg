@@ -5691,17 +5691,35 @@ body.theme5-active .fog{display:none!important}
         }
         if(!Object.keys(settings).length)throw Error("В копии нет настроек");
         const cat=JSON.parse(settings.wd_uav_catalog_v1||"{}");
-        if(settings.wd_uav_regions_v1&&JSON.parse(settings.wd_uav_regions_v1).some(id=>id!=="RU-SPE"&&id!=="RU-LEN"&&!Object.hasOwn(cat,id)))throw Error("В копии нет справочника выбранного региона");
+        if(settings.wd_uav_regions_v1){
+          const ids=JSON.parse(settings.wd_uav_regions_v1),custom=ids.filter(id=>id!=="RU-SPE"&&id!=="RU-LEN");
+          if(custom.length&&(!Object.hasOwn(cat,"RU-SPE")||!Object.hasOwn(cat,"RU-LEN")||custom.some(id=>!Object.hasOwn(cat,id))))throw Error("В копии нет полного справочника выбранных регионов");
+        }
         let background=null;
         if(doc.background!==null&&doc.background!==undefined){
           const d=doc.background;
           if(!isObj(d)||typeof d.mime!=="string"||!/^image\/(?:png|jpeg|webp|gif|avif|bmp|x-icon|vnd.microsoft.icon)$/.test(d.mime)||typeof d.base64!=="string"||d.base64.length>Math.ceil(MAX_BG/3)*4||d.base64.length%4!==0||/[^A-Za-z0-9+/=]/.test(d.base64)||/=/.test(d.base64.slice(0,-2))||!/[A-Za-z0-9+/]{2,4}={0,2}$/.test(d.base64))throw Error("Недопустимый формат фона");
           const raw=atob(d.base64);if(!raw.length||raw.length>MAX_BG)throw Error("Фон слишком большой");
-          background=new Blob([Uint8Array.from(raw,c=>c.charCodeAt(0))],{type:d.mime});
+          const bytes=new Uint8Array(raw.length);for(let i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i);
+          background=new Blob([bytes],{type:d.mime});
         }
         if(settings.wd_custom_bg_enabled==="1"&&!background)throw Error("В копии отсутствует активный фон");
         if(background&&!Object.hasOwn(settings,"wd_custom_bg_enabled"))throw Error("В копии отсутствует настройка пользовательского фона");
         return {settings,background};
+      }
+      async function checkBackground(blob){
+        if(!blob)return;
+        const url=URL.createObjectURL(blob);
+        let timer;
+        try{
+          await new Promise((resolve,reject)=>{
+            const img=new Image();
+            img.onload=()=>{if(img.naturalWidth>0&&img.naturalHeight>0)resolve();else reject(Error("Некорректные размеры фона"));};
+            img.onerror=()=>reject(Error("Изображение фона повреждено или не поддерживается браузером"));
+            timer=setTimeout(()=>reject(Error("Не удалось проверить изображение фона")),10000);
+            img.src=url;
+          });
+        }finally{clearTimeout(timer);URL.revokeObjectURL(url);}
       }
       async function encodeBlob(blob){
         if(!blob)return null;
@@ -5758,7 +5776,9 @@ body.theme5-active .fog{display:none!important}
           if(!file.files[0]||busy)return;setBusy(true);pending=null;apply.hidden=true;
           try{
             const f=file.files[0];if(f.size>MAX_FILE)throw Error("Файл больше 32 МБ");
-            pending=validate(JSON.parse(await f.text()));
+            const candidate=validate(JSON.parse(await f.text()));
+            await checkBackground(candidate.background);
+            pending=candidate;
             say("Копия проверена: "+Object.keys(pending.settings).length+" записей"+(pending.background?", фон":"")+". Записи из копии заменят соответствующие текущие данные. Рекомендуется сначала сохранить текущую копию.");
             apply.hidden=false;
           }catch(e){say("Копия отклонена: "+(e.message||e));}finally{file.value="";setBusy(false);}
