@@ -1,0 +1,16 @@
+name: HMPG concert source probe
+on:
+  push:
+    branches: ['qa/1.2']
+    paths: ['scripts/probe-concerts.py','.github/workflows/concert-probe.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: python -m pip install beautifulsoup4
+      - run: python scripts/probe-concerts.py
