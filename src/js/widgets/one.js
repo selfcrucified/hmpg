@@ -272,6 +272,15 @@
         if(!Number.isFinite(at)||at<=0||at>8.64e15)return null;
         return fightsFrom(page,href,at,live);
       }
+      const SNAPSHOT="https://raw.githubusercontent.com/selfcrucified/hmpg/hmpg-one-feed/one-status.json";
+      async function sharedSchedule(){
+        const data=await fetchWidgetData(SNAPSHOT,"json",8000);
+        const age=Date.now()-data?.at;
+        if(data?.format!==3||!Number.isFinite(age)||age<0||age>7*86400000||!Array.isArray(data.rows))throw Error("Резервная афиша ONE недоступна");
+        const rows=selectDays(data.rows.filter(g=>g&&nameText(g.a||"")&&nameText(g.b||"")),Date.now());
+        if(!rows.length)throw Error("Резервное расписание пусто");
+        return {rows,age,at:data.at};
+      }
       let nextFetch=0,hasLoaded=false;
       async function load(){
         const now=Date.now();
@@ -286,6 +295,17 @@
             else if(c?.format===2&&cacheAge(c)<86400000)cached=selectDays(c.rows.filter(g=>nameText(g.a)&&nameText(g.b)).map(g=>({...g,verified:false,winner:"",done:false})),now);
           }catch(_){}
           paint(cached,cached.length?"Обновление расписания…":"Загрузка расписания…");
+        }
+        let backup=null;
+        try{backup=await sharedSchedule();}catch(_){}
+        if(backup&&backup.age<=90*60000){
+          cacheWidget("wd_one",{format:3,rows:backup.rows,at:backup.at});
+          paint(backup.rows,"");
+          return;
+        }
+        if(backup&&(!cached.length||backup.age<6*3600000)){
+          cached=backup.rows;
+          paint(cached,"Обновление расписания…");
         }
         try{
           const links=eventLinks(await raw("https://www.onefc.com/events/"));

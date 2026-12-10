@@ -1,0 +1,40 @@
+name: ONE schedule snapshot
+on:
+  push:
+    branches: ['main','qa/1.2.2']
+    paths: ['.github/workflows/one-snapshot.yml','scripts/publish-one.cjs','src/js/widgets/one.js']
+  schedule:
+    - cron: '17 * * * *'
+  workflow_dispatch:
+concurrency:
+  group: hmpg-one-feed
+  cancel-in-progress: false
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --no-package-lock playwright@1.56.1
+      - run: npx playwright install --with-deps chromium
+      - run: node scripts/publish-one.cjs
+      - name: Publish factual fight schedule to separate branch
+        run: |
+          git config user.name 'hmpg-sports[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          if git ls-remote --exit-code --heads origin hmpg-one-feed >/dev/null; then
+            git fetch origin hmpg-one-feed
+            git checkout -B hmpg-one-feed FETCH_HEAD
+          else
+            git checkout --orphan hmpg-one-feed
+            git rm -rf .
+          fi
+          cp /tmp/one-status.json one-status.json
+          git add one-status.json
+          git commit -m 'Refresh ONE schedule snapshot'
+          git push origin HEAD:refs/heads/hmpg-one-feed
