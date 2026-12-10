@@ -299,7 +299,7 @@
           for(let i=0;i<all.length;i+=3){
             const batch=await Promise.all(all.slice(i,i+3).map(get));
             rows.push(...batch.flat());
-            if(rows.length)paint(selectDays([...rows,...cached.filter(g=>failed.has(g.href))],now),"Обновление расписания…");
+            if(rows.length&&!shownRows.length)paint(selectDays(rows,now),"Обновление расписания…");
           }
           if(!rows.length)throw Error("Не удалось получить карточки боёв");
           rows.push(...cached.filter(g=>failed.has(g.href)));

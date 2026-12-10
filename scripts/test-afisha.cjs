@@ -34,7 +34,8 @@ const server=http.createServer((req,res)=>{const p=path.resolve(root,"."+new URL
   const initial=await page.evaluate(()=>({status:document.getElementById("afishaStatus").textContent,items:[...document.querySelectorAll(".afisha-event")].map(a=>({title:a.querySelector("strong").textContent,href:a.href,venue:a.children[1].textContent,details:a.children[2].textContent,day:a.parentElement.firstElementChild.textContent})),cols:document.querySelectorAll(".afisha-col").length}));
   if(live){console.log("LIVE_AFISHA",JSON.stringify({engine,...initial,errors}));assert(!initial.status.includes("Источник недоступен"),initial.status);assert(initial.items.length>0,"No verified matching events");return;}
   assert.deepEqual(initial.items.map(x=>x.title),["Black Metal QA","Black Metal QA","DSBM QA"]);assert.equal(initial.cols,2);
-  const geometry=await page.evaluate(async()=>{document.querySelector(".afisha-tab").click();await new Promise(r=>setTimeout(r,350));const r=document.querySelector(".afisha-panel").getBoundingClientRect();return {open:window.hmpgPanels.isOpen("afisha"),fits:r.left>=0&&r.right<=innerWidth&&r.top>=0&&r.bottom<=innerHeight};});
+  await page.locator(".afisha-tab").hover({timeout:5000});
+  const geometry=await page.evaluate(async()=>{await new Promise(r=>setTimeout(r,350));const r=document.querySelector(".afisha-panel").getBoundingClientRect();return {open:window.hmpgPanels.isOpen("afisha"),fits:r.left>=0&&r.right<=innerWidth&&r.top>=0&&r.bottom<=innerHeight};});
   assert(geometry.open&&geometry.fits,JSON.stringify(geometry));
   await page.evaluate(()=>{document.getElementById("afishaClose").click();const genre=document.getElementById("afishaGenre");genre.value="jazz";genre.dispatchEvent(new Event("change"));document.getElementById("afishaApply").click();});
   await page.waitForFunction(()=>document.querySelector(".afisha-event strong")?.textContent==="Джаз QA");
