@@ -1,4 +1,4 @@
-import urllib.request as u, json, urllib.error
+import urllib.request as u, json, urllib.error, re
 BASE="https://spontanno.space/mcp"
 origin="https://selfcrucified.github.io"
 session=None
@@ -31,12 +31,12 @@ try:
     call("notifications/initialized",{},None)
     tools=call("tools/list").get("tools",[])
     print("SCHEMAS",json.dumps([t for t in tools if t["name"] in ("list_cities","search_events")],ensure_ascii=False)[:15000])
-    cities=call("tools/call",{"name":"list_cities","arguments":{}})
-    print("CITIES",json.dumps(cities,ensure_ascii=False)[:16000])
-    search=next(t for t in tools if t["name"]=="search_events")
-    props=search["inputSchema"]["properties"]
-    args={k:v for k,v in {"city":"spb","query":"black metal","categories":["music","festival"],"limit":20,"date_from":"2026-12-10","date_to":"2027-03-10","from_date":"2026-12-10","to_date":"2027-03-10"}.items() if k in props}
-    print("ARGS",args)
-    result=call("tools/call",{"name":"search_events","arguments":args})
-    print("EVENTS",json.dumps(result,ensure_ascii=False)[:16000])
+    for city in ["Выборг","Гатчина","Всеволожск","Сосновый Бор","Мурино","Кудрово","Тихвин","Кингисепп","Луга","Приозерск","Тосно","Кириши","Ленинградская область"]:
+        try:
+            d=call("tools/call",{"name":"list_cities","arguments":{"query":city}}).get("structuredContent",{})
+            print("CITY",city,json.dumps(d,ensure_ascii=False)[:1200])
+        except Exception as e:print("CITY ERROR",city,repr(e))
+    for q in ["black metal","блэк-метал","пост-блэк"]:
+        d=call("tools/call",{"name":"search_events","arguments":{"city":"spb","query":q,"categories":["music","festival"],"limit":20,"date_from":"2026-12-10","date_to":"2027-03-10"}}).get("structuredContent",{})
+        print("BLACK",q,"total",d.get("total"),json.dumps([{"title":e.get("title"),"teaser":e.get("teaser"),"city":e.get("city")} for e in d.get("events",[]) if re.search(r"black[\s-]*(?:metal|hop)|бл[эе]к|dsbm|grima|nocturnal",str(e.get("title"))+" "+str(e.get("teaser")),re.I)],ensure_ascii=False)[:7000])
 except Exception as e: print("ERROR",repr(e));raise
