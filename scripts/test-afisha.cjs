@@ -1,7 +1,7 @@
 const {chromium,webkit,devices}=require("playwright"),fs=require("fs"),http=require("http"),path=require("path"),assert=require("node:assert/strict");
 const engine=process.env.ENGINE||"chromium",live=process.env.LIVE==="1",root=process.cwd();
 const mime={".html":"text/html; charset=utf-8",".webp":"image/webp",".png":"image/png",".svg":"image/svg+xml",".woff2":"font/woff2"};
-const server=http.createServer((req,res)=>{const p=path.resolve(root,"."+new URL(req.url,"http://localhost").pathname);if(!p.startsWith(root+path.sep)&&p!==root){res.writeHead(403);return res.end()}fs.readFile(p===root?path.join(root,"index.html"):p,(e,b)=>{if(e){res.writeHead(404);return res.end()}res.writeHead(200,{"Content-Type":mime[path.extname(p)]||"application/octet-stream"});res.end(b)})});
+const server=http.createServer((req,res)=>{const p=path.resolve(root,"."+new URL(req.url,"http://localhost").pathname);if(!p.startsWith(root+path.sep)&&p!==root){res.writeHead(403);return res.end()}fs.readFile(p===root?path.join(root,"index.html"):p,(e,b)=>{if(e){res.writeHead(404);return res.end()}res.writeHead(200,{"Content-Type":mime[path.extname(p===root?path.join(root,"index.html"):p)]||"application/octet-stream"});res.end(b)})});
 (async()=>{
  await new Promise(r=>server.listen(0,"127.0.0.1",r));const origin="http://127.0.0.1:"+server.address().port;
  const browser=await ({chromium,webkit}[engine]).launch();const errors=[];let queries=0;
@@ -44,6 +44,7 @@ const server=http.createServer((req,res)=>{const p=path.resolve(root,"."+new URL
   await page.evaluate(()=>document.getElementById("afishaOn").click());assert(await page.locator("#afisha").evaluate(e=>e.hidden));
   queries=await page.evaluate(()=>window.__afishaRequests||0);await page.evaluate(()=>window.refreshAfisha());assert.equal(await page.evaluate(()=>window.__afishaRequests||0),queries);
   await page.setViewportSize({width:390,height:844});
+  await page.waitForFunction(()=>document.getElementById("afisha").closest("#compactDashboard")!==null);
   const mobile=await page.evaluate(()=>({compact:document.getElementById("afisha").closest("#compactDashboard")!==null,group:document.getElementById("afisha").parentElement.classList.contains("compact-sports")}));
   assert(mobile.compact&&mobile.group,JSON.stringify(mobile));
   assert.deepEqual(errors,[]);

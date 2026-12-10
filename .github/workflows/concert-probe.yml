@@ -2,7 +2,7 @@ name: HMPG concert live smoke
 on:
   push:
     branches: ['qa/1.2']
-    paths: ['.github/workflows/concert-probe.yml']
+    paths: ['.github/workflows/concert-probe.yml','scripts/test-afisha.cjs']
   workflow_dispatch:
 permissions:
   contents: read
