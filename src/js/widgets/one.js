@@ -118,7 +118,8 @@
         const lastDay=last?dayKey(last.at):null;
         return valid.filter(g=>dayKey(g.at)>=today||dayKey(g.at)===lastDay).map(g=>{
           const past=dayKey(g.at)<today,done=g.verified===true&&["a","b"].includes(g.winner);
-          return {...g,done,winner:done?g.winner:"",live:!done&&!past&&g.live===true,day:dayLabel(g.at,now),label:done?(g.result||"WIN"):past?"—":oneClock.format(g.at)};
+          const neutral=g.verified===true&&["NC","DRAW"].includes(g.result);
+          return {...g,done,winner:done?g.winner:"",live:!done&&!neutral&&!past&&g.live===true,day:dayLabel(g.at,now),label:done?(g.result||"WIN"):neutral?g.result:past?"—":oneClock.format(g.at)};
         });
       }
       function eventLinks(html){
@@ -144,32 +145,67 @@
           return u.hostname==="www.onefc.com"?(u.pathname.match(/^\/athletes\/([a-z0-9-]{1,100})\/?$/i)||[])[1]?.toLowerCase():null;
         }catch(_){return null;}
       }
-      const resultPattern=/^WIN(?:\s+([A-Z]{1,8})(?:\s*\(R(\d{1,2})\))?)?$/i;
       function resultText(a){return a.textContent.trim().replace(/\s+/g," ");}
+      // The live site repeats the long and abbreviated result for different
+      // screen sizes, e.g. WIN Split Decision (R3) SD (R3). Never use that
+      // text as the athlete's name, and never infer a winner from position.
+      const methods=[
+        ["SD",/^(?:split\s+decision|SD)\b/i],["UD",/^(?:unanimous\s+decision|UD)\b/i],
+        ["MD",/^(?:majority\s+decision|MD)\b/i],["TKO",/^(?:technical\s+knockout|TKO)\b/i],
+        ["KO",/^(?:knockout|KO)\b/i],["SUB",/^(?:submission|SUB)\b/i],
+        ["DQ",/^(?:disqualification|DQ)\b/i],["DEC",/^(?:decision|DEC)\b/i],
+        ["RTD",/^(?:retirement|RTD)\b/i],["WO",/^(?:walkover|WO)\b/i]
+      ];
+      function parseResult(text){
+        const t=text.trim().replace(/\s+/g," ");
+        if(/^(?:no\s+contest|NC)(?:\s|$)/i.test(t))return {kind:"neutral",label:"NC"};
+        if(/^(?:draw|(?:majority|split|unanimous)\s+draw)(?:\s|$)/i.test(t))return {kind:"neutral",label:"DRAW"};
+        if(!/^WIN(?:\s|$)/i.test(t))return null;
+        const rest=t.replace(/^WIN\s*/i,"");
+        if(!rest)return {kind:"win",label:"WIN"};
+        const method=methods.find(([,pattern])=>pattern.test(rest));
+        if(!method)return null;
+        const round=rest.match(/\(\s*R\s*(\d{1,2})\s*\)|\bround\s+(\d{1,2})\b/i);
+        return {kind:"win",label:method[0]+(round?" R"+(round[1]||round[2]):"")};
+      }
+      function nameText(text){
+        return !!text&&text.length<=160&&!parseResult(text)&&!/^(?:WIN|LOSS|LOSE|NO\s+CONTEST|DRAW|NC)(?:\s|$)/i.test(text)&&!/\b(?:WIN|NO\s+CONTEST)\s+(?:SD|UD|MD|KO|TKO|SUB|split|unanimous|majority|knockout|submission)\b/i.test(text);
+      }
+      function fighterName(links,id){
+        const matching=links.filter(x=>athlete(x)===id);
+        for(const el of matching){
+          for(const part of el.querySelectorAll('[class*="name"],[itemprop="name"]')){
+            const text=resultText(part);
+            if(nameText(text))return text;
+          }
+        }
+        const named=matching.find(el=>nameText(resultText(el)));
+        return named?resultText(named):pretty(id);
+      }
       function fightsFrom(html,href,at,live=false){
         const doc=new DOMParser().parseFromString(html,"text/html"),rows=[],seen=new Set();
         const anchors=[...doc.querySelectorAll("a[href]")].filter(a=>athlete(a));
         for(const anchor of anchors){
-          // Locate the smallest actual bout container, never pair arbitrary
-          // athletes from a news article, navigation or unrelated cards.
           let card=anchor.parentElement,ids=[],links=[];
           while(card&&card!==doc.body){
             links=[...card.querySelectorAll("a[href]")].filter(a=>athlete(a));
             ids=[...new Set(links.map(athlete))];
             if(ids.length>2)break;
-            if(ids.length===2&&(/\bVS\b/i.test(card.textContent)||links.some(a=>resultPattern.test(resultText(a)))))break;
+            if(ids.length===2&&(/\bVS\b/i.test(card.textContent)||links.some(a=>parseResult(resultText(a)))))break;
             card=card.parentElement;
           }
           if(!card||card===doc.body||ids.length!==2)continue;
-          const named=links.filter(a=>!resultPattern.test(resultText(a))&&resultText(a)&&resultText(a).length<160);
+          // Preserve visual fighter order from links containing the actual names;
+          // where only a result link is present, retain both linked athlete IDs.
+          const named=links.filter(el=>nameText(resultText(el)));
           const ordered=[...new Set(named.map(athlete).concat(ids))];
           if(ordered.length!==2)continue;
           const [a,b]=ordered,key=[a,b].sort().join("|");
           if(seen.has(key))continue;seen.add(key);
-          const results=links.map(el=>({id:athlete(el),match:resultText(el).match(resultPattern)})).filter(x=>x.match);
-          const winners=[...new Set(results.map(x=>x.id))];
-          const win=winners.length===1?results[0]:null;
-          const name=id=>{const el=named.find(x=>athlete(x)===id);return el?resultText(el):pretty(id)};
+          const results=links.map(el=>({id:athlete(el),result:parseResult(resultText(el))})).filter(x=>x.result);
+          const wins=results.filter(x=>x.result.kind==="win"),winners=[...new Set(wins.map(x=>x.id))];
+          const neutral=results.find(x=>x.result.kind==="neutral");
+          const win=!neutral&&winners.length===1?wins.find(x=>x.result.label!=="WIN")||wins[0]:null;
           const image=id=>{
             for(const el of links.filter(x=>athlete(x)===id)){
               const img=el.querySelector("img");
@@ -178,10 +214,10 @@
             }
             return "";
           };
-          rows.push({a:name(a),b:name(b),aLogo:image(a),bLogo:image(b),href,at,
-            done:!!win,verified:!!win,winner:win?(win.id===a?"a":"b"):"",
-            result:win?[win.match[1]||"WIN",win.match[2]?"R"+win.match[2]:""].filter(Boolean).join(" "):"",
-            live:!win&&live===true});
+          rows.push({a:fighterName(links,a),b:fighterName(links,b),aLogo:image(a),bLogo:image(b),href,at,
+            done:!!win,verified:!!win||!!neutral,winner:win?(win.id===a?"a":"b"):"",
+            result:win?win.result.label:neutral?neutral.result.label:"",
+            live:!win&&!neutral&&live===true});
         }
         return rows;
       }
@@ -226,7 +262,7 @@
         let cached=[];
         try{
           const c=JSON.parse(localStorage.getItem("wd_one")||"null");
-          if(c?.format===2&&cacheAge(c)<6*3600000)cached=selectDays(c.rows,now);
+          if(c?.format===3&&cacheAge(c)<6*3600000)cached=selectDays(c.rows,now);
         }catch(_){}
         paint(cached);
         if(now<nextFetch)return;
@@ -255,7 +291,7 @@
           }
           rows.push(...cached.filter(g=>failed.has(g.href)));
           const selected=selectDays(rows,Date.now());
-          cacheWidget("wd_one",{format:2,rows:selected,at:Date.now()});
+          cacheWidget("wd_one",{format:3,rows:selected,at:Date.now()});
           paint(selected);
           if(selected.some(g=>g.live))nextFetch=now+60000;
         }catch(_){}

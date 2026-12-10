@@ -4058,3 +4058,11 @@ body.drag-on:not(.no-dm) #dm > .dm-tab,body.grid-visible .dm-tab,body.grid-activ
 
 /* Compact, readable method and round in the ONE result column. */
 .one .sc{font-size:11px;white-space:normal;overflow-wrap:normal;text-align:center;line-height:1.15}
+
+/* Open sport panels must sit above dashboard controls even with a saved drag layout. */
+body.sport-open :is(#khl,#one,#afisha).open{z-index:76!important}
+body.sport-open #browserSearch{opacity:0!important;visibility:hidden!important;pointer-events:none!important}
+body.sport-open #browserSearch *{pointer-events:none!important}
+body.sport-open #favoriteLinks,body.sport-open #favoriteLinks *{pointer-events:none!important}
+.one .nm.win{color:#7dff7a!important}
+.one .nm.lose{color:#ff7a7a!important}

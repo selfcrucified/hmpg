@@ -1,7 +1,7 @@
 name: HMPG 1.1 browser regression
 on:
   push:
-    branches: ['qa/1.1','qa/1.1.1','qa/1.2']
+    branches: ['qa/1.1','qa/1.1.1','qa/1.2','qa/1.2.1']
   workflow_dispatch:
 permissions:
   contents: read
@@ -25,6 +25,10 @@ jobs:
         env:
           ENGINE: ${{ matrix.engine }}
         run: node scripts/test-afisha.cjs
+      - name: Check ONE colors and sport overlay priority
+        env:
+          ENGINE: ${{ matrix.engine }}
+        run: node scripts/test-sport-overlay.cjs
       - name: Check game windows with reduced visible viewport
         env:
           ENGINE: ${{ matrix.engine }}
@@ -63,7 +67,7 @@ jobs:
               const games=["2026-12-09","2026-12-10","2026-12-15","2026-12-16","2027-01-09","2027-01-10"].map((d,i)=>({id:i+1,at:at(d),state:i===0?"finished":"not_yet_started",a:"A",b:"B"}));
               const upcoming=K.selectDays(games,now).map(x=>x.id);
               const links=O.eventLinks('<nav><a href="/events/one-unrelated/">Nav</a></nav><h2>Next Event</h2><a href="/events/one-friday-fights-182/">Next</a><h2>Upcoming Events</h2><a href="/events/onefightnight50/">Next 2</a><h2>Past Events</h2><a href="/events/one-friday-fights-181/">Past</a><a href="/events/one-friday-fights-180/">Older</a>');
-              const fixture='<article><a href="/athletes/other/">Unrelated</a></article><section><div><a href="/athletes/fighter-b/">WIN KO (R2)</a><a href="/athletes/fighter-a/">Fighter A</a> VS <a href="/athletes/fighter-b/">Fighter B</a></div><div><a href="/athletes/fighter-c/">Fighter C</a> VS <a href="/athletes/fighter-d/">Fighter D</a></div></section>';
+              const fixture='<article><a href="/athletes/other/">Unrelated</a></article><section><div><a href="/athletes/fighter-b/">WIN Knockout (R2) KO (R2)</a><a href="/athletes/fighter-a/">Fighter A</a> VS <a href="/athletes/fighter-b/">Fighter B</a></div><div><a href="/athletes/fighter-c/">Fighter C</a> VS <a href="/athletes/fighter-d/">Fighter D</a></div><div><a href="/athletes/first-athlete/">WIN Split Decision (R3) SD (R3)</a><a href="/athletes/second-athlete/">Second Athlete</a></div><div><a href="/athletes/third-athlete/">No Contest NC</a><a href="/athletes/fourth-athlete/">No Contest NC</a></div></section>';
               const rows=O.fightsFrom(fixture,links.past[0],at("2026-12-04"));
               const other={...rows[0],at:at("2026-11-27")},future={...rows[1],at:at("2026-12-11"),href:links.future[0]};
               const chosen=O.selectDays([other,...rows,future],now);
@@ -71,7 +75,7 @@ jobs:
             },{khl:fs.readFileSync("src/js/widgets/khl.js","utf8"),one:fs.readFileSync("src/js/widgets/one.js","utf8"),shared:fs.readFileSync("src/js/core/panels-and-sport.js","utf8")});
             await sportPage.close();
             report.sport=sportCheck;
-            if(sportCheck.upcoming.join(",")!=="1,2,3,4,5"||sportCheck.links.future.length!==2||sportCheck.links.past.length!==2||sportCheck.rows.length!==2||sportCheck.rows[0].winner!=="b"||sportCheck.rows[0].result!=="KO R2"||sportCheck.rows[1].done||sportCheck.chosen.length!==3||sportCheck.chosen[1].label!=="—")report.failed.push({sport:sportCheck});
+            if(sportCheck.upcoming.join(",")!=="1,2,3,4,5"||sportCheck.links.future.length!==2||sportCheck.links.past.length!==2||sportCheck.rows.length!==4||sportCheck.rows[0].winner!=="b"||sportCheck.rows[0].result!=="KO R2"||sportCheck.rows[1].done||sportCheck.rows[2].result!=="SD R3"||sportCheck.rows[2][sportCheck.rows[2].winner]!=="First Athlete"||sportCheck.rows[3].result!=="NC"||sportCheck.rows[3].winner||sportCheck.chosen.length!==5||sportCheck.chosen[1].label!=="—"||sportCheck.chosen[3].label!=="NC")report.failed.push({sport:sportCheck});
             for(const [w,h,vh] of [[390,844,650],[375,667,520],[430,932,780],[844,390,320]]){
               const context=await browser.newContext({...devices['iPhone 13'],viewport:{width:w,height:h},deviceScaleFactor:1});
               await context.route('**/*',r=>(r.request().url().startsWith(origin)||/^(?:blob:|data:)/.test(r.request().url()))?r.continue():r.fulfill({status:503,headers:{'access-control-allow-origin':'*'},contentType:'application/json',body:'{}'}));

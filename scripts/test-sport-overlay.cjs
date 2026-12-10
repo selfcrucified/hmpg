@@ -1,0 +1,42 @@
+const {chromium,webkit}=require("playwright"),fs=require("fs"),http=require("http"),path=require("path"),assert=require("node:assert/strict");
+const engine=process.env.ENGINE||"chromium",root=process.cwd();
+const html=fs.readFileSync("index.html","utf8").replace("      window.refreshOne = scheduleWidgetRefresh(load, 60 * 1000);","      window.__qaOnePaint=paint; window.__qaOneFights=fightsFrom; window.refreshOne=()=>{};");
+const server=http.createServer((req,res)=>{
+ const f=path.resolve(root,"."+new URL(req.url,"http://localhost").pathname);
+ if(f===root){res.writeHead(200,{"Content-Type":"text/html; charset=utf-8"});return res.end(html);}
+ if(!f.startsWith(root+path.sep)){res.writeHead(403);return res.end();}
+ fs.readFile(f,(err,b)=>{if(err){res.writeHead(404);return res.end();}res.writeHead(200,{"Content-Type":({".png":"image/png",".webp":"image/webp",".svg":"image/svg+xml",".woff2":"font/woff2",".ttf":"font/ttf"})[path.extname(f)]||"application/octet-stream"});res.end(b);});
+});
+(async()=>{
+ await new Promise(r=>server.listen(0,"127.0.0.1",r));const origin="http://127.0.0.1:"+server.address().port,browser=await ({chromium,webkit}[engine]).launch();
+ const report=[];
+ try{
+  for(const [width,height] of [[1920,1080],[1280,800],[390,844]]){
+   const ctx=await browser.newContext({viewport:{width,height}}),page=await ctx.newPage(),errors=[];
+   page.on("pageerror",e=>errors.push(e.message));
+   await ctx.route("**/*",r=>r.request().url().startsWith(origin)||/^(blob:|data:)/.test(r.request().url())?r.continue():r.fulfill({status:503,headers:{"access-control-allow-origin":"*"},body:"{}"}));
+   await ctx.addInitScript(()=>{localStorage.setItem("wd_concert_prefs_v1",JSON.stringify({on:false}));const native=window.fetch.bind(window);window.fetch=(input,init)=>new URL(typeof input==="string"?input:input.url,location.href).origin===location.origin?native(input,init):Promise.resolve(new Response("{}",{status:503}));});
+   await page.goto(origin,{waitUntil:"domcontentloaded"});
+   await page.waitForFunction(()=>typeof window.__qaOnePaint==="function");
+   await page.evaluate(()=>{
+    const card='<section><div><a href="/athletes/first-athlete/">WIN Split Decision (R3) SD (R3)</a><a href="/athletes/second-athlete/">Second Athlete</a></div><div><a href="/athletes/third-athlete/">No Contest NC</a><a href="/athletes/fourth-athlete/">No Contest NC</a></div></section>';
+    const rows=window.__qaOneFights(card,"https://www.onefc.com/events/one-test/",Date.now()-86400000);
+    window.__qaOnePaint(rows);document.querySelector(".compact-sports")?.classList.add("touch-revealed");
+    window.hmpgPanels.open("one");
+    const box=document.getElementById("browserSearch");box.classList.add("search-active");box.style.setProperty("--search-reveal","1");
+   });
+   await page.waitForTimeout(500);
+   const state=await page.evaluate(()=>{
+    const panel=document.querySelector(".one-panel"),search=document.getElementById("browserSearch"),r=panel.getBoundingClientRect();
+    const winner=panel.querySelector(".nm.win"),loser=panel.querySelector(".nm.lose");
+    const x=Math.max(1,Math.min(innerWidth-2,r.left+r.width/2)),y=Math.max(1,Math.min(innerHeight-2,r.top+r.height/2));
+    const hit=document.elementFromPoint(x,y);
+    return {sport:document.body.classList.contains("sport-open"),search:getComputedStyle(search).pointerEvents,visibility:getComputedStyle(search).visibility,hit:!!hit?.closest(".one-panel"),winner:winner?.textContent,loser:loser?.textContent,winColor:winner&&getComputedStyle(winner).color,loseColor:loser&&getComputedStyle(loser).color,neutral:panel.querySelectorAll("a")[1]?.querySelectorAll(".win,.lose").length,labels:[...panel.querySelectorAll(".sc")].map(x=>x.textContent)};
+   });
+   assert.equal(state.winner,"First Athlete");assert.equal(state.loser,"Second Athlete");assert.equal(state.winColor,"rgb(125, 255, 122)");assert.equal(state.loseColor,"rgb(255, 122, 122)");assert.equal(state.neutral,0);assert.deepEqual(state.labels,["SD R3","NC"]);assert(state.sport&&state.hit&&state.search==="none"&&state.visibility==="hidden",JSON.stringify(state));
+   await page.evaluate(()=>window.hmpgPanels.close("one"));assert.equal(await page.evaluate(()=>document.body.classList.contains("sport-open")),false);
+   assert.deepEqual(errors,[]);report.push({width,height,...state});await ctx.close();
+  }
+  console.log("SPORT_OVERLAY_REPORT",JSON.stringify({engine,report}));
+ }finally{await browser.close();server.close();}
+})().catch(e=>{console.error(e);server.close();process.exitCode=1});

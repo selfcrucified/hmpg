@@ -11,6 +11,11 @@
     }
     function update() {
       const dragMode = document.body.classList.contains('drag-on');
+      if(document.body.classList.contains('sport-open')){
+        if(lastActive!==false){box.classList.remove('search-active');lastActive=false;}
+        if(lastReveal!=='0'){box.style.setProperty('--search-reveal','0');lastReveal='0';}
+        return;
+      }
       const focused = box.contains(document.activeElement);
       let strength = 0;
       if (pointer && !dragMode && !focused && !document.body.classList.contains('no-search')) {
@@ -61,7 +66,8 @@
           event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey ||
           event.key.length !== 1 || event.isComposing ||
           document.body.classList.contains('drag-on') ||
-          document.body.classList.contains('game-open')) return;
+          document.body.classList.contains('game-open') ||
+          document.body.classList.contains('sport-open')) return;
       const active = document.activeElement;
       if (active && active !== document.body && active !== document.documentElement && active !== field) return;
       if (active === field) return;

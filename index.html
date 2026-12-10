@@ -4066,6 +4066,14 @@ body.drag-on:not(.no-dm) #dm > .dm-tab,body.grid-visible .dm-tab,body.grid-activ
 
 /* Compact, readable method and round in the ONE result column. */
 .one .sc{font-size:11px;white-space:normal;overflow-wrap:normal;text-align:center;line-height:1.15}
+
+/* Open sport panels must sit above dashboard controls even with a saved drag layout. */
+body.sport-open :is(#khl,#one,#afisha).open{z-index:76!important}
+body.sport-open #browserSearch{opacity:0!important;visibility:hidden!important;pointer-events:none!important}
+body.sport-open #browserSearch *{pointer-events:none!important}
+body.sport-open #favoriteLinks,body.sport-open #favoriteLinks *{pointer-events:none!important}
+.one .nm.win{color:#7dff7a!important}
+.one .nm.lose{color:#ff7a7a!important}
 </style>
 <style>
 
@@ -6480,7 +6488,10 @@ body.theme5-active .fog{display:none!important}
       const root=id=>document.getElementById(id);
       const panel=id=>games.includes(id)?root(id+"Panel"):root(id)?.querySelector("."+id+"-panel");
       const isOpen=id=>!!root(id)?.classList.contains("open");
-      function sync(){document.body.classList.toggle("game-open",games.some(isOpen));}
+      function sync(){
+        document.body.classList.toggle("game-open",games.some(isOpen));
+        document.body.classList.toggle("sport-open",sports.some(isOpen));
+      }
       function hide(id){
         const box=root(id);if(!box)return;
         box.classList.remove("open");
@@ -6492,7 +6503,9 @@ body.theme5-active .fog{display:none!important}
         const box=root(id),p=panel(id);if(!ids.includes(id)||!box||!p)return false;
         for(const other of ids)if(other!==id)hide(other);
         if(games.includes(id)){if(p.parentElement!==document.body)document.body.appendChild(p);p.classList.add("show");hydrateGameImages(p);}
-        box.classList.add("open");sync();return true;
+        box.classList.add("open");
+        if(sports.includes(id)&&document.getElementById("browserSearch")?.contains(document.activeElement))document.activeElement.blur();
+        sync();return true;
       }
       function toggle(id){if(isOpen(id)){close(id);return false;}return open(id);}
       document.addEventListener("click",e=>{
@@ -6859,7 +6872,8 @@ body.theme5-active .fog{display:none!important}
         const lastDay=last?dayKey(last.at):null;
         return valid.filter(g=>dayKey(g.at)>=today||dayKey(g.at)===lastDay).map(g=>{
           const past=dayKey(g.at)<today,done=g.verified===true&&["a","b"].includes(g.winner);
-          return {...g,done,winner:done?g.winner:"",live:!done&&!past&&g.live===true,day:dayLabel(g.at,now),label:done?(g.result||"WIN"):past?"—":oneClock.format(g.at)};
+          const neutral=g.verified===true&&["NC","DRAW"].includes(g.result);
+          return {...g,done,winner:done?g.winner:"",live:!done&&!neutral&&!past&&g.live===true,day:dayLabel(g.at,now),label:done?(g.result||"WIN"):neutral?g.result:past?"—":oneClock.format(g.at)};
         });
       }
       function eventLinks(html){
@@ -6885,32 +6899,67 @@ body.theme5-active .fog{display:none!important}
           return u.hostname==="www.onefc.com"?(u.pathname.match(/^\/athletes\/([a-z0-9-]{1,100})\/?$/i)||[])[1]?.toLowerCase():null;
         }catch(_){return null;}
       }
-      const resultPattern=/^WIN(?:\s+([A-Z]{1,8})(?:\s*\(R(\d{1,2})\))?)?$/i;
       function resultText(a){return a.textContent.trim().replace(/\s+/g," ");}
+      // The live site repeats the long and abbreviated result for different
+      // screen sizes, e.g. WIN Split Decision (R3) SD (R3). Never use that
+      // text as the athlete's name, and never infer a winner from position.
+      const methods=[
+        ["SD",/^(?:split\s+decision|SD)\b/i],["UD",/^(?:unanimous\s+decision|UD)\b/i],
+        ["MD",/^(?:majority\s+decision|MD)\b/i],["TKO",/^(?:technical\s+knockout|TKO)\b/i],
+        ["KO",/^(?:knockout|KO)\b/i],["SUB",/^(?:submission|SUB)\b/i],
+        ["DQ",/^(?:disqualification|DQ)\b/i],["DEC",/^(?:decision|DEC)\b/i],
+        ["RTD",/^(?:retirement|RTD)\b/i],["WO",/^(?:walkover|WO)\b/i]
+      ];
+      function parseResult(text){
+        const t=text.trim().replace(/\s+/g," ");
+        if(/^(?:no\s+contest|NC)(?:\s|$)/i.test(t))return {kind:"neutral",label:"NC"};
+        if(/^(?:draw|(?:majority|split|unanimous)\s+draw)(?:\s|$)/i.test(t))return {kind:"neutral",label:"DRAW"};
+        if(!/^WIN(?:\s|$)/i.test(t))return null;
+        const rest=t.replace(/^WIN\s*/i,"");
+        if(!rest)return {kind:"win",label:"WIN"};
+        const method=methods.find(([,pattern])=>pattern.test(rest));
+        if(!method)return null;
+        const round=rest.match(/\(\s*R\s*(\d{1,2})\s*\)|\bround\s+(\d{1,2})\b/i);
+        return {kind:"win",label:method[0]+(round?" R"+(round[1]||round[2]):"")};
+      }
+      function nameText(text){
+        return !!text&&text.length<=160&&!parseResult(text)&&!/^(?:WIN|LOSS|LOSE|NO\s+CONTEST|DRAW|NC)(?:\s|$)/i.test(text)&&!/\b(?:WIN|NO\s+CONTEST)\s+(?:SD|UD|MD|KO|TKO|SUB|split|unanimous|majority|knockout|submission)\b/i.test(text);
+      }
+      function fighterName(links,id){
+        const matching=links.filter(x=>athlete(x)===id);
+        for(const el of matching){
+          for(const part of el.querySelectorAll('[class*="name"],[itemprop="name"]')){
+            const text=resultText(part);
+            if(nameText(text))return text;
+          }
+        }
+        const named=matching.find(el=>nameText(resultText(el)));
+        return named?resultText(named):pretty(id);
+      }
       function fightsFrom(html,href,at,live=false){
         const doc=new DOMParser().parseFromString(html,"text/html"),rows=[],seen=new Set();
         const anchors=[...doc.querySelectorAll("a[href]")].filter(a=>athlete(a));
         for(const anchor of anchors){
-          // Locate the smallest actual bout container, never pair arbitrary
-          // athletes from a news article, navigation or unrelated cards.
           let card=anchor.parentElement,ids=[],links=[];
           while(card&&card!==doc.body){
             links=[...card.querySelectorAll("a[href]")].filter(a=>athlete(a));
             ids=[...new Set(links.map(athlete))];
             if(ids.length>2)break;
-            if(ids.length===2&&(/\bVS\b/i.test(card.textContent)||links.some(a=>resultPattern.test(resultText(a)))))break;
+            if(ids.length===2&&(/\bVS\b/i.test(card.textContent)||links.some(a=>parseResult(resultText(a)))))break;
             card=card.parentElement;
           }
           if(!card||card===doc.body||ids.length!==2)continue;
-          const named=links.filter(a=>!resultPattern.test(resultText(a))&&resultText(a)&&resultText(a).length<160);
+          // Preserve visual fighter order from links containing the actual names;
+          // where only a result link is present, retain both linked athlete IDs.
+          const named=links.filter(el=>nameText(resultText(el)));
           const ordered=[...new Set(named.map(athlete).concat(ids))];
           if(ordered.length!==2)continue;
           const [a,b]=ordered,key=[a,b].sort().join("|");
           if(seen.has(key))continue;seen.add(key);
-          const results=links.map(el=>({id:athlete(el),match:resultText(el).match(resultPattern)})).filter(x=>x.match);
-          const winners=[...new Set(results.map(x=>x.id))];
-          const win=winners.length===1?results[0]:null;
-          const name=id=>{const el=named.find(x=>athlete(x)===id);return el?resultText(el):pretty(id)};
+          const results=links.map(el=>({id:athlete(el),result:parseResult(resultText(el))})).filter(x=>x.result);
+          const wins=results.filter(x=>x.result.kind==="win"),winners=[...new Set(wins.map(x=>x.id))];
+          const neutral=results.find(x=>x.result.kind==="neutral");
+          const win=!neutral&&winners.length===1?wins.find(x=>x.result.label!=="WIN")||wins[0]:null;
           const image=id=>{
             for(const el of links.filter(x=>athlete(x)===id)){
               const img=el.querySelector("img");
@@ -6919,10 +6968,10 @@ body.theme5-active .fog{display:none!important}
             }
             return "";
           };
-          rows.push({a:name(a),b:name(b),aLogo:image(a),bLogo:image(b),href,at,
-            done:!!win,verified:!!win,winner:win?(win.id===a?"a":"b"):"",
-            result:win?[win.match[1]||"WIN",win.match[2]?"R"+win.match[2]:""].filter(Boolean).join(" "):"",
-            live:!win&&live===true});
+          rows.push({a:fighterName(links,a),b:fighterName(links,b),aLogo:image(a),bLogo:image(b),href,at,
+            done:!!win,verified:!!win||!!neutral,winner:win?(win.id===a?"a":"b"):"",
+            result:win?win.result.label:neutral?neutral.result.label:"",
+            live:!win&&!neutral&&live===true});
         }
         return rows;
       }
@@ -6967,7 +7016,7 @@ body.theme5-active .fog{display:none!important}
         let cached=[];
         try{
           const c=JSON.parse(localStorage.getItem("wd_one")||"null");
-          if(c?.format===2&&cacheAge(c)<6*3600000)cached=selectDays(c.rows,now);
+          if(c?.format===3&&cacheAge(c)<6*3600000)cached=selectDays(c.rows,now);
         }catch(_){}
         paint(cached);
         if(now<nextFetch)return;
@@ -6996,7 +7045,7 @@ body.theme5-active .fog{display:none!important}
           }
           rows.push(...cached.filter(g=>failed.has(g.href)));
           const selected=selectDays(rows,Date.now());
-          cacheWidget("wd_one",{format:2,rows:selected,at:Date.now()});
+          cacheWidget("wd_one",{format:3,rows:selected,at:Date.now()});
           paint(selected);
           if(selected.some(g=>g.live))nextFetch=now+60000;
         }catch(_){}
@@ -10304,6 +10353,11 @@ body:has(.favorite-editor:not([hidden])) ,body:has(.favorite-manager:not([hidden
     }
     function update() {
       const dragMode = document.body.classList.contains('drag-on');
+      if(document.body.classList.contains('sport-open')){
+        if(lastActive!==false){box.classList.remove('search-active');lastActive=false;}
+        if(lastReveal!=='0'){box.style.setProperty('--search-reveal','0');lastReveal='0';}
+        return;
+      }
       const focused = box.contains(document.activeElement);
       let strength = 0;
       if (pointer && !dragMode && !focused && !document.body.classList.contains('no-search')) {
@@ -10354,7 +10408,8 @@ body:has(.favorite-editor:not([hidden])) ,body:has(.favorite-manager:not([hidden
           event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey ||
           event.key.length !== 1 || event.isComposing ||
           document.body.classList.contains('drag-on') ||
-          document.body.classList.contains('game-open')) return;
+          document.body.classList.contains('game-open') ||
+          document.body.classList.contains('sport-open')) return;
       const active = document.activeElement;
       if (active && active !== document.body && active !== document.documentElement && active !== field) return;
       if (active === field) return;
@@ -11043,7 +11098,7 @@ start.onclick=()=>{unlock();silence();if(end){remaining=Math.max(0,end-Date.now(
 .sound-preview-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:4px 0;border-top:1px solid #ffffff20;white-space:nowrap}.sound-preview-row button{min-width:28px}.sound-ctl #soundPanel .fade-ctl{width:100%;margin:8px 0}
 #hmpgBuildVersion{position:fixed;left:50%;bottom:calc(4px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:3;color:var(--ink,#fff);opacity:.38;font:10px/1.2 system-ui,sans-serif;font-variant-numeric:tabular-nums;letter-spacing:.04em;white-space:nowrap;pointer-events:none;user-select:none;text-shadow:0 1px 3px #000}
 </style>
-<div id="hmpgBuildVersion" aria-label="Версия HMPG 1.2">v1.2</div>
+<div id="hmpgBuildVersion" aria-label="Версия HMPG 1.2.1">v1.2.1</div>
 <style id="compact-dashboard">
 #compactDashboard{display:none}
 body.compact-hmpg #compactDashboard{position:fixed;inset:0;z-index:4;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;gap:clamp(10px,2.5vh,22px);overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;padding:calc(42px + env(safe-area-inset-top,0px)) max(12px,env(safe-area-inset-right,0px)) calc(30px + env(safe-area-inset-bottom,0px)) max(12px,env(safe-area-inset-left,0px));scrollbar-width:thin}
@@ -11182,6 +11237,10 @@ body.compact-hmpg #compactDashboard .compact-touch-reveal{display:none}
  .hotzone #uavRegionList{max-height:min(180px,28dvh)}
  .hotzone .menu-tab svg{opacity:.75}
 }
+
+body.compact-hmpg.sport-open #compactDashboard .compact-sports:has(.open){z-index:76!important}
+body.compact-hmpg.sport-open #compactDashboard :is(#khl,#one,#afisha).open{z-index:76!important}
+body.compact-hmpg.sport-open #compactDashboard #browserSearch{opacity:0!important;visibility:hidden!important;pointer-events:none!important}
 </style>
 <style id="domino-compact-fit">
 /* Fit large hands even in the normal desktop panel. */

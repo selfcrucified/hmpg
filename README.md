@@ -6,7 +6,7 @@
 
 **Персональная стартовая страница браузера с настраиваемым рабочим пространством.**
 
-![Version](https://img.shields.io/badge/version-1.2-555555)
+![Version](https://img.shields.io/badge/version-1.2.1-555555)
 ![Web](https://img.shields.io/badge/web-responsive-555555)
 ![JavaScript](https://img.shields.io/badge/JavaScript-vanilla-555555)
 ![Storage](https://img.shields.io/badge/storage-local-555555)

@@ -136,3 +136,7 @@ body.compact-hmpg #compactDashboard .compact-touch-reveal{display:none}
  .hotzone #uavRegionList{max-height:min(180px,28dvh)}
  .hotzone .menu-tab svg{opacity:.75}
 }
+
+body.compact-hmpg.sport-open #compactDashboard .compact-sports:has(.open){z-index:76!important}
+body.compact-hmpg.sport-open #compactDashboard :is(#khl,#one,#afisha).open{z-index:76!important}
+body.compact-hmpg.sport-open #compactDashboard #browserSearch{opacity:0!important;visibility:hidden!important;pointer-events:none!important}

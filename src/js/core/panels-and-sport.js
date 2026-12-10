@@ -12,7 +12,10 @@
       const root=id=>document.getElementById(id);
       const panel=id=>games.includes(id)?root(id+"Panel"):root(id)?.querySelector("."+id+"-panel");
       const isOpen=id=>!!root(id)?.classList.contains("open");
-      function sync(){document.body.classList.toggle("game-open",games.some(isOpen));}
+      function sync(){
+        document.body.classList.toggle("game-open",games.some(isOpen));
+        document.body.classList.toggle("sport-open",sports.some(isOpen));
+      }
       function hide(id){
         const box=root(id);if(!box)return;
         box.classList.remove("open");
@@ -24,7 +27,9 @@
         const box=root(id),p=panel(id);if(!ids.includes(id)||!box||!p)return false;
         for(const other of ids)if(other!==id)hide(other);
         if(games.includes(id)){if(p.parentElement!==document.body)document.body.appendChild(p);p.classList.add("show");hydrateGameImages(p);}
-        box.classList.add("open");sync();return true;
+        box.classList.add("open");
+        if(sports.includes(id)&&document.getElementById("browserSearch")?.contains(document.activeElement))document.activeElement.blur();
+        sync();return true;
       }
       function toggle(id){if(isOpen(id)){close(id);return false;}return open(id);}
       document.addEventListener("click",e=>{
