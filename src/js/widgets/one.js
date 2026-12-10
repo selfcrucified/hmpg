@@ -48,8 +48,10 @@
         const parts = new Intl.DateTimeFormat("en-US", { timeZone: "Europe/Moscow", day: "numeric", month: "numeric" }).formatToParts(ts);
         return `${Number(parts.find((p) => p.type === "day").value)} ${months[Number(parts.find((p) => p.type === "month").value) - 1]}`;
       }
-      function paint(rows) {
+      let shownRows=[],feedStatus="Загрузка расписания…";
+      function paint(rows,message="") {
         rows=safeSportRows(selectDays(rows),"one");
+        shownRows=rows;feedStatus=message;
         const left=list.scrollLeft,top=list.scrollTop;
         list.replaceChildren();
         const groups = [];
@@ -58,7 +60,13 @@
           if (!col) { col = { day: g.day, games: [] }; groups.push(col); }
           col.games.push(g);
         });
-        if (!groups.length) { box.hidden = true; window.hmpgPanels.close("one"); return; }
+        if (!groups.length) {
+          box.hidden=false;
+          const status=document.createElement("div");status.className="one-feed-status";status.textContent=message||"В доступном расписании нет боёв.";
+          const link=document.createElement("a");link.className="one-feed-link";link.href="https://www.onefc.com/events/";link.target="_blank";link.rel="noopener noreferrer";link.textContent="Официальное расписание ONE";
+          list.append(status,link);requestAnimationFrame(syncRange);return;
+        }
+        if(message){const status=document.createElement("div");status.className="one-feed-status";status.textContent=message;list.append(status);}
         groups.forEach((group) => {
           const col = document.createElement("div");
           col.className = "col";
@@ -136,6 +144,10 @@
           if(!href)continue;
           const dest=past&&before(past,a)?previous:before(next||upcoming,a)&&(!past||before(a,past))?future:null;
           if(dest&&!dest.includes(href))dest.push(href);
+        }
+        if(!future.length&&!previous.length){
+          const all=[...new Set([...doc.querySelectorAll("a[href]")].map(a=>{try{const u=new URL(a.getAttribute("href"),"https://www.onefc.com");return safeSportLink(u.origin+u.pathname,"one");}catch(_){return null;}}).filter(Boolean))];
+          return {future:all.slice(0,12),past:[]};
         }
         return {future:future.slice(0,8),past:previous.slice(0,4)};
       }
@@ -222,7 +234,11 @@
         return rows;
       }
       async function raw(url) {
-        return fetchWidgetData("https://api.allorigins.win/raw?url="+encodeURIComponent(url),"text");
+        const valid=s=>typeof s==="string"&&s.length>200&&(!url.includes("/wp-json/")?/\/events\/|\/athletes\//i.test(s):/^\s*\{/.test(s));
+        try{const direct=await fetchWidgetData(url,"text",8000);if(valid(direct))return direct;}catch(_){}
+        const proxy=await fetchWidgetData("https://api.allorigins.win/raw?url="+encodeURIComponent(url),"text",15000);
+        if(!valid(proxy))throw Error("Источник вернул неполную страницу");
+        return proxy;
       }
       function dateFromPage(html){
         const doc=new DOMParser().parseFromString(html,"text/html");
@@ -256,46 +272,47 @@
         if(!Number.isFinite(at)||at<=0||at>8.64e15)return null;
         return fightsFrom(page,href,at,live);
       }
-      let nextFetch=0;
+      let nextFetch=0,hasLoaded=false;
       async function load(){
         const now=Date.now();
-        let cached=[];
-        try{
-          const c=JSON.parse(localStorage.getItem("wd_one")||"null");
-          if(c?.format===3&&cacheAge(c)<6*3600000)cached=selectDays(c.rows,now);
-        }catch(_){}
-        paint(cached);
         if(now<nextFetch)return;
         nextFetch=now+5*60000;
+        let cached=shownRows;
+        if(!hasLoaded){
+          hasLoaded=true;
+          try{
+            const c=JSON.parse(localStorage.getItem("wd_one")||"null");
+            if(c?.format===3&&cacheAge(c)<7*86400000)cached=selectDays(c.rows,now);
+            else if(c?.format===2&&cacheAge(c)<86400000)cached=selectDays(c.rows.filter(g=>nameText(g.a)&&nameText(g.b)).map(g=>({...g,verified:false,winner:"",done:false})),now);
+          }catch(_){}
+          paint(cached,cached.length?"Обновление расписания…":"Загрузка расписания…");
+        }
         try{
           const links=eventLinks(await raw("https://www.onefc.com/events/"));
-          if(!links.future.length&&!links.past.length)throw Error("Event calendar unavailable");
+          if(!links.future.length&&!links.past.length)throw Error("Расписание недоступно");
           const rows=[],failed=new Set();
           const get=async href=>{
-            try{const result=await readEvent(href);if(result===null){failed.add(href);return [];}return result;}
+            try{const result=await readEvent(href);if(!result?.length){failed.add(href);return [];}return result;}
             catch(_){failed.add(href);return [];}
           };
-          // Past events are listed newest first. Retain only the latest date,
-          // including every card taking place on that date.
-          let pastDay=null;
-          for(const href of links.past){
-            const result=await get(href);
-            if(!result.length)continue;
-            const key=dayKey(result[0].at);
-            if(pastDay!==null&&key<pastDay)break;
-            pastDay=key;rows.push(...result);
-          }
-          for(let i=0;i<links.future.length;i+=2){
-            const batch=await Promise.all(links.future.slice(i,i+2).map(get));
+          const all=[...new Set([...links.past,...links.future])];
+          for(let i=0;i<all.length;i+=3){
+            const batch=await Promise.all(all.slice(i,i+3).map(get));
             rows.push(...batch.flat());
+            if(rows.length)paint(selectDays([...rows,...cached.filter(g=>failed.has(g.href))],now),"Обновление расписания…");
           }
+          if(!rows.length)throw Error("Не удалось получить карточки боёв");
           rows.push(...cached.filter(g=>failed.has(g.href)));
           const selected=selectDays(rows,Date.now());
           cacheWidget("wd_one",{format:3,rows:selected,at:Date.now()});
-          paint(selected);
+          paint(selected,failed.size?"Часть карточек недоступна.":"");
           if(selected.some(g=>g.live))nextFetch=now+60000;
-        }catch(_){}
+        }catch(_){
+          paint(cached,cached.length?"Источник недоступен · сохранённые данные":"Источник ONE недоступен. Повторим запрос.");
+          nextFetch=now+60000;
+        }
       }
+      paint([],"Загрузка расписания…");
       window.refreshOne = scheduleWidgetRefresh(load, 60 * 1000);
     })();
 

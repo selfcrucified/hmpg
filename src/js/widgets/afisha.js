@@ -114,8 +114,8 @@
         }
         box.hidden=false;list.scrollLeft=left;requestAnimationFrame(syncRange);
       }
-      function open(){if(box.hidden)return;if(!window.hmpgPanels.open("afisha"))return;pinSport(box);clearTimeout(box._shut);box._shut=setTimeout(()=>{if(!box._over)window.hmpgPanels.close("afisha")},3000);requestAnimationFrame(syncRange);}
-      const tab=box.querySelector(".afisha-tab");tab.addEventListener("mouseenter",open);tab.addEventListener("click",open);
+      function open(){if(box.hidden||document.body.classList.contains("drag-on"))return;if(!window.hmpgPanels.open("afisha"))return;pinSport(box);clearTimeout(box._shut);box._shut=setTimeout(()=>{if(!box._over)window.hmpgPanels.close("afisha")},3000);requestAnimationFrame(syncRange);}
+      const tab=box.querySelector(".afisha-tab");tab.addEventListener("mouseenter",open);tab.addEventListener("click",open);box.addEventListener("mouseenter",()=>{if(!window.hmpgPanels.isOpen("afisha"))open()});
       panel.addEventListener("mouseenter",()=>{box._over=true;clearTimeout(box._shut)});panel.addEventListener("mouseleave",()=>window.hmpgPanels.close("afisha"));
       $("afishaClose").addEventListener("click",()=>window.hmpgPanels.close("afisha"));
       range.addEventListener("input",()=>{list.scrollLeft=Number(range.value)});list.addEventListener("scroll",syncRange,{passive:true});
@@ -227,7 +227,7 @@
       });
       $("afishaRefresh").addEventListener("click",()=>{if(!active&&Date.now()-lastStart>=60000)refresh(true);});
       window.refreshAfisha=()=>refresh();
-      if(prefs.on)refresh();
+      if(prefs.on){box.hidden=false;render([],"Загрузка афиши…");refresh();}
       setInterval(()=>{if(!document.hidden&&navigator.onLine!==false)refresh()},TTL);
       document.addEventListener("visibilitychange",()=>{if(!document.hidden&&navigator.onLine!==false)refresh()});
       window.addEventListener("online",()=>refresh());

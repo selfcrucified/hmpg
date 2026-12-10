@@ -45,3 +45,8 @@ body.compact-hmpg #compactDashboard .afisha-panel{position:fixed!important;left:
  .hotzone #widgetsPanel:has(.afisha-ctl:is(:hover,:focus-within,.regions-open)){min-width:min(260px,75vw)!important}
  .hotzone #afishaSettings{width:100%;max-height:none!important;overflow:visible}
 }
+
+/* Keep the full button and its glyph inside the same hover target. */
+.afisha-tab{box-sizing:border-box;pointer-events:auto!important}
+.afisha-tab svg{pointer-events:none}
+body:not(.compact-hmpg) #afisha{pointer-events:auto!important}

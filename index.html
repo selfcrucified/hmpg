@@ -4074,6 +4074,14 @@ body.sport-open #browserSearch *{pointer-events:none!important}
 body.sport-open #favoriteLinks,body.sport-open #favoriteLinks *{pointer-events:none!important}
 .one .nm.win{color:#7dff7a!important}
 .one .nm.lose{color:#ff7a7a!important}
+
+/* A hidden launcher must remain an actual pointer target. */
+body:not(.compact-hmpg) :is(#khl,#one,#afisha):not([hidden]){pointer-events:auto!important}
+body:not(.compact-hmpg) :is(#khl,#one,#afisha)::before{inset:-8px!important;pointer-events:none!important}
+body:not(.compact-hmpg) :is(#khl,#one,#afisha)>:is(.khl-tab,.one-tab,.afisha-tab){pointer-events:auto!important}
+body:not(.compact-hmpg) :is(#khl,#one,#afisha):hover>:is(.khl-tab,.one-tab,.afisha-tab){opacity:var(--ui-opacity,1)!important}
+.one-feed-status{font:12px/1.5 inherit;min-width:160px;max-width:240px;padding:8px;text-align:center;align-self:center;white-space:normal}
+.one .one-feed-link{display:block;min-width:160px;font-size:12px;text-align:center;align-self:center;text-decoration:underline}
 </style>
 <style>
 
@@ -6802,8 +6810,10 @@ body.theme5-active .fog{display:none!important}
         const parts = new Intl.DateTimeFormat("en-US", { timeZone: "Europe/Moscow", day: "numeric", month: "numeric" }).formatToParts(ts);
         return `${Number(parts.find((p) => p.type === "day").value)} ${months[Number(parts.find((p) => p.type === "month").value) - 1]}`;
       }
-      function paint(rows) {
+      let shownRows=[],feedStatus="Загрузка расписания…";
+      function paint(rows,message="") {
         rows=safeSportRows(selectDays(rows),"one");
+        shownRows=rows;feedStatus=message;
         const left=list.scrollLeft,top=list.scrollTop;
         list.replaceChildren();
         const groups = [];
@@ -6812,7 +6822,13 @@ body.theme5-active .fog{display:none!important}
           if (!col) { col = { day: g.day, games: [] }; groups.push(col); }
           col.games.push(g);
         });
-        if (!groups.length) { box.hidden = true; window.hmpgPanels.close("one"); return; }
+        if (!groups.length) {
+          box.hidden=false;
+          const status=document.createElement("div");status.className="one-feed-status";status.textContent=message||"В доступном расписании нет боёв.";
+          const link=document.createElement("a");link.className="one-feed-link";link.href="https://www.onefc.com/events/";link.target="_blank";link.rel="noopener noreferrer";link.textContent="Официальное расписание ONE";
+          list.append(status,link);requestAnimationFrame(syncRange);return;
+        }
+        if(message){const status=document.createElement("div");status.className="one-feed-status";status.textContent=message;list.append(status);}
         groups.forEach((group) => {
           const col = document.createElement("div");
           col.className = "col";
@@ -6890,6 +6906,10 @@ body.theme5-active .fog{display:none!important}
           if(!href)continue;
           const dest=past&&before(past,a)?previous:before(next||upcoming,a)&&(!past||before(a,past))?future:null;
           if(dest&&!dest.includes(href))dest.push(href);
+        }
+        if(!future.length&&!previous.length){
+          const all=[...new Set([...doc.querySelectorAll("a[href]")].map(a=>{try{const u=new URL(a.getAttribute("href"),"https://www.onefc.com");return safeSportLink(u.origin+u.pathname,"one");}catch(_){return null;}}).filter(Boolean))];
+          return {future:all.slice(0,12),past:[]};
         }
         return {future:future.slice(0,8),past:previous.slice(0,4)};
       }
@@ -6976,7 +6996,11 @@ body.theme5-active .fog{display:none!important}
         return rows;
       }
       async function raw(url) {
-        return fetchWidgetData("https://api.allorigins.win/raw?url="+encodeURIComponent(url),"text");
+        const valid=s=>typeof s==="string"&&s.length>200&&(!url.includes("/wp-json/")?/\/events\/|\/athletes\//i.test(s):/^\s*\{/.test(s));
+        try{const direct=await fetchWidgetData(url,"text",8000);if(valid(direct))return direct;}catch(_){}
+        const proxy=await fetchWidgetData("https://api.allorigins.win/raw?url="+encodeURIComponent(url),"text",15000);
+        if(!valid(proxy))throw Error("Источник вернул неполную страницу");
+        return proxy;
       }
       function dateFromPage(html){
         const doc=new DOMParser().parseFromString(html,"text/html");
@@ -7010,46 +7034,47 @@ body.theme5-active .fog{display:none!important}
         if(!Number.isFinite(at)||at<=0||at>8.64e15)return null;
         return fightsFrom(page,href,at,live);
       }
-      let nextFetch=0;
+      let nextFetch=0,hasLoaded=false;
       async function load(){
         const now=Date.now();
-        let cached=[];
-        try{
-          const c=JSON.parse(localStorage.getItem("wd_one")||"null");
-          if(c?.format===3&&cacheAge(c)<6*3600000)cached=selectDays(c.rows,now);
-        }catch(_){}
-        paint(cached);
         if(now<nextFetch)return;
         nextFetch=now+5*60000;
+        let cached=shownRows;
+        if(!hasLoaded){
+          hasLoaded=true;
+          try{
+            const c=JSON.parse(localStorage.getItem("wd_one")||"null");
+            if(c?.format===3&&cacheAge(c)<7*86400000)cached=selectDays(c.rows,now);
+            else if(c?.format===2&&cacheAge(c)<86400000)cached=selectDays(c.rows.filter(g=>nameText(g.a)&&nameText(g.b)).map(g=>({...g,verified:false,winner:"",done:false})),now);
+          }catch(_){}
+          paint(cached,cached.length?"Обновление расписания…":"Загрузка расписания…");
+        }
         try{
           const links=eventLinks(await raw("https://www.onefc.com/events/"));
-          if(!links.future.length&&!links.past.length)throw Error("Event calendar unavailable");
+          if(!links.future.length&&!links.past.length)throw Error("Расписание недоступно");
           const rows=[],failed=new Set();
           const get=async href=>{
-            try{const result=await readEvent(href);if(result===null){failed.add(href);return [];}return result;}
+            try{const result=await readEvent(href);if(!result?.length){failed.add(href);return [];}return result;}
             catch(_){failed.add(href);return [];}
           };
-          // Past events are listed newest first. Retain only the latest date,
-          // including every card taking place on that date.
-          let pastDay=null;
-          for(const href of links.past){
-            const result=await get(href);
-            if(!result.length)continue;
-            const key=dayKey(result[0].at);
-            if(pastDay!==null&&key<pastDay)break;
-            pastDay=key;rows.push(...result);
-          }
-          for(let i=0;i<links.future.length;i+=2){
-            const batch=await Promise.all(links.future.slice(i,i+2).map(get));
+          const all=[...new Set([...links.past,...links.future])];
+          for(let i=0;i<all.length;i+=3){
+            const batch=await Promise.all(all.slice(i,i+3).map(get));
             rows.push(...batch.flat());
+            if(rows.length)paint(selectDays([...rows,...cached.filter(g=>failed.has(g.href))],now),"Обновление расписания…");
           }
+          if(!rows.length)throw Error("Не удалось получить карточки боёв");
           rows.push(...cached.filter(g=>failed.has(g.href)));
           const selected=selectDays(rows,Date.now());
           cacheWidget("wd_one",{format:3,rows:selected,at:Date.now()});
-          paint(selected);
+          paint(selected,failed.size?"Часть карточек недоступна.":"");
           if(selected.some(g=>g.live))nextFetch=now+60000;
-        }catch(_){}
+        }catch(_){
+          paint(cached,cached.length?"Источник недоступен · сохранённые данные":"Источник ONE недоступен. Повторим запрос.");
+          nextFetch=now+60000;
+        }
       }
+      paint([],"Загрузка расписания…");
       window.refreshOne = scheduleWidgetRefresh(load, 60 * 1000);
     })();
 
@@ -7170,8 +7195,8 @@ body.theme5-active .fog{display:none!important}
         }
         box.hidden=false;list.scrollLeft=left;requestAnimationFrame(syncRange);
       }
-      function open(){if(box.hidden)return;if(!window.hmpgPanels.open("afisha"))return;pinSport(box);clearTimeout(box._shut);box._shut=setTimeout(()=>{if(!box._over)window.hmpgPanels.close("afisha")},3000);requestAnimationFrame(syncRange);}
-      const tab=box.querySelector(".afisha-tab");tab.addEventListener("mouseenter",open);tab.addEventListener("click",open);
+      function open(){if(box.hidden||document.body.classList.contains("drag-on"))return;if(!window.hmpgPanels.open("afisha"))return;pinSport(box);clearTimeout(box._shut);box._shut=setTimeout(()=>{if(!box._over)window.hmpgPanels.close("afisha")},3000);requestAnimationFrame(syncRange);}
+      const tab=box.querySelector(".afisha-tab");tab.addEventListener("mouseenter",open);tab.addEventListener("click",open);box.addEventListener("mouseenter",()=>{if(!window.hmpgPanels.isOpen("afisha"))open()});
       panel.addEventListener("mouseenter",()=>{box._over=true;clearTimeout(box._shut)});panel.addEventListener("mouseleave",()=>window.hmpgPanels.close("afisha"));
       $("afishaClose").addEventListener("click",()=>window.hmpgPanels.close("afisha"));
       range.addEventListener("input",()=>{list.scrollLeft=Number(range.value)});list.addEventListener("scroll",syncRange,{passive:true});
@@ -7283,7 +7308,7 @@ body.theme5-active .fog{display:none!important}
       });
       $("afishaRefresh").addEventListener("click",()=>{if(!active&&Date.now()-lastStart>=60000)refresh(true);});
       window.refreshAfisha=()=>refresh();
-      if(prefs.on)refresh();
+      if(prefs.on){box.hidden=false;render([],"Загрузка афиши…");refresh();}
       setInterval(()=>{if(!document.hidden&&navigator.onLine!==false)refresh()},TTL);
       document.addEventListener("visibilitychange",()=>{if(!document.hidden&&navigator.onLine!==false)refresh()});
       window.addEventListener("online",()=>refresh());
@@ -7482,14 +7507,14 @@ body.theme5-active .fog{display:none!important}
               },
               "khl": {
                       "x": 0.019286087866108786,
-                      "y": 0.44249932212581344
+                      "y": 0.385
               },
               "one": {
                       "x": 0.019286087866108786,
-                      "y": 0.5574837310195228
+                      "y": 0.5
               },
               
-              "afisha": { "x": 0.019286087866108786, "y": 0.6724681399132328 },
+              "afisha": { "x": 0.019286087866108786, "y": 0.615 },
               "tasks": {
                       "x": 0.8905759675732218,
                       "y": 0.32749796637744033
@@ -7540,9 +7565,15 @@ body.theme5-active .fog{display:none!important}
         if(compactViewport())return;
         const w = window.innerWidth;
         const h = window.innerHeight;
+        const {xs,ys}=gridLines();
+        const sportIds=["khl","one","afisha"],step=Math.max(3,Math.ceil(82/(ys[1]-ys[0]))),sportX=xs.find(x=>x>=41)||xs[1];
         targets.forEach((t) => {
           const p = pct[t.id];
           if (!p) return;
+          if(sportIds.includes(t.id)){
+            place(t.el,sportX,ys[16+(sportIds.indexOf(t.id)-1)*step]);
+            return;
+          }
           const r = t.el.getBoundingClientRect();
           const hw = Math.max(16, r.width / 2);
           const hh = Math.max(16, r.height / 2);
@@ -11098,7 +11129,7 @@ start.onclick=()=>{unlock();silence();if(end){remaining=Math.max(0,end-Date.now(
 .sound-preview-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:4px 0;border-top:1px solid #ffffff20;white-space:nowrap}.sound-preview-row button{min-width:28px}.sound-ctl #soundPanel .fade-ctl{width:100%;margin:8px 0}
 #hmpgBuildVersion{position:fixed;left:50%;bottom:calc(4px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:3;color:var(--ink,#fff);opacity:.38;font:10px/1.2 system-ui,sans-serif;font-variant-numeric:tabular-nums;letter-spacing:.04em;white-space:nowrap;pointer-events:none;user-select:none;text-shadow:0 1px 3px #000}
 </style>
-<div id="hmpgBuildVersion" aria-label="Версия HMPG 1.2.1">v1.2.1</div>
+<div id="hmpgBuildVersion" aria-label="Версия HMPG 1.2.2">v1.2.2</div>
 <style id="compact-dashboard">
 #compactDashboard{display:none}
 body.compact-hmpg #compactDashboard{position:fixed;inset:0;z-index:4;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;gap:clamp(10px,2.5vh,22px);overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;padding:calc(42px + env(safe-area-inset-top,0px)) max(12px,env(safe-area-inset-right,0px)) calc(30px + env(safe-area-inset-bottom,0px)) max(12px,env(safe-area-inset-left,0px));scrollbar-width:thin}
@@ -11423,6 +11454,11 @@ body.compact-hmpg #compactDashboard .afisha-panel{position:fixed!important;left:
  .hotzone #widgetsPanel:has(.afisha-ctl:is(:hover,:focus-within,.regions-open)){min-width:min(260px,75vw)!important}
  .hotzone #afishaSettings{width:100%;max-height:none!important;overflow:visible}
 }
+
+/* Keep the full button and its glyph inside the same hover target. */
+.afisha-tab{box-sizing:border-box;pointer-events:auto!important}
+.afisha-tab svg{pointer-events:none}
+body:not(.compact-hmpg) #afisha{pointer-events:auto!important}
 </style>
 <style id="backup-ui">
 #dataDialog{box-sizing:border-box;width:min(380px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto;background:#191c20f5;color:#eee;border:1px solid #ffffff30;border-radius:12px;padding:20px;font:14px/1.5 system-ui,sans-serif;text-align:left;box-shadow:0 12px 60px #0009}

@@ -4066,3 +4066,11 @@ body.sport-open #browserSearch *{pointer-events:none!important}
 body.sport-open #favoriteLinks,body.sport-open #favoriteLinks *{pointer-events:none!important}
 .one .nm.win{color:#7dff7a!important}
 .one .nm.lose{color:#ff7a7a!important}
+
+/* A hidden launcher must remain an actual pointer target. */
+body:not(.compact-hmpg) :is(#khl,#one,#afisha):not([hidden]){pointer-events:auto!important}
+body:not(.compact-hmpg) :is(#khl,#one,#afisha)::before{inset:-8px!important;pointer-events:none!important}
+body:not(.compact-hmpg) :is(#khl,#one,#afisha)>:is(.khl-tab,.one-tab,.afisha-tab){pointer-events:auto!important}
+body:not(.compact-hmpg) :is(#khl,#one,#afisha):hover>:is(.khl-tab,.one-tab,.afisha-tab){opacity:var(--ui-opacity,1)!important}
+.one-feed-status{font:12px/1.5 inherit;min-width:160px;max-width:240px;padding:8px;text-align:center;align-self:center;white-space:normal}
+.one .one-feed-link{display:block;min-width:160px;font-size:12px;text-align:center;align-self:center;text-decoration:underline}

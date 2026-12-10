@@ -182,14 +182,14 @@
               },
               "khl": {
                       "x": 0.019286087866108786,
-                      "y": 0.44249932212581344
+                      "y": 0.385
               },
               "one": {
                       "x": 0.019286087866108786,
-                      "y": 0.5574837310195228
+                      "y": 0.5
               },
               
-              "afisha": { "x": 0.019286087866108786, "y": 0.6724681399132328 },
+              "afisha": { "x": 0.019286087866108786, "y": 0.615 },
               "tasks": {
                       "x": 0.8905759675732218,
                       "y": 0.32749796637744033
@@ -240,9 +240,15 @@
         if(compactViewport())return;
         const w = window.innerWidth;
         const h = window.innerHeight;
+        const {xs,ys}=gridLines();
+        const sportIds=["khl","one","afisha"],step=Math.max(3,Math.ceil(82/(ys[1]-ys[0]))),sportX=xs.find(x=>x>=41)||xs[1];
         targets.forEach((t) => {
           const p = pct[t.id];
           if (!p) return;
+          if(sportIds.includes(t.id)){
+            place(t.el,sportX,ys[16+(sportIds.indexOf(t.id)-1)*step]);
+            return;
+          }
           const r = t.el.getBoundingClientRect();
           const hw = Math.max(16, r.width / 2);
           const hh = Math.max(16, r.height / 2);
