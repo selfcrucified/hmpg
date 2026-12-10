@@ -62,18 +62,40 @@
         return {url,title,city:requested.name,day,timezone,time:event.all_day===true?"":new Intl.DateTimeFormat("ru-RU",{timeZone:timezone,hour:"2-digit",minute:"2-digit"}).format(date),venue:cleanText(event.venue?.name,160),price:cleanText(event.price?.text,70),at:date};
       }
       function dedup(rows){
+        const normalize=value=>value.normalize("NFKC").toLocaleLowerCase("ru").replace(/ё/g,"е").replace(/[^\p{L}\p{N}]/gu,"");
+        const titleKey=value=>normalize(value.replace(/^\s*(?:концерт\s+)?(?:групп[аы]\s+|концерт\s+)/iu,""));
+        const venueKey=value=>normalize(value.replace(/(?:^|\s)(?:клуб|club|concert hall|концертный зал)(?=\s|$)/giu,""));
+        const ordered=rows.slice().sort((a,b)=>a.day.localeCompare(b.day)||a.at-b.at);
         const seen=new Set(),out=[];
-        for(const e of rows.sort((a,b)=>a.at-b.at)){
-          const key=[e.city,e.day,e.title.toLocaleLowerCase("ru").replace(/^группа\s+|[«»"'.,]/g,"").replace(/\s+/g," ").trim(),e.venue.toLocaleLowerCase("ru")].join("|");
+        for(const e of ordered){
           const urlKey=new URL(e.url).pathname;
-          if(seen.has(key)||seen.has(urlKey))continue;seen.add(key);seen.add(urlKey);out.push(e);
+          if(seen.has(urlKey))continue;
+          const duplicate=out.find(x=>{
+            if(x.city!==e.city||x.day!==e.day||titleKey(x.title)!==titleKey(e.title))return false;
+            const v1=venueKey(x.venue),v2=venueKey(e.venue);
+            const sameVenue=!!v1&&!!v2&&(v1===v2||(Math.min(v1.length,v2.length)>=5&&(v1.includes(v2)||v2.includes(v1))));
+            const sameTime=!!x.time&&!!e.time&&x.time===e.time;
+            // Keep distinct explicitly scheduled sessions at the same venue.
+            return sameVenue&&(!x.time||!e.time||sameTime)||sameTime&&(!v1||!v2);
+          });
+          seen.add(urlKey);
+          if(duplicate){
+            if(!duplicate.time&&e.time){duplicate.time=e.time;duplicate.at=e.at;}
+            if(!duplicate.price&&e.price)duplicate.price=e.price;
+            if(!duplicate.venue&&e.venue)duplicate.venue=e.venue;
+            continue;
+          }
+          out.push({...e});
         }
         return out.slice(0,250);
       }
       function safeCachedRows(rows){
         if(!Array.isArray(rows))return [];
-        const today=new Date().toISOString().slice(0,10);
-        return rows.filter(e=>e&&safeUrl(e.url)&&typeof e.title==="string"&&typeof e.city==="string"&&typeof e.venue==="string"&&typeof e.price==="string"&&typeof e.time==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(e.day)&&e.day>=today&&Number.isFinite(e.at)).slice(0,250);
+        const now=Date.now();
+        return rows.filter(e=>{
+          if(!e||!safeUrl(e.url)||typeof e.title!=="string"||typeof e.city!=="string"||typeof e.venue!=="string"||typeof e.price!=="string"||typeof e.time!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(e.day)||!Number.isFinite(e.at))return false;
+          try{return e.day>=localDate(now,e.timezone||"Europe/Moscow");}catch(_){return false;}
+        }).slice(0,250);
       }
       function readCache(p){const c=widgetCache(CACHE);if(c?.key!==keyFor(p)||cacheAge(c)>24*3600000)return null;return {...c,rows:safeCachedRows(c.rows)};}
       function syncRange(){const max=Math.max(0,list.scrollWidth-list.clientWidth);range.max=String(max);range.value=String(list.scrollLeft);range.classList.toggle("show",max>8);}
@@ -178,14 +200,15 @@
           try{
             const data=await collect(p,ctl.signal);
             if(token!==generation||!prefs.on)return;
-            let message=data.rows.length?"Найдено: "+data.rows.length:"Подходящие события в выдаче не найдены.";
-            if(data.failed.length)message+=" Не проверены: "+data.failed.join(", ")+".";
-            if(data.partial.length)message+=" Выдача ограничена источником.";
-            if(p.region==="spb-lo"||p.region==="lo")message+=" ЛО: доступные города, не вся область.";
+            let message="";
             if(data.failed.length&&cached){
               const keep=cached.rows.filter(e=>data.failed.includes(e.city));
               data.rows=dedup([...data.rows,...keep]);if(keep.length)message+=" Часть данных из кеша.";
             }
+            message=(data.rows.length?"Найдено: "+data.rows.length:"Подходящие события в выдаче не найдены.")+message;
+            if(data.failed.length)message+=" Не проверены: "+data.failed.join(", ")+".";
+            if(data.partial.length)message+=" Выдача ограничена источником.";
+            if(p.region==="spb-lo"||p.region==="lo")message+=" ЛО: доступные города, не вся область.";
             cacheWidget(CACHE,{key,at:Date.now(),rows:data.rows,message});
             render(data.rows,message);
           }catch(e){
