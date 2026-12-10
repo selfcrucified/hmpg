@@ -4055,3 +4055,6 @@ body.drag-on:not(.no-dm) #dm > .dm-tab,body.grid-visible .dm-tab,body.grid-activ
 #dmPanel .dm-footer{flex:0 0 62px}
 @media(max-width:600px){#dmPanel .dm-seat{width:83px;min-width:0}#dmPanel .dm-avatar{width:56px;height:54px}#dmPanel .dm-seat.left{left:0}#dmPanel .dm-seat.right{right:0}#dmPanel .dm-center{left:8%;right:8%}#dmPanel .dm-head .dm-subtitle{font-size:8px;max-width:90px}#dmPanel .dm-speech{font-size:10px}}
 
+
+/* Compact, readable method and round in the ONE result column. */
+.one .sc{font-size:11px;white-space:normal;overflow-wrap:normal;text-align:center;line-height:1.15}

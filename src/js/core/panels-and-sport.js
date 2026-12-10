@@ -57,7 +57,7 @@
       try{
         const u=new URL(value);
         if(u.protocol!=="https:"||u.username||u.password||u.port)return null;
-        if(kind==="one"&&u.hostname==="www.onefc.com"&&/^\/events\/one-[a-z0-9-]+\/$/.test(u.pathname))return u.origin+u.pathname;
+        if(kind==="one"&&u.hostname==="www.onefc.com"&&/^\/events\/(?:one-[a-z0-9-]+|onefightnight\d+)\/$/.test(u.pathname))return u.origin+u.pathname;
         if(kind==="khl"&&u.hostname==="www.khl.ru"&&/^\/game\/\d+\/$/.test(u.pathname))return u.origin+u.pathname;
       }catch(_){}
       return null;

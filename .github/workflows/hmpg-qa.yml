@@ -47,6 +47,27 @@ jobs:
           const fixtureSource=source.replace(marker,seam+'\n'+marker);
           (async()=>{await new Promise(r=>server.listen(0,'127.0.0.1',r));const origin='http://127.0.0.1:'+server.address().port,browser=await ({chromium,webkit}[process.env.ENGINE]).launch();
           try{
+            const sportPage=await browser.newPage();
+            const sportCheck=await sportPage.evaluate(({khl,one,shared})=>{
+              const extract=(s,a,b)=>s.slice(s.indexOf(a),s.indexOf(b,s.indexOf(a)));
+              const names=["января","февраля","марта","апреля","мая","июня","июля","августа","сентября","октября","ноября","декабря"];
+              const safe=new Function(extract(shared,"    function safeSportLink(","    function setSportImage(")+";return {safeSportLink,safeSportImage}")();
+              const K=new Function("months",extract(khl,"      const DAY=","      async function query(")+";return {selectDays,pick}")(names);
+              const O=new Function("safeSportLink","safeSportImage",extract(one,"      function dayKey(","      function paint(")+extract(one,"      function pretty(","      async function raw(")+";return {selectDays,eventLinks,fightsFrom}")(safe.safeSportLink,safe.safeSportImage);
+              const now=Date.parse("2026-12-10T13:00:00+03:00");
+              const at=day=>Date.parse(day+"T18:00:00+03:00");
+              const games=["2026-12-09","2026-12-10","2026-12-15","2026-12-16","2027-01-09","2027-01-10"].map((d,i)=>({id:i+1,at:at(d),state:i===0?"finished":"not_yet_started",a:"A",b:"B"}));
+              const upcoming=K.selectDays(games,now).map(x=>x.id);
+              const links=O.eventLinks('<nav><a href="/events/one-unrelated/">Nav</a></nav><h2>Next Event</h2><a href="/events/one-friday-fights-182/">Next</a><h2>Upcoming Events</h2><a href="/events/onefightnight50/">Next 2</a><h2>Past Events</h2><a href="/events/one-friday-fights-181/">Past</a><a href="/events/one-friday-fights-180/">Older</a>');
+              const fixture='<article><a href="/athletes/other/">Unrelated</a></article><section><div><a href="/athletes/fighter-b/">WIN KO (R2)</a><a href="/athletes/fighter-a/">Fighter A</a> VS <a href="/athletes/fighter-b/">Fighter B</a></div><div><a href="/athletes/fighter-c/">Fighter C</a> VS <a href="/athletes/fighter-d/">Fighter D</a></div></section>';
+              const rows=O.fightsFrom(fixture,links.past[0],at("2026-12-04"));
+              const other={...rows[0],at:at("2026-11-27")},future={...rows[1],at:at("2026-12-11"),href:links.future[0]};
+              const chosen=O.selectDays([other,...rows,future],now);
+              return {upcoming,links,rows,chosen:chosen.map(x=>({at:x.at,done:x.done,winner:x.winner,label:x.label}))};
+            },{khl:fs.readFileSync("src/js/widgets/khl.js","utf8"),one:fs.readFileSync("src/js/widgets/one.js","utf8"),shared:fs.readFileSync("src/js/core/panels-and-sport.js","utf8")});
+            await sportPage.close();
+            report.sport=sportCheck;
+            if(sportCheck.upcoming.join(",")!=="1,2,3,4,5"||sportCheck.links.future.length!==2||sportCheck.links.past.length!==2||sportCheck.rows.length!==2||sportCheck.rows[0].winner!=="b"||sportCheck.rows[0].result!=="KO R2"||sportCheck.rows[1].done||sportCheck.chosen.length!==3||sportCheck.chosen[1].label!=="—")report.failed.push({sport:sportCheck});
             for(const [w,h,vh] of [[390,844,650],[375,667,520],[430,932,780],[844,390,320]]){
               const context=await browser.newContext({...devices['iPhone 13'],viewport:{width:w,height:h},deviceScaleFactor:1});
               await context.route('**/*',r=>(r.request().url().startsWith(origin)||/^(?:blob:|data:)/.test(r.request().url()))?r.continue():r.fulfill({status:503,headers:{'access-control-allow-origin':'*'},contentType:'application/json',body:'{}'}));

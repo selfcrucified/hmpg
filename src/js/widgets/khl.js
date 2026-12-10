@@ -35,6 +35,7 @@
         vrange.value = String(list.scrollTop);
         vrange.classList.toggle("show", maxY > 8);
       }
+      list.addEventListener("scroll",()=>{range.value=String(list.scrollLeft);vrange.value=String(list.scrollTop);},{passive:true});
       range.addEventListener("input", () => { list.scrollLeft = Number(range.value); });
       vrange.addEventListener("input", () => { list.scrollTop = Number(vrange.value); });
       list.addEventListener("wheel", (e) => {
@@ -49,6 +50,7 @@
       }, { passive: false });
       function paint(rows) {
         rows=safeSportRows(selectDays(rows),"khl");
+        const left=list.scrollLeft,top=list.scrollTop;
         list.replaceChildren();
         const groups=[];
         for(const row of rows){
@@ -108,6 +110,7 @@
           list.append(col);
         });
         box.hidden = false;
+        list.scrollLeft=left;list.scrollTop=top;
         requestAnimationFrame(syncRange);
         setTimeout(syncRange, 80);
       }
@@ -132,9 +135,9 @@
         if(!Array.isArray(rows))return [];
         const today=dayKey(now),yesterday=dayKey(now-DAY);
         const valid=rows.filter(g=>g&&Number.isFinite(Number(g.at))&&Math.abs(Number(g.at))<8.64e15&&states.has(g.state)&&typeof g.a==="string"&&typeof g.b==="string"&&/^\d+$/.test(String(g.id))).sort((a,b)=>a.at-b.at);
-        const next=valid.find(g=>dayKey(g.at)>today&&g.state==="not_yet_started");
-        const nextDay=next?dayKey(next.at):null;
-        return valid.filter(g=>{const key=dayKey(g.at);return key===yesterday||key===today||key===nextDay;}).map(g=>({...g,at:Number(g.at),day:dayLabel(g.at,now),label:g.state==="not_yet_started"?clockFormat.format(Number(g.at)):(g.score||"–")}));
+        const lastFuture=dayKey(now+HORIZON*DAY);
+        const unique=[...new Map(valid.map(g=>[String(g.id),g])).values()];
+        return unique.filter(g=>{const key=dayKey(g.at);return key===yesterday||key===today||(key>today&&key<=lastFuture&&g.state==="not_yet_started");}).map(g=>({...g,at:Number(g.at),day:dayLabel(g.at,now),label:g.state==="not_yet_started"?clockFormat.format(Number(g.at)):(g.score||"–")}));
       }
       function pick(events) {
         if(!Array.isArray(events))throw Error("Invalid KHL response");
@@ -153,42 +156,32 @@
         return pick(await fetchWidgetData(url));
       }
       function nextRows(rows,now){
-        const today=dayKey(now);
-        return selectDays(rows,now).filter(g=>dayKey(g.at)>today);
+        const tomorrow=dayKey(now+DAY);
+        return selectDays(rows,now).filter(g=>dayKey(g.at)>tomorrow);
       }
       let futureScan={day:null,at:0,rows:[]};
       async function load() {
         const now=Date.now(),today=dayKey(now);
         let cached=[];
-        try {
+        try{
           const c=JSON.parse(localStorage.getItem("wd_khl")||"null");
           if(c&&cacheAge(c)<6*3600000)cached=selectDays(c.rows,now);
         }catch(_){}
         paint(cached);
-        // Query full Moscow calendar days, not rolling 42-hour windows.
         const midnight=Math.floor((now+MOSCOW_OFFSET)/DAY)*DAY-MOSCOW_OFFSET;
         try{
           const near=await query(midnight-DAY,midnight+2*DAY);
-          let rows=selectDays(near,now);
-          if(!nextRows(rows,now).length){
-            // Only scan the extended calendar when tomorrow has no matches.
-            // Scan one week at a time; don't poll the entire month every minute.
-            if(futureScan.day!==today||now-futureScan.at>=15*60000){
-              try{
-                let found=[];
-                for(let offset=2;offset<=HORIZON;offset+=7){
-                  const chunk=await query(midnight+offset*DAY,midnight+Math.min(offset+7,HORIZON+1)*DAY);
-                  found=nextRows(chunk,now);
-                  if(found.length)break;
-                }
-                futureScan={day:today,at:Date.now(),rows:found};
-              }catch(_){
-                // An unavailable schedule is not proof of no future games.
-                futureScan={day:today,at:0,rows:nextRows(futureScan.day===today?futureScan.rows:cached,now)};
-              }
+          if(futureScan.day!==today||now-futureScan.at>=15*60000){
+            const existing=nextRows(futureScan.day===today?futureScan.rows:cached,now),found=[];
+            let complete=true;
+            for(let offset=2;offset<=HORIZON;offset+=7){
+              const from=midnight+offset*DAY,to=midnight+Math.min(offset+7,HORIZON+1)*DAY;
+              try{found.push(...await query(from,to));}
+              catch(_){complete=false;found.push(...existing.filter(g=>g.at>=from&&g.at<to));}
             }
-            rows=selectDays([...rows,...futureScan.rows],now);
+            futureScan={day:today,at:complete?Date.now():Date.now()-10*60000,rows:nextRows(found,now)};
           }
+          const rows=selectDays([...near,...futureScan.rows],now);
           cacheWidget("wd_khl",{rows,at:Date.now()});
           paint(rows);
         }catch(_){}

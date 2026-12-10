@@ -4063,6 +4063,9 @@ body.drag-on:not(.no-dm) #dm > .dm-tab,body.grid-visible .dm-tab,body.grid-activ
 #dmPanel .dm-footer{flex:0 0 62px}
 @media(max-width:600px){#dmPanel .dm-seat{width:83px;min-width:0}#dmPanel .dm-avatar{width:56px;height:54px}#dmPanel .dm-seat.left{left:0}#dmPanel .dm-seat.right{right:0}#dmPanel .dm-center{left:8%;right:8%}#dmPanel .dm-head .dm-subtitle{font-size:8px;max-width:90px}#dmPanel .dm-speech{font-size:10px}}
 
+
+/* Compact, readable method and round in the ONE result column. */
+.one .sc{font-size:11px;white-space:normal;overflow-wrap:normal;text-align:center;line-height:1.15}
 </style>
 <style>
 
@@ -6496,7 +6499,7 @@ body.theme5-active .fog{display:none!important}
       try{
         const u=new URL(value);
         if(u.protocol!=="https:"||u.username||u.password||u.port)return null;
-        if(kind==="one"&&u.hostname==="www.onefc.com"&&/^\/events\/one-[a-z0-9-]+\/$/.test(u.pathname))return u.origin+u.pathname;
+        if(kind==="one"&&u.hostname==="www.onefc.com"&&/^\/events\/(?:one-[a-z0-9-]+|onefightnight\d+)\/$/.test(u.pathname))return u.origin+u.pathname;
         if(kind==="khl"&&u.hostname==="www.khl.ru"&&/^\/game\/\d+\/$/.test(u.pathname))return u.origin+u.pathname;
       }catch(_){}
       return null;
@@ -6556,6 +6559,7 @@ body.theme5-active .fog{display:none!important}
         vrange.value = String(list.scrollTop);
         vrange.classList.toggle("show", maxY > 8);
       }
+      list.addEventListener("scroll",()=>{range.value=String(list.scrollLeft);vrange.value=String(list.scrollTop);},{passive:true});
       range.addEventListener("input", () => { list.scrollLeft = Number(range.value); });
       vrange.addEventListener("input", () => { list.scrollTop = Number(vrange.value); });
       list.addEventListener("wheel", (e) => {
@@ -6570,6 +6574,7 @@ body.theme5-active .fog{display:none!important}
       }, { passive: false });
       function paint(rows) {
         rows=safeSportRows(selectDays(rows),"khl");
+        const left=list.scrollLeft,top=list.scrollTop;
         list.replaceChildren();
         const groups=[];
         for(const row of rows){
@@ -6629,6 +6634,7 @@ body.theme5-active .fog{display:none!important}
           list.append(col);
         });
         box.hidden = false;
+        list.scrollLeft=left;list.scrollTop=top;
         requestAnimationFrame(syncRange);
         setTimeout(syncRange, 80);
       }
@@ -6653,9 +6659,9 @@ body.theme5-active .fog{display:none!important}
         if(!Array.isArray(rows))return [];
         const today=dayKey(now),yesterday=dayKey(now-DAY);
         const valid=rows.filter(g=>g&&Number.isFinite(Number(g.at))&&Math.abs(Number(g.at))<8.64e15&&states.has(g.state)&&typeof g.a==="string"&&typeof g.b==="string"&&/^\d+$/.test(String(g.id))).sort((a,b)=>a.at-b.at);
-        const next=valid.find(g=>dayKey(g.at)>today&&g.state==="not_yet_started");
-        const nextDay=next?dayKey(next.at):null;
-        return valid.filter(g=>{const key=dayKey(g.at);return key===yesterday||key===today||key===nextDay;}).map(g=>({...g,at:Number(g.at),day:dayLabel(g.at,now),label:g.state==="not_yet_started"?clockFormat.format(Number(g.at)):(g.score||"–")}));
+        const lastFuture=dayKey(now+HORIZON*DAY);
+        const unique=[...new Map(valid.map(g=>[String(g.id),g])).values()];
+        return unique.filter(g=>{const key=dayKey(g.at);return key===yesterday||key===today||(key>today&&key<=lastFuture&&g.state==="not_yet_started");}).map(g=>({...g,at:Number(g.at),day:dayLabel(g.at,now),label:g.state==="not_yet_started"?clockFormat.format(Number(g.at)):(g.score||"–")}));
       }
       function pick(events) {
         if(!Array.isArray(events))throw Error("Invalid KHL response");
@@ -6674,42 +6680,32 @@ body.theme5-active .fog{display:none!important}
         return pick(await fetchWidgetData(url));
       }
       function nextRows(rows,now){
-        const today=dayKey(now);
-        return selectDays(rows,now).filter(g=>dayKey(g.at)>today);
+        const tomorrow=dayKey(now+DAY);
+        return selectDays(rows,now).filter(g=>dayKey(g.at)>tomorrow);
       }
       let futureScan={day:null,at:0,rows:[]};
       async function load() {
         const now=Date.now(),today=dayKey(now);
         let cached=[];
-        try {
+        try{
           const c=JSON.parse(localStorage.getItem("wd_khl")||"null");
           if(c&&cacheAge(c)<6*3600000)cached=selectDays(c.rows,now);
         }catch(_){}
         paint(cached);
-        // Query full Moscow calendar days, not rolling 42-hour windows.
         const midnight=Math.floor((now+MOSCOW_OFFSET)/DAY)*DAY-MOSCOW_OFFSET;
         try{
           const near=await query(midnight-DAY,midnight+2*DAY);
-          let rows=selectDays(near,now);
-          if(!nextRows(rows,now).length){
-            // Only scan the extended calendar when tomorrow has no matches.
-            // Scan one week at a time; don't poll the entire month every minute.
-            if(futureScan.day!==today||now-futureScan.at>=15*60000){
-              try{
-                let found=[];
-                for(let offset=2;offset<=HORIZON;offset+=7){
-                  const chunk=await query(midnight+offset*DAY,midnight+Math.min(offset+7,HORIZON+1)*DAY);
-                  found=nextRows(chunk,now);
-                  if(found.length)break;
-                }
-                futureScan={day:today,at:Date.now(),rows:found};
-              }catch(_){
-                // An unavailable schedule is not proof of no future games.
-                futureScan={day:today,at:0,rows:nextRows(futureScan.day===today?futureScan.rows:cached,now)};
-              }
+          if(futureScan.day!==today||now-futureScan.at>=15*60000){
+            const existing=nextRows(futureScan.day===today?futureScan.rows:cached,now),found=[];
+            let complete=true;
+            for(let offset=2;offset<=HORIZON;offset+=7){
+              const from=midnight+offset*DAY,to=midnight+Math.min(offset+7,HORIZON+1)*DAY;
+              try{found.push(...await query(from,to));}
+              catch(_){complete=false;found.push(...existing.filter(g=>g.at>=from&&g.at<to));}
             }
-            rows=selectDays([...rows,...futureScan.rows],now);
+            futureScan={day:today,at:complete?Date.now():Date.now()-10*60000,rows:nextRows(found,now)};
           }
+          const rows=selectDays([...near,...futureScan.rows],now);
           cacheWidget("wd_khl",{rows,at:Date.now()});
           paint(rows);
         }catch(_){}
@@ -6742,6 +6738,7 @@ body.theme5-active .fog{display:none!important}
         vrange.value = String(list.scrollTop);
         vrange.classList.toggle("show", maxY > 8);
       }
+      list.addEventListener("scroll",()=>{range.value=String(list.scrollLeft);vrange.value=String(list.scrollTop);},{passive:true});
       range.addEventListener("input", () => { list.scrollLeft = Number(range.value); });
       vrange.addEventListener("input", () => { list.scrollTop = Number(vrange.value); });
       list.addEventListener("wheel", (e) => {
@@ -6767,7 +6764,8 @@ body.theme5-active .fog{display:none!important}
         return `${Number(parts.find((p) => p.type === "day").value)} ${months[Number(parts.find((p) => p.type === "month").value) - 1]}`;
       }
       function paint(rows) {
-        rows=safeSportRows(rows,"one");
+        rows=safeSportRows(selectDays(rows),"one");
+        const left=list.scrollLeft,top=list.scrollTop;
         list.replaceChildren();
         const groups = [];
         rows.forEach((g) => {
@@ -6775,7 +6773,7 @@ body.theme5-active .fog{display:none!important}
           if (!col) { col = { day: g.day, games: [] }; groups.push(col); }
           col.games.push(g);
         });
-        if (!groups.length) { box.hidden = true; return; }
+        if (!groups.length) { box.hidden = true; window.hmpgPanels.close("one"); return; }
         groups.forEach((group) => {
           const col = document.createElement("div");
           col.className = "col";
@@ -6819,78 +6817,163 @@ body.theme5-active .fog{display:none!important}
           list.append(col);
         });
         box.hidden = false;
+        list.scrollLeft=left;list.scrollTop=top;
         requestAnimationFrame(syncRange);
         setTimeout(syncRange, 80);
       }
       document.querySelector(".one-panel").addEventListener("mouseenter", () => setTimeout(syncRange, 40));
       function pretty(slug) {
-        return slug.split("-").filter(Boolean).map((w) => w[0].toUpperCase() + w.slice(1)).join(" ");
+        return slug.split("-").filter(Boolean).map(w=>w[0].toUpperCase()+w.slice(1)).join(" ");
       }
-      function fightsFrom(html, href, at, results) {
-        const imgs = [...html.matchAll(/<img[^>]+src="(https:\/\/cdn\.onefc\.com\/wp-content\/uploads\/[^"]+avatar[^"]+)"/g)].map((m) => m[1]);
-        const names = [...html.matchAll(/\/athletes\/([a-z0-9-]{1,100})\//gi)].map((m) => m[1]);
-        const uniq = [];
-        names.forEach((n) => { if (!uniq.includes(n)) uniq.push(n); });
-        const rows = [];
-        const fmt = new Intl.DateTimeFormat("ru-RU", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Moscow" });
-        const done = at < Date.now() - 3 * 3600 * 1000;
-        const blob = `${html} ${results || ""}`.toLowerCase();
-        for (let i = 0; i + 1 < uniq.length; i += 2) {
-          const a = uniq[i];
-          const b = uniq[i + 1];
-          let winner = "";
-          if (done) {
-            const aw = new RegExp(`${a}[^<]{0,80}(win|won|def\\.)`, "i").test(blob);
-            const bw = new RegExp(`${b}[^<]{0,80}(win|won|def\\.)`, "i").test(blob);
-            if (aw && !bw) winner = "a";
-            if (bw && !aw) winner = "b";
-          }
-          rows.push({
-            a: pretty(a),
-            b: pretty(b),
-            aLogo: imgs[i] || "",
-            bLogo: imgs[i + 1] || "",
-            label: fmt.format(at),
-            day: dayLabel(at),
-            href,
-            at,
-            done,
-            live: !done && at <= Date.now(),
-            winner
-          });
+      const oneDay=86400000,oneClock=new Intl.DateTimeFormat("ru-RU",{hour:"2-digit",minute:"2-digit",timeZone:"Europe/Moscow"});
+      function selectDays(rows,now=Date.now()){
+        if(!Array.isArray(rows))return [];
+        const today=dayKey(now),valid=rows.filter(g=>g&&Number.isFinite(g.at)&&g.at>0&&g.at<8.64e15&&typeof g.a==="string"&&typeof g.b==="string"&&safeSportLink(g.href,"one")).sort((a,b)=>a.at-b.at);
+        const last=valid.filter(g=>dayKey(g.at)<today).at(-1);
+        const lastDay=last?dayKey(last.at):null;
+        return valid.filter(g=>dayKey(g.at)>=today||dayKey(g.at)===lastDay).map(g=>{
+          const past=dayKey(g.at)<today,done=g.verified===true&&["a","b"].includes(g.winner);
+          return {...g,done,winner:done?g.winner:"",live:!done&&!past&&g.live===true,day:dayLabel(g.at),label:done?(g.result||"WIN"):past?"—":oneClock.format(g.at)};
+        });
+      }
+      function eventLinks(html){
+        const doc=new DOMParser().parseFromString(html,"text/html");
+        const headers=[...doc.querySelectorAll("h2,h3")];
+        const past= headers.find(e=>/^past events$/i.test(e.textContent.trim()));
+        const upcoming=headers.find(e=>/^upcoming events$/i.test(e.textContent.trim()));
+        const next=headers.find(e=>/^next event$/i.test(e.textContent.trim()));
+        const before=(a,b)=>!!(a&&b&&(a.compareDocumentPosition(b)&Node.DOCUMENT_POSITION_FOLLOWING));
+        const future=[],previous=[];
+        for(const a of doc.querySelectorAll("a[href]")){
+          let url;try{url=new URL(a.getAttribute("href"),"https://www.onefc.com");}catch(_){continue;}
+          const href=safeSportLink(url.origin+url.pathname,"one");
+          if(!href)continue;
+          const dest=past&&before(past,a)?previous:before(upcoming||next,a)&&(!past||before(a,past))?future:null;
+          if(dest&&!dest.includes(href))dest.push(href);
         }
-        return rows.slice(0, 6);
+        return {future:future.slice(0,8),past:previous.slice(0,4)};
+      }
+      function athlete(anchor){
+        try{
+          const u=new URL(anchor.getAttribute("href"),"https://www.onefc.com");
+          return u.hostname==="www.onefc.com"?(u.pathname.match(/^\/athletes\/([a-z0-9-]{1,100})\/?$/i)||[])[1]?.toLowerCase():null;
+        }catch(_){return null;}
+      }
+      const resultPattern=/^WIN(?:\s+([A-Z]{1,8})(?:\s*\(R(\d{1,2})\))?)?$/i;
+      function resultText(a){return a.textContent.trim().replace(/\s+/g," ");}
+      function fightsFrom(html,href,at,live=false){
+        const doc=new DOMParser().parseFromString(html,"text/html"),rows=[],seen=new Set();
+        const anchors=[...doc.querySelectorAll("a[href]")].filter(a=>athlete(a));
+        for(const anchor of anchors){
+          // Locate the smallest actual bout container, never pair arbitrary
+          // athletes from a news article, navigation or unrelated cards.
+          let card=anchor.parentElement,ids=[],links=[];
+          while(card&&card!==doc.body){
+            links=[...card.querySelectorAll("a[href]")].filter(a=>athlete(a));
+            ids=[...new Set(links.map(athlete))];
+            if(ids.length>2)break;
+            if(ids.length===2&&(/\bVS\b/i.test(card.textContent)||links.some(a=>resultPattern.test(resultText(a)))))break;
+            card=card.parentElement;
+          }
+          if(!card||card===doc.body||ids.length!==2)continue;
+          const named=links.filter(a=>!resultPattern.test(resultText(a))&&resultText(a)&&resultText(a).length<160);
+          const ordered=[...new Set(named.map(athlete).concat(ids))];
+          if(ordered.length!==2)continue;
+          const [a,b]=ordered,key=[a,b].sort().join("|");
+          if(seen.has(key))continue;seen.add(key);
+          const results=links.map(el=>({id:athlete(el),match:resultText(el).match(resultPattern)})).filter(x=>x.match);
+          const winners=[...new Set(results.map(x=>x.id))];
+          const win=winners.length===1?results[0]:null;
+          const name=id=>{const el=named.find(x=>athlete(x)===id);return el?resultText(el):pretty(id)};
+          const image=id=>{
+            for(const el of links.filter(x=>athlete(x)===id)){
+              const img=el.querySelector("img");
+              const url=img?.getAttribute("data-src")||img?.getAttribute("src");
+              if(safeSportImage(url))return url;
+            }
+            return "";
+          };
+          rows.push({a:name(a),b:name(b),aLogo:image(a),bLogo:image(b),href,at,
+            done:!!win,verified:!!win,winner:win?(win.id===a?"a":"b"):"",
+            result:win?[win.match[1]||"WIN",win.match[2]?"R"+win.match[2]:""].filter(Boolean).join(" "):"",
+            live:!win&&live===true});
+        }
+        return rows;
       }
       async function raw(url) {
-        return fetchWidgetData(`https://api.allorigins.win/raw?url=${encodeURIComponent(url)}`, "text");
+        return fetchWidgetData("https://api.allorigins.win/raw?url="+encodeURIComponent(url),"text");
       }
-      async function load() {
-        try {
-          const cached = JSON.parse(localStorage.getItem("wd_one") || "null");
-          if (cached && Date.now() - cached.at < 6 * 3600 * 1000) paint(cached.rows);
-        } catch (_) {}
-        try {
-          const html = await raw("https://www.onefc.com/events/");
-          const links = [...new Set([...html.matchAll(/https:\/\/www\.onefc\.com\/events\/(one-[a-z0-9-]+)\//g)].map((m) => m[1]))].slice(0, 4);
-          const rows = [];
-          for (const slug of links) {
-            const page = await raw(`https://www.onefc.com/events/${slug}/`);
-            const id = (page.match(/public\/v2\/events\/(\d+)/) || [])[1];
-            let at = Date.now();
-            let results = "";
-            if (id) {
-              try {
-                const meta = await fetchWidgetData(`https://www.onefc.com/wp-json/public/v2/events/${id}`);
-                if (meta.utc_start) at = meta.utc_start * 1000;
-                results = meta.live_results || "";
-              } catch (_) {}
-            }
-            rows.push(...fightsFrom(page, `https://www.onefc.com/events/${slug}/`, at, results));
+      function dateFromPage(html){
+        const doc=new DOMParser().parseFromString(html,"text/html");
+        const findEvent=x=>{
+          if(!x||typeof x!=="object")return null;
+          if(Array.isArray(x)){for(const item of x){const d=findEvent(item);if(d)return d;}return null;}
+          if([x["@type"]].flat().some(t=>typeof t==="string"&&/Event$/.test(t))&&typeof x.startDate==="string"&&Number.isFinite(Date.parse(x.startDate)))return Date.parse(x.startDate);
+          return findEvent(x["@graph"]);
+        };
+        for(const el of doc.querySelectorAll('script[type="application/ld+json"]')){
+          try{const d=findEvent(JSON.parse(el.textContent));if(d)return d;}catch(_){}
+        }
+        const val=doc.querySelector('meta[property="event:start_time"],meta[itemprop="startDate"]')?.getAttribute("content");
+        return Number.isFinite(Date.parse(val))?Date.parse(val):null;
+      }
+      async function readEvent(href){
+        const page=await raw(href);
+        const id=(page.match(/public\/v2\/events\/(\d+)/)||[])[1];
+        let at=dateFromPage(page),live=false;
+        if(id){
+          const url="https://www.onefc.com/wp-json/public/v2/events/"+id;
+          try{
+            let meta;
+            try{meta=await fetchWidgetData(url);}catch(_){meta=JSON.parse(await raw(url));}
+            const n=Number(meta?.utc_start);
+            if(Number.isFinite(n)&&n>0)at=n<1e12?n*1000:n;
+            live=["live","in_progress"].includes(meta?.status);
+          }catch(_){}
+        }
+        // Never assign today's date to events whose actual timestamp is unknown.
+        if(!Number.isFinite(at)||at<=0||at>8.64e15)return null;
+        return fightsFrom(page,href,at,live);
+      }
+      let nextFetch=0;
+      async function load(){
+        const now=Date.now();
+        let cached=[];
+        try{
+          const c=JSON.parse(localStorage.getItem("wd_one")||"null");
+          if(c?.format===2&&cacheAge(c)<6*3600000)cached=selectDays(c.rows,now);
+        }catch(_){}
+        paint(cached);
+        if(now<nextFetch)return;
+        nextFetch=now+5*60000;
+        try{
+          const links=eventLinks(await raw("https://www.onefc.com/events/"));
+          if(!links.future.length&&!links.past.length)throw Error("Event calendar unavailable");
+          const rows=[],failed=new Set();
+          const get=async href=>{
+            try{const result=await readEvent(href);if(result===null){failed.add(href);return [];}return result;}
+            catch(_){failed.add(href);return [];}
+          };
+          // Past events are listed newest first. Retain only the latest date,
+          // including every card taking place on that date.
+          let pastDay=null;
+          for(const href of links.past){
+            const result=await get(href);
+            if(!result.length)continue;
+            const key=dayKey(result[0].at);
+            if(pastDay!==null&&key<pastDay)break;
+            pastDay=key;rows.push(...result);
           }
-          if (!rows.length) return;
-          cacheWidget("wd_one",{rows,at:Date.now()});
-          paint(rows.sort((a, b) => a.at - b.at));
-        } catch (_) {}
+          for(let i=0;i<links.future.length;i+=2){
+            const batch=await Promise.all(links.future.slice(i,i+2).map(get));
+            rows.push(...batch.flat());
+          }
+          rows.push(...cached.filter(g=>failed.has(g.href)));
+          const selected=selectDays(rows,Date.now());
+          cacheWidget("wd_one",{format:2,rows:selected,at:Date.now()});
+          paint(selected);
+          if(selected.some(g=>g.live))nextFetch=now+60000;
+        }catch(_){}
       }
       window.refreshOne = scheduleWidgetRefresh(load, 60 * 1000);
     })();
