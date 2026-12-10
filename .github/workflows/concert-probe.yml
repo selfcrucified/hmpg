@@ -1,16 +1,24 @@
-name: HMPG concert source probe
+name: HMPG concert live smoke
 on:
   push:
     branches: ['qa/1.2']
-    paths: ['scripts/probe-concerts.py','.github/workflows/concert-probe.yml']
+    paths: ['.github/workflows/concert-probe.yml']
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
-  probe:
+  live:
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 6
     steps:
       - uses: actions/checkout@v4
-      - run: python -m pip install beautifulsoup4
-      - run: python scripts/probe-concerts.py
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node scripts/build.mjs --check
+      - run: npm install --no-save --no-package-lock playwright@1.56.1
+      - run: npx playwright install --with-deps chromium
+      - run: node scripts/test-afisha.cjs
+        env:
+          ENGINE: chromium
+          LIVE: '1'
