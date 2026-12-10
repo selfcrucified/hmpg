@@ -1,7 +1,7 @@
 name: HMPG 1.1 browser regression
 on:
   push:
-    branches: ['qa/1.1','qa/1.1.1']
+    branches: ['qa/1.1','qa/1.1.1','qa/1.2']
   workflow_dispatch:
 permissions:
   contents: read

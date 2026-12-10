@@ -1060,7 +1060,7 @@
     .hotzone:hover .menu-tab.on svg,
     .menu-tab.on svg { opacity: .75; }
     .menu-tab:hover { opacity: 1; }
-    .dock, .khl-panel, .one-panel, .wx-panel, .task-panel, .uav-panel, .rgb-panel, .cal-panel, #timerPanel, .cal-note, .region-panel, .gh-panel, .font-menu, .theme-menu, .jam-panel, .anim-panel, .bj-panel, .pk-panel {
+    .dock, .khl-panel, .one-panel, .afisha-panel, .wx-panel, .task-panel, .uav-panel, .rgb-panel, .cal-panel, #timerPanel, .cal-note, .region-panel, .gh-panel, .font-menu, .theme-menu, .jam-panel, .anim-panel, .bj-panel, .pk-panel {
       background: var(--panel) !important;
       border: 1px solid var(--panel-line) !important;
       border-radius: var(--hmpg-ui-panel-radius) !important;

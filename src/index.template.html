@@ -90,6 +90,17 @@
     </div>
   </div>
   
+  <div id="afisha" class="afisha" hidden>
+    <button type="button" class="afisha-tab" aria-label="Открыть афишу" title="Афиша"><svg viewBox="0 0 48 48" fill="none" aria-hidden="true"><path d="M18 35c-5 5-11 4-13 0s1-8 6-10l6-2 4-7 5 5-4 7 2 3-6 4ZM24 19 36 7l4 4-12 12M35 8l1-4 7 7-4 1M11 30l6 6M16 27l5 5" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    <div class="afisha-panel" role="region" aria-label="Афиша концертов">
+      <div class="afisha-heading"><span id="afishaHeading">Афиша</span><button id="afishaClose" type="button" aria-label="Закрыть афишу">×</button></div>
+      <div id="afishaStatus" role="status"></div>
+      <div class="afisha-list" id="afishaList"></div>
+      <input id="afishaRange" class="afisha-range" type="range" min="0" max="0" value="0" aria-label="Прокрутка по датам">
+      <div class="afisha-foot"><a href="https://spontanno.space/ai" target="_blank" rel="noopener noreferrer">Источник: СПОНТАННО</a><button id="afishaRefresh" type="button">Обновить</button></div>
+    </div>
+  </div>
+
 <div id="uno" class="uno"><button class="uno-tab" title="Уно" aria-label="Открыть Уно"><img alt="" draggable="false" decoding="async" src="assets/game-uno-256.webp"></button></div>
 <!-- Independent domino game launcher and panel -->
 <div class="dm" id="dm"><button type="button" class="dm-tab" title="Домино" aria-label="Открыть домино"><img alt="" decoding="async" src="assets/game-domino-256.webp"></button></div>
@@ -408,6 +419,20 @@
               <div id="uavRegionInfo" role="status">Покрытие источников неодинаково.</div>
             </div>
           </div>
+          <div class="check-ctl switch afisha-ctl" id="afishaControl">
+            <label for="afishaOn" id="afishaLabel">афиша</label><input id="afishaOn" type="checkbox" checked aria-label="Включить афишу">
+            <div class="region-panel afisha-settings" id="afishaSettings">
+              <label for="afishaRegion">регион</label>
+              <select id="afishaRegion" aria-label="Регион афиши"><option value="spb-lo">СПб + Ленобласть</option><option value="lo">Ленобласть</option></select>
+              <input id="afishaCity" type="text" placeholder="Название города" maxlength="80" hidden aria-label="Другой город">
+              <label for="afishaGenre">жанр</label>
+              <select id="afishaGenre" aria-label="Жанр афиши"></select>
+              <input id="afishaQuery" type="text" placeholder="Жанр, группа или тема" maxlength="120" hidden aria-label="Свой поисковый запрос">
+              <label for="afishaPeriod">период</label><select id="afishaPeriod"><option value="30">30 дней</option><option value="90">90 дней</option><option value="180">180 дней</option></select>
+              <button id="afishaApply" type="button">Применить</button>
+              <div id="afishaSettingsStatus" role="status"></div>
+            </div>
+          </div>
           <div class="check-ctl switch"><label for="fxOn">валюта</label><input id="fxOn" type="checkbox" checked /></div>
           <div class="check-ctl switch"><label for="gamesOn">игры</label><input id="gamesOn" type="checkbox" checked /></div>
           <div class="check-ctl switch"><label for="workOn">рабочий день</label><input id="workOn" type="checkbox" /></div>
@@ -427,7 +452,7 @@
       <input class="dock-range" id="dockRange" type="range" min="0" max="0" value="0" />
     </form>
   </div>
-  <script><!-- HMPG:include src/js/core/ambience.js --><!-- HMPG:include src/js/core/runtime.js --><!-- HMPG:include src/js/core/controls.js --><!-- HMPG:include src/js/widgets/uav.js --><!-- HMPG:include src/js/core/menus.js --><!-- HMPG:include src/js/core/clock-and-style.js --><!-- HMPG:include src/js/core/sound.js --><!-- HMPG:include src/js/core/workday.js --><!-- HMPG:include src/js/core/preferences.js --><!-- HMPG:include src/js/core/background.js --><!-- HMPG:include src/js/core/backup.js --><!-- HMPG:include src/js/core/notes.js --><!-- HMPG:include src/js/core/preview.js --><!-- HMPG:include src/js/widgets/traffic.js --><!-- HMPG:include src/js/widgets/currency.js --><!-- HMPG:include src/js/core/popovers.js --><!-- HMPG:include src/js/widgets/calendar.js --><!-- HMPG:include src/js/widgets/weather.js --><!-- HMPG:include src/js/core/panels-and-sport.js --><!-- HMPG:include src/js/widgets/khl.js --><!-- HMPG:include src/js/widgets/one.js --><!-- HMPG:include src/js/core/clock-scheduler.js --><!-- HMPG:include src/js/core/layout.js --></script>
+  <script><!-- HMPG:include src/js/core/ambience.js --><!-- HMPG:include src/js/core/runtime.js --><!-- HMPG:include src/js/core/controls.js --><!-- HMPG:include src/js/widgets/uav.js --><!-- HMPG:include src/js/core/menus.js --><!-- HMPG:include src/js/core/clock-and-style.js --><!-- HMPG:include src/js/core/sound.js --><!-- HMPG:include src/js/core/workday.js --><!-- HMPG:include src/js/core/preferences.js --><!-- HMPG:include src/js/core/background.js --><!-- HMPG:include src/js/core/backup.js --><!-- HMPG:include src/js/core/notes.js --><!-- HMPG:include src/js/core/preview.js --><!-- HMPG:include src/js/widgets/traffic.js --><!-- HMPG:include src/js/widgets/currency.js --><!-- HMPG:include src/js/core/popovers.js --><!-- HMPG:include src/js/widgets/calendar.js --><!-- HMPG:include src/js/widgets/weather.js --><!-- HMPG:include src/js/core/panels-and-sport.js --><!-- HMPG:include src/js/widgets/khl.js --><!-- HMPG:include src/js/widgets/one.js --><!-- HMPG:include src/js/widgets/afisha.js --><!-- HMPG:include src/js/core/clock-scheduler.js --><!-- HMPG:include src/js/core/layout.js --></script>
   <script><!-- HMPG:include src/js/games/portraits.js --></script>
 <script><!-- HMPG:include src/js/games/casino.js --></script>
 
@@ -464,11 +489,12 @@
 <script id="notes-viewport-height"><!-- HMPG:include src/js/notes-viewport.js --></script>
 <script><!-- HMPG:include src/js/themes/city.js --></script><style id="dm-speech-position-final"><!-- HMPG:include src/css/dm-speech-position-final.css --></style><style><!-- HMPG:include src/css/section-17.css --></style><section id="unoPanel" role="dialog" aria-label="Уно"><div id="unoFelt"><div id="unoMark">UNO<svg id="unoDirection" viewBox="0 0 300 300" aria-hidden="true"><g id="unoDirectionRing" fill="currentColor"><path d="M 15.081 126.210 A 137 137 0 0 1 263.578 73.391 L 273.527 66.680 L 273.101 128.294 L 233.733 93.522 L 243.681 86.811 A 113 113 0 0 0 38.717 130.378 Z"/><path d="M 15.081 126.210 A 137 137 0 0 1 263.578 73.391 L 273.527 66.680 L 273.101 128.294 L 233.733 93.522 L 243.681 86.811 A 113 113 0 0 0 38.717 130.378 Z" transform="rotate(180 150 150)"/></g></svg></div><button id="unoClose">×</button><div id="unoSeats"></div><div class="unoCenter"><button id="unoDeck" class="unoCard" style="--uc:#252525"><span>UNO</span></button><div id="unoDiscard"></div></div><div id="unoHand"></div><div id="unoColors" hidden></div></div><div id="unoStatus"></div><div id="unoScore"></div><div id="unoActions"><div><button id="unoMinus">− игрок</button><button id="unoPlus">+ игрок</button></div><div class="main"><button id="unoDraw">Взять</button><button id="unoPass">Пас</button><button id="unoCall">UNO!</button><button id="unoChallenge">Оспорить +4</button><button id="unoNext">Начать игру</button></div><div><button id="unoReset">Новая игра</button></div></div></section><script><!-- HMPG:include src/js/games/uno.js --></script><style id="adaptive-uno-shared-buttons"><!-- HMPG:include src/css/adaptive-uno-shared-buttons.css --></style><script><!-- HMPG:include src/js/games/uno-hand.js --></script><style id="uno-center-refinement"><!-- HMPG:include src/css/uno-center-refinement.css --></style><style><!-- HMPG:include src/css/section-20.css --></style><style id="uno-ring-clearance"><!-- HMPG:include src/css/uno-ring-clearance.css --></style><style><!-- HMPG:include src/css/section-22.css --></style><script><!-- HMPG:include src/js/timer.js --></script><script><!-- HMPG:include src/js/widgets/fuel.js --></script>
 <style><!-- HMPG:include src/css/section-23.css --></style>
-<div id="hmpgBuildVersion" aria-label="Версия HMPG 1.1.1">v1.1.1</div>
+<div id="hmpgBuildVersion" aria-label="Версия HMPG 1.2">v1.2</div>
 <style id="compact-dashboard"><!-- HMPG:include src/css/compact-dashboard.css --></style>
 <style id="domino-compact-fit"><!-- HMPG:include src/css/domino-compact-fit.css --></style>
 <style id="mobile-game-fit"><!-- HMPG:include src/css/mobile-game-fit.css --></style>
 <script id="compact-dashboard-controller"><!-- HMPG:include src/js/responsive.js --></script>
+<style id="afisha-ui"><!-- HMPG:include src/css/afisha.css --></style>
 <style id="backup-ui"><!-- HMPG:include src/css/backup-ui.css --></style>
 <dialog id="dataDialog" aria-labelledby="dataTitle">
  <h2 id="dataTitle">Данные HMPG.</h2>

@@ -5,7 +5,7 @@
  const layout=make("compact-layout",dashboard),top=make("compact-top",layout),middle=make("compact-middle",layout),main=make("compact-main",middle),bottom=make("compact-bottom",layout);
  const groups=[
   [top,"compact-tools",["#cal","#pageTimer"]],
-  [top,"compact-sports",["#khl","#one"]],
+  [top,"compact-sports",["#khl","#one","#afisha"]],
   [main,"compact-clock",["#date","#clock"]],
   [main,"compact-info",["#uav",".wx-wrap","#jam","#fx"]],
   [main,"compact-search",["#browserSearch","#favoriteLinks"]],

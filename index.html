@@ -1068,7 +1068,7 @@
     .hotzone:hover .menu-tab.on svg,
     .menu-tab.on svg { opacity: .75; }
     .menu-tab:hover { opacity: 1; }
-    .dock, .khl-panel, .one-panel, .wx-panel, .task-panel, .uav-panel, .rgb-panel, .cal-panel, #timerPanel, .cal-note, .region-panel, .gh-panel, .font-menu, .theme-menu, .jam-panel, .anim-panel, .bj-panel, .pk-panel {
+    .dock, .khl-panel, .one-panel, .afisha-panel, .wx-panel, .task-panel, .uav-panel, .rgb-panel, .cal-panel, #timerPanel, .cal-note, .region-panel, .gh-panel, .font-menu, .theme-menu, .jam-panel, .anim-panel, .bj-panel, .pk-panel {
       background: var(--panel) !important;
       border: 1px solid var(--panel-line) !important;
       border-radius: var(--hmpg-ui-panel-radius) !important;
@@ -4234,6 +4234,17 @@ body.theme5-active .fog{display:none!important}
     </div>
   </div>
   
+  <div id="afisha" class="afisha" hidden>
+    <button type="button" class="afisha-tab" aria-label="Открыть афишу" title="Афиша"><svg viewBox="0 0 48 48" fill="none" aria-hidden="true"><path d="M18 35c-5 5-11 4-13 0s1-8 6-10l6-2 4-7 5 5-4 7 2 3-6 4ZM24 19 36 7l4 4-12 12M35 8l1-4 7 7-4 1M11 30l6 6M16 27l5 5" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    <div class="afisha-panel" role="region" aria-label="Афиша концертов">
+      <div class="afisha-heading"><span id="afishaHeading">Афиша</span><button id="afishaClose" type="button" aria-label="Закрыть афишу">×</button></div>
+      <div id="afishaStatus" role="status"></div>
+      <div class="afisha-list" id="afishaList"></div>
+      <input id="afishaRange" class="afisha-range" type="range" min="0" max="0" value="0" aria-label="Прокрутка по датам">
+      <div class="afisha-foot"><a href="https://spontanno.space/ai" target="_blank" rel="noopener noreferrer">Источник: СПОНТАННО</a><button id="afishaRefresh" type="button">Обновить</button></div>
+    </div>
+  </div>
+
 <div id="uno" class="uno"><button class="uno-tab" title="Уно" aria-label="Открыть Уно"><img alt="" draggable="false" decoding="async" src="assets/game-uno-256.webp"></button></div>
 <!-- Independent domino game launcher and panel -->
 <div class="dm" id="dm"><button type="button" class="dm-tab" title="Домино" aria-label="Открыть домино"><img alt="" decoding="async" src="assets/game-domino-256.webp"></button></div>
@@ -4552,6 +4563,20 @@ body.theme5-active .fog{display:none!important}
               <div id="uavRegionInfo" role="status">Покрытие источников неодинаково.</div>
             </div>
           </div>
+          <div class="check-ctl switch afisha-ctl" id="afishaControl">
+            <label for="afishaOn" id="afishaLabel">афиша</label><input id="afishaOn" type="checkbox" checked aria-label="Включить афишу">
+            <div class="region-panel afisha-settings" id="afishaSettings">
+              <label for="afishaRegion">регион</label>
+              <select id="afishaRegion" aria-label="Регион афиши"><option value="spb-lo">СПб + Ленобласть</option><option value="lo">Ленобласть</option></select>
+              <input id="afishaCity" type="text" placeholder="Название города" maxlength="80" hidden aria-label="Другой город">
+              <label for="afishaGenre">жанр</label>
+              <select id="afishaGenre" aria-label="Жанр афиши"></select>
+              <input id="afishaQuery" type="text" placeholder="Жанр, группа или тема" maxlength="120" hidden aria-label="Свой поисковый запрос">
+              <label for="afishaPeriod">период</label><select id="afishaPeriod"><option value="30">30 дней</option><option value="90">90 дней</option><option value="180">180 дней</option></select>
+              <button id="afishaApply" type="button">Применить</button>
+              <div id="afishaSettingsStatus" role="status"></div>
+            </div>
+          </div>
           <div class="check-ctl switch"><label for="fxOn">валюта</label><input id="fxOn" type="checkbox" checked /></div>
           <div class="check-ctl switch"><label for="gamesOn">игры</label><input id="gamesOn" type="checkbox" checked /></div>
           <div class="check-ctl switch"><label for="workOn">рабочий день</label><input id="workOn" type="checkbox" /></div>
@@ -4609,7 +4634,7 @@ body.theme5-active .fog{display:none!important}
       }
       apply();
       let x = innerWidth / 2, y = innerHeight / 2, rx = x, ry = y;
-      const hotSel = ".cal, .jam, .weather, .uav, .khl, .one, .fx, .bj, .pk, button, a";
+      const hotSel = ".cal, .jam, .weather, .uav, .khl, .one, .afisha, .fx, .bj, .pk, button, a";
       let cursorFrame = 0, cursorInside = true;
       const cursorAllowed = () => cursorInside && !document.hidden && !document.body.classList.contains("no-cursor");
       function stopCursor() { if (cursorFrame) cancelAnimationFrame(cursorFrame); cursorFrame = 0; }
@@ -5685,7 +5710,7 @@ body.theme5-active .fog{display:none!important}
       const timeKeys="wd_start wd_end wd_break_start wd_break_end".split(" ");
       const ranges={wd_fade:[10,100],wd_bgdim:[0,70],wd_fontsize:[20,100],wd_sound_volume:[0,100],wd_jam_region_index:[0,8]};
       const options={wd_font:"fontPick",wd_search_engine:"searchEngine",wd_region:"regionPick",wd_jam_region:"jamRegion"};
-      const jsonKeys="wd_ambience wd_tasks wd_layout4 wd_favorite_sites_v1 wd_favorite_visit_counts_v2 wd_fav_hidden_auto_v1 wd_uav_regions_v1 wd_uav_catalog_v1".split(" ");
+      const jsonKeys="wd_ambience wd_tasks wd_layout4 wd_favorite_sites_v1 wd_favorite_visit_counts_v2 wd_fav_hidden_auto_v1 wd_uav_regions_v1 wd_uav_catalog_v1 wd_concert_prefs_v1".split(" ");
       const themeKeys=Array.from({length:6},(_,i)=>"wd_theme_preset_theme"+(i+1));
       const keys=[...flags,...timeKeys,...Object.keys(ranges),...Object.keys(options),...jsonKeys,...themeKeys,"wd_active_theme","wd_color","wd_casino","wd_poker_bank"];
       const allowed=new Set(keys),MAX_BG=20*1024*1024,MAX_FILE=32*1024*1024,MAX_STORE=4*1024*1024;
@@ -5706,6 +5731,7 @@ body.theme5-active .fog{display:none!important}
         if(k==="wd_color")return /^\d{1,3},\d{1,3},\d{1,3}$/.test(v)&&v.split(",").every(n=>inRange(Number(n),0,255));
         if(k==="wd_casino"||k==="wd_poker_bank")return v.trim()!==""&&Number.isFinite(Number(v))&&Number(v)>=0;
         let d;try{d=JSON.parse(v)}catch(_){return false}
+        if(k==="wd_concert_prefs_v1")return isObj(d)&&Object.keys(d).every(k=>["on","region","city","genre","query","days"].includes(k))&&typeof d.on==="boolean"&&typeof d.region==="string"&&/^[a-z0-9-]{1,80}$/.test(d.region)&&typeof d.city==="string"&&d.city.length<=80&&typeof d.genre==="string"&&/^[a-z]{1,20}$/.test(d.genre)&&typeof d.query==="string"&&d.query.length<=120&&[30,90,180].includes(d.days);
         if(k==="wd_tasks")return Array.isArray(d)&&d.length<=100000&&d.every(x=>typeof x==="string"?!!x.trim():isObj(x)&&typeof x.text==="string"&&!!x.text.trim()&&typeof x.done==="boolean");
         if(k==="wd_layout4")return isObj(d)&&Object.entries(d).every(([id,p])=>/^[a-zA-Z0-9_-]{1,40}$/.test(id)&&point(p));
         if(k==="wd_ambience")return isObj(d)&&Object.entries(d).every(([n,b])=>["breathe","glow","cursor"].includes(n)&&typeof b==="boolean");
@@ -6450,7 +6476,7 @@ body.theme5-active .fog{display:none!important}
       }
     }
     window.hmpgPanels = (() => {
-      const games=["bj","pk","dm","uno"], sports=["khl","one"], ids=[...games,...sports];
+      const games=["bj","pk","dm","uno"], sports=["khl","one","afisha"], ids=[...games,...sports];
       const root=id=>document.getElementById(id);
       const panel=id=>games.includes(id)?root(id+"Panel"):root(id)?.querySelector("."+id+"-panel");
       const isOpen=id=>!!root(id)?.classList.contains("open");
@@ -6477,7 +6503,7 @@ body.theme5-active .fog{display:none!important}
       return Object.freeze({open,close,toggle,isOpen});
     })();
     function pinSport(box) {
-      const panel = box.querySelector(".khl-panel, .one-panel, .gh-panel");
+      const panel = box.querySelector(".khl-panel, .one-panel, .gh-panel, .afisha-panel");
       if (!panel) return;
       if (!box.classList.contains("drag-item")) {
         panel.style.left = "";
@@ -6979,6 +7005,216 @@ body.theme5-active .fog{display:none!important}
     })();
 
     audioStatus(soundOn.checked?"checking":"off");
+    (function concertWidget(){
+      const box=$("afisha"),panel=box.querySelector(".afisha-panel"),list=$("afishaList"),range=$("afishaRange"),toggle=$("afishaOn"),host=$("afishaControl"),region=$("afishaRegion"),genre=$("afishaGenre"),city=$("afishaCity"),query=$("afishaQuery"),period=$("afishaPeriod"),status=$("afishaStatus"),info=$("afishaSettingsStatus"),heading=$("afishaHeading");
+      const API="https://spontanno.space/mcp",PREF="wd_concert_prefs_v1",CACHE="wd_concert_cache_v1",TTL=60*60000,DAY=86400000;
+      const towns={vyborg:"Выборг",gatchina:"Гатчина",vsevolozhsk:"Всеволожск","sosnovyy-bor":"Сосновый Бор",kudrovo:"Кудрово",tikhvin:"Тихвин",kingisepp:"Кингисепп",luga:"Луга",priozersk:"Приозерск",tosno:"Тосно",kirishi:"Кириши"};
+      const cities={spb:"Санкт-Петербург",...towns,moscow:"Москва",ekb:"Екатеринбург",kzn:"Казань",nnv:"Нижний Новгород",nsk:"Новосибирск","rostov-na-donu":"Ростов-на-Дону",perm:"Пермь",krasnoyarsk:"Красноярск",krd:"Краснодар",kaliningrad:"Калининград",smr:"Самара"};
+      const genres={
+        black:{label:"Black Metal и поджанры",queries:["black metal","блэк-метал","Grima"],pattern:/(?:\b(?:blackened|dsbm)\b|\b(?:post|depressive|atmospheric|symphonic|pagan|raw|melodic|folk)[\s-]+black\b|\bblack[\s-]*metal\b|бл[эе]к[\s-]*(?:метал|м[еэ]тал)|пост[\s-]*бл[эе]к|\bgrima\b|\bnocturnal depression\b)/iu},
+        metal:{label:"Metal (все поджанры)",queries:["metal","метал"],pattern:/\bmetal\b|мет[аэ]лл?|металкор|deathcore|blackened/iu},
+        death:{label:"Death Metal",queries:["death metal","дэт-метал"],pattern:/death[\s-]*metal|д[эе]т[\s-]*метал/iu},
+        doom:{label:"Doom Metal",queries:["doom metal","дум-метал"],pattern:/doom[\s-]*metal|дум[\s-]*метал/iu},
+        thrash:{label:"Thrash Metal",queries:["thrash metal","трэш-метал"],pattern:/thrash[\s-]*metal|тр[эе]ш[\s-]*метал/iu},
+        heavy:{label:"Heavy Metal",queries:["heavy metal","хэви-метал"],pattern:/heavy[\s-]*metal|х[эе]ви[\s-]*метал/iu},
+        folk:{label:"Folk / Folk Metal",queries:["folk","фолк"],pattern:/\bfolk\b|фолк|фольклор/iu},
+        gothic:{label:"Gothic / Darkwave",queries:["gothic","дарквейв"],pattern:/\bgothic\b|darkwave|готик|дарквейв/iu},
+        rock:{label:"Rock",queries:["рок","rock"],pattern:/\brock\b|(?:^|[^\p{L}])рок(?:[^\p{L}]|$)/iu},
+        punk:{label:"Punk / Hardcore",queries:["punk","панк"],pattern:/\bpunk\b|hardcore|панк|хардкор/iu},
+        electronic:{label:"Electronic",queries:["электронная музыка","electronic"],pattern:/electronic|techno|техно|электронн\w*\s+музык/iu},
+        jazz:{label:"Jazz / Blues",queries:["джаз","блюз"],pattern:/\bjazz\b|\bblues\b|джаз|блюз/iu},
+        rap:{label:"Rap / Hip-Hop",queries:["рэп","hip hop"],pattern:/\brap\b|hip[\s-]*hop|рэп|хип[\s-]*хоп/iu},
+        pop:{label:"Pop",queries:["поп-музыка","pop"],pattern:/\bpop\b|поп[\s-]*музык|поп[\s-]*исполн/iu},
+        all:{label:"Все концерты и фестивали",queries:[null]},
+        any:{label:"Все мероприятия",queries:[null]},
+        custom:{label:"Свой жанр / исполнитель",queries:[]}
+      };
+      const defaults={on:true,region:"spb-lo",city:"",genre:"black",query:"",days:90};
+      const cleanText=(v,max=160)=>typeof v==="string"?v.trim().slice(0,max):"";
+      function validPrefs(value){
+        if(!value||typeof value!=="object"||Array.isArray(value))return {...defaults};
+        return {on:value.on!==false,region:["spb-lo","lo","custom"].includes(value.region)||Object.hasOwn(cities,value.region)?value.region:defaults.region,city:cleanText(value.city,80),genre:Object.hasOwn(genres,value.genre)?value.genre:defaults.genre,query:cleanText(value.query,120),days:[30,90,180].includes(value.days)?value.days:90};
+      }
+      function loadPrefs(){try{return validPrefs(JSON.parse(localStorage.getItem(PREF)||"null"));}catch(_){return {...defaults}}}
+      let prefs=loadPrefs(),generation=0,active=null,lastStart=-Infinity;
+      const keyFor=p=>JSON.stringify([p.region,p.city,p.genre,p.query,p.days]);
+      function savePrefs(){try{localStorage.setItem(PREF,JSON.stringify(prefs));}catch(_){info.textContent="Не удалось сохранить настройки."}}
+      const opt=(el,value,label)=>{const o=document.createElement("option");o.value=value;o.textContent=label;el.append(o)};
+      for(const [id,label] of Object.entries(cities))opt(region,id,label);
+      opt(region,"custom","Другой город…");
+      for(const [id,g] of Object.entries(genres))opt(genre,id,g.label);
+      function showFields(){city.hidden=region.value!=="custom";query.hidden=genre.value!=="custom";}
+      function reflect(){toggle.checked=prefs.on;region.value=prefs.region;genre.value=prefs.genre;city.value=prefs.city;query.value=prefs.query;period.value=String(prefs.days);showFields();}
+      reflect();region.addEventListener("change",showFields);genre.addEventListener("change",showFields);
+      function describe(p){return (p.region==="spb-lo"?"СПб + ЛО":p.region==="lo"?"Ленобласть":p.region==="custom"?p.city:cities[p.region])+" · "+(p.genre==="custom"?p.query:genres[p.genre].label);}
+      function safeUrl(value){
+        try{const u=new URL(value);return u.protocol==="https:"&&u.hostname==="spontanno.space"&&!u.username&&!u.password&&!u.port&&/^\/[a-z0-9-]+\/[a-z0-9-]+\/[a-z0-9-]+--[a-z0-9]+\/?$/i.test(u.pathname)?u.href:null;}catch(_){return null}
+      }
+      function matchGenre(event,p){
+        if(["all","any","custom"].includes(p.genre))return true;
+        return genres[p.genre].pattern.test(cleanText(event.title,300)+" "+cleanText(event.teaser,1000));
+      }
+      function localDate(date,timezone){
+        const parts=Object.fromEntries(new Intl.DateTimeFormat("en-CA",{timeZone:timezone,year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(date).map(x=>[x.type,x.value]));
+        return parts.year+"-"+parts.month+"-"+parts.day;
+      }
+      function addDays(day,n){return new Date(Date.parse(day+"T12:00:00Z")+n*DAY).toISOString().slice(0,10)}
+      function normalizeEvent(event,requested,p,from,to,timezone){
+        if(!event||typeof event!=="object"||!matchGenre(event,p))return null;
+        const url=safeUrl(event.url),title=cleanText(event.title,220),date=Date.parse(event.starts_at);
+        if(!url||!title||!Number.isFinite(date)||date<=0||date>8.64e15||event.city!==requested.name)return null;
+        const day=localDate(date,timezone);
+        if(day<from||day>to)return null;
+        if(p.genre!=="any"&&!event.categories?.some(x=>["music","festival"].includes(x?.slug)))return null;
+        return {url,title,city:requested.name,day,time:event.all_day===true?"":new Intl.DateTimeFormat("ru-RU",{timeZone:timezone,hour:"2-digit",minute:"2-digit"}).format(date),venue:cleanText(event.venue?.name,160),price:cleanText(event.price?.text,70),at:date};
+      }
+      function dedup(rows){
+        const seen=new Set(),out=[];
+        for(const e of rows.sort((a,b)=>a.at-b.at)){
+          const key=[e.city,e.day,e.title.toLocaleLowerCase("ru").replace(/^группа\s+|[«»"'.,]/g,"").replace(/\s+/g," ").trim(),e.venue.toLocaleLowerCase("ru")].join("|");
+          const urlKey=new URL(e.url).pathname;
+          if(seen.has(key)||seen.has(urlKey))continue;seen.add(key);seen.add(urlKey);out.push(e);
+        }
+        return out.slice(0,250);
+      }
+      function safeCachedRows(rows){
+        if(!Array.isArray(rows))return [];
+        const today=new Date().toISOString().slice(0,10);
+        return rows.filter(e=>e&&safeUrl(e.url)&&typeof e.title==="string"&&typeof e.city==="string"&&typeof e.venue==="string"&&typeof e.price==="string"&&typeof e.time==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(e.day)&&e.day>=addDays(today,-1)&&Number.isFinite(e.at)).slice(0,250);
+      }
+      function readCache(p){const c=widgetCache(CACHE);if(c?.key!==keyFor(p)||cacheAge(c)>24*3600000)return null;return {...c,rows:safeCachedRows(c.rows)};}
+      function syncRange(){const max=Math.max(0,list.scrollWidth-list.clientWidth);range.max=String(max);range.value=String(list.scrollLeft);range.classList.toggle("show",max>8);}
+      function render(rows,message){
+        if(!prefs.on){box.hidden=true;window.hmpgPanels.close("afisha");return;}
+        heading.textContent=describe(prefs);status.textContent=message;info.textContent=message;
+        const left=list.scrollLeft;list.replaceChildren();
+        let day=null,col=null;
+        for(const e of rows){
+          if(day!==e.day){day=e.day;col=document.createElement("div");col.className="afisha-col";const title=document.createElement("div");title.className="afisha-day";title.textContent=new Intl.DateTimeFormat("ru-RU",{day:"numeric",month:"long",year:"numeric",timeZone:"UTC"}).format(new Date(day+"T12:00:00Z"));col.append(title);list.append(col);}
+          const a=document.createElement("a");a.href=e.url;a.target="_blank";a.rel="noopener noreferrer";a.className="afisha-event";
+          const t=document.createElement("strong");t.textContent=e.title;
+          const venue=document.createElement("span");venue.textContent=[e.city,e.venue].filter(Boolean).join(" · ");
+          const details=document.createElement("span");details.textContent=[e.time,e.price].filter(Boolean).join(" · ");
+          a.append(t,venue,details);col.append(a);
+        }
+        box.hidden=false;list.scrollLeft=left;requestAnimationFrame(syncRange);
+      }
+      function open(){if(box.hidden)return;if(!window.hmpgPanels.open("afisha"))return;pinSport(box);clearTimeout(box._shut);box._shut=setTimeout(()=>{if(!box._over)window.hmpgPanels.close("afisha")},3000);requestAnimationFrame(syncRange);}
+      const tab=box.querySelector(".afisha-tab");tab.addEventListener("mouseenter",open);tab.addEventListener("click",()=>{if(matchMedia("(hover:none)").matches&&window.hmpgPanels.isOpen("afisha"))window.hmpgPanels.close("afisha");else open();});
+      panel.addEventListener("mouseenter",()=>{box._over=true;clearTimeout(box._shut)});panel.addEventListener("mouseleave",()=>window.hmpgPanels.close("afisha"));
+      $("afishaClose").addEventListener("click",()=>window.hmpgPanels.close("afisha"));
+      range.addEventListener("input",()=>{list.scrollLeft=Number(range.value)});list.addEventListener("scroll",syncRange,{passive:true});
+      list.addEventListener("wheel",e=>{if(list.scrollWidth<=list.clientWidth+8)return;if(list.scrollHeight>list.clientHeight+8&&!e.shiftKey&&Math.abs(e.deltaY)>=Math.abs(e.deltaX))return;e.preventDefault();list.scrollLeft+=e.deltaX||e.deltaY;},{passive:false});
+      $("afishaLabel").addEventListener("click",e=>{if(matchMedia("(hover:none)").matches){e.preventDefault();host.classList.toggle("regions-open")}});
+      document.addEventListener("click",e=>{if(!host.contains(e.target))host.classList.remove("regions-open")});
+      function rpcClient(signal){
+        let id=0,session=null,protocol="2025-03-26";
+        async function rpc(method,params,notification=false){
+          const body={jsonrpc:"2.0",method,params};if(!notification)body.id=++id;
+          const headers={"Content-Type":"application/json","Accept":"application/json, text/event-stream","Mcp-Protocol-Version":protocol};if(session)headers["Mcp-Session-Id"]=session;
+          const ctl=new AbortController(),abort=()=>ctl.abort(),timer=setTimeout(abort,15000);if(signal.aborted)abort();signal.addEventListener("abort",abort,{once:true});
+          try{
+            const response=await fetch(API,{method:"POST",headers,body:JSON.stringify(body),signal:ctl.signal,cache:"no-store",credentials:"omit"});
+            if(!response.ok)throw Error("HTTP "+response.status);
+            session=response.headers.get("Mcp-Session-Id")||session;
+            if(notification||response.status===202)return null;
+            const text=await response.text();let result;
+            try{result=JSON.parse(text)}catch(_){for(const line of text.split("\n"))if(line.startsWith("data:")){try{const d=JSON.parse(line.slice(5));if(d.id===body.id){result=d;break;}}catch(_){}}}
+            if(!result||result.id!==body.id||result.error||!result.result)throw Error("Некорректный ответ афиши");
+            return result.result;
+          }finally{clearTimeout(timer);signal.removeEventListener("abort",abort);}
+        }
+        return {async init(){const r=await rpc("initialize",{protocolVersion:protocol,capabilities:{},clientInfo:{name:"HMPG",version:"1.2"}});protocol=r.protocolVersion||protocol;await rpc("notifications/initialized",{},true);},async tool(name,args){const r=await rpc("tools/call",{name,arguments:args});if(r.isError||!r.structuredContent)throw Error("Источник не подтвердил данные");return r.structuredContent;}};
+      }
+      const knownCity=id=>({slug:id,name:cities[id],timezone:["spb",...Object.keys(towns),"moscow","kzn","nnv","rostov-na-donu","krd"].includes(id)?"Europe/Moscow":({ekb:"Asia/Yekaterinburg",perm:"Asia/Yekaterinburg",nsk:"Asia/Novosibirsk",krasnoyarsk:"Asia/Krasnoyarsk",kaliningrad:"Europe/Kaliningrad",smr:"Europe/Samara"})[id]||"Europe/Moscow"});
+      async function requestedCities(client,p){
+        if(p.region==="spb-lo"||p.region==="lo")return [...(p.region==="spb-lo"?["spb"]:[]),...Object.keys(towns)].map(knownCity);
+        if(p.region!=="custom")return [knownCity(p.region)];
+        if(!p.city)throw Error("Укажите город");
+        const result=await client.tool("list_cities",{query:p.city,limit:5});
+        const c=result.overview?.city;
+        if(!c||typeof c.slug!=="string"||typeof c.name!=="string"||typeof c.timezone!=="string")throw Error("Город не найден в источнике");
+        return [c];
+      }
+      async function collect(p,signal){
+        const client=rpcClient(signal);await client.init();
+        const locations=await requestedCities(client,p),rows=[],failed=[],partial=[];
+        for(const location of locations){
+          if(signal.aborted)throw Error("Отменено");
+          const from=localDate(Date.now(),location.timezone),to=addDays(from,p.days);
+          // Larger city gets the genre aliases; small towns receive one search
+          // per refresh to avoid excessive requests. No request for user location.
+          let terms=p.genre==="custom"?[p.query]:genres[p.genre].queries;
+          if(locations.length>1&&location.slug!=="spb")terms=terms.slice(0,1);
+          let ok=0;
+          for(const term of terms){
+            if(signal.aborted)throw Error("Отменено");
+            const args={city:location.slug,date_from:from,date_to:to,limit:20,sort:term?"relevance":"soonest"};
+            if(p.genre!=="any")args.categories=["music","festival"];
+            if(term)args.query=term;
+            try{
+              let cursor=null;
+              for(let page=0;page<(location.slug==="spb"||locations.length===1?2:1);page++){
+                const result=await client.tool("search_events",{...args,...(cursor?{cursor}:{})});
+                if(result.city?.slug!==location.slug||!Array.isArray(result.events))throw Error("Другой город в ответе");
+                for(const e of result.events){const row=normalizeEvent(e,location,p,from,to,location.timezone);if(row)rows.push(row);}
+                cursor=typeof result.next_cursor==="string"&&result.next_cursor?result.next_cursor:null;
+                if(!cursor)break;
+              }
+              if(cursor)partial.push(location.name);
+              ok++;
+            }catch(e){if(signal.aborted)throw e;failed.push(location.name);}
+          }
+          if(!ok)failed.push(location.name);
+        }
+        if(failed.length&&failed.length>=locations.length&&rows.length===0)throw Error("Не удалось получить полную афишу");
+        return {rows:dedup(rows),failed:[...new Set(failed)],partial:[...new Set(partial)],cities:locations.map(x=>x.name)};
+      }
+      function refresh(force=false){
+        if(!prefs.on)return Promise.resolve();
+        const now=Date.now(),p={...prefs},key=keyFor(p),cached=readCache(p);
+        if(active?.key===key)return active.promise;
+        if(!force&&cached&&cacheAge(cached)<TTL){render(cached.rows,cached.message||"Данные из кеша");return Promise.resolve();}
+        if(!force&&now-lastStart<60000)return Promise.resolve();
+        if(active)active.ctl.abort();const token=++generation,ctl=new AbortController();lastStart=now;
+        render(cached?.rows||[],"Обновление афиши…");
+        const job={key,ctl,promise:null};active=job;
+        job.promise=(async()=>{
+          try{
+            const data=await collect(p,ctl.signal);
+            if(token!==generation||!prefs.on)return;
+            let message=data.rows.length?"Найдено: "+data.rows.length:"Подходящие события в выдаче не найдены.";
+            if(data.failed.length)message+=" Не проверены: "+data.failed.join(", ")+".";
+            if(data.partial.length)message+=" Выдача ограничена источником.";
+            if(p.region==="spb-lo"||p.region==="lo")message+=" ЛО: доступные города, не вся область.";
+            if(data.failed.length&&cached){
+              const keep=cached.rows.filter(e=>data.failed.includes(e.city));
+              data.rows=dedup([...data.rows,...keep]);if(keep.length)message+=" Часть данных из кеша.";
+            }
+            cacheWidget(CACHE,{key,at:Date.now(),rows:data.rows,message});
+            render(data.rows,message);
+          }catch(e){
+            if(token!==generation||!prefs.on)return;
+            render(cached?.rows||[],(cached?"Кеш: ":"")+"Источник недоступен. "+cleanText(e.message,100));
+          }finally{if(active===job)active=null;}
+        })();return job.promise;
+      }
+      function stop(){generation++;active?.ctl.abort();active=null;lastStart=-Infinity;}
+      toggle.addEventListener("change",()=>{prefs.on=toggle.checked;savePrefs();if(!prefs.on){stop();render([],"");info.textContent="Афиша отключена."}else refresh(true)});
+      $("afishaApply").addEventListener("click",()=>{
+        const next=validPrefs({on:toggle.checked,region:region.value,city:city.value,genre:genre.value,query:query.value,days:Number(period.value)});
+        if(next.region==="custom"&&!next.city){info.textContent="Укажите название города.";return}
+        if(next.genre==="custom"&&!next.query){info.textContent="Укажите жанр или исполнителя.";return}
+        if(keyFor(next)!==keyFor(prefs))stop();prefs=next;savePrefs();reflect();if(prefs.on)refresh(true);
+      });
+      $("afishaRefresh").addEventListener("click",()=>{if(!active&&Date.now()-lastStart>=60000)refresh(true);});
+      window.refreshAfisha=()=>refresh();
+      if(prefs.on)refresh();
+      setInterval(()=>{if(!document.hidden&&navigator.onLine!==false)refresh()},TTL);
+      document.addEventListener("visibilitychange",()=>{if(!document.hidden&&navigator.onLine!==false)refresh()});
+      window.addEventListener("online",()=>refresh());
+    })();
+
     let clockTimer=0;
     function scheduleClock(){
       clearTimeout(clockTimer);
@@ -7004,6 +7240,7 @@ body.theme5-active .fog{display:none!important}
         { id: "uav", el: $("uav") },
         { id: "khl", el: $("khl") },
         { id: "one", el: $("one") },
+        { id: "afisha", el: $("afisha") },
         { id: "bj", el: $("bj") },
         { id: "pk", el: $("pk") },
         { id: "dm", el: $("dm") }, { id: "uno", el: $("uno") },
@@ -7179,6 +7416,7 @@ body.theme5-active .fog{display:none!important}
                       "y": 0.5574837310195228
               },
               
+              "afisha": { "x": 0.019286087866108786, "y": 0.6724681399132328 },
               "tasks": {
                       "x": 0.8905759675732218,
                       "y": 0.32749796637744033
@@ -10781,7 +11019,7 @@ start.onclick=()=>{unlock();silence();if(end){remaining=Math.max(0,end-Date.now(
 .sound-preview-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:4px 0;border-top:1px solid #ffffff20;white-space:nowrap}.sound-preview-row button{min-width:28px}.sound-ctl #soundPanel .fade-ctl{width:100%;margin:8px 0}
 #hmpgBuildVersion{position:fixed;left:50%;bottom:calc(4px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:3;color:var(--ink,#fff);opacity:.38;font:10px/1.2 system-ui,sans-serif;font-variant-numeric:tabular-nums;letter-spacing:.04em;white-space:nowrap;pointer-events:none;user-select:none;text-shadow:0 1px 3px #000}
 </style>
-<div id="hmpgBuildVersion" aria-label="Версия HMPG 1.1.1">v1.1.1</div>
+<div id="hmpgBuildVersion" aria-label="Версия HMPG 1.2">v1.2</div>
 <style id="compact-dashboard">
 #compactDashboard{display:none}
 body.compact-hmpg #compactDashboard{position:fixed;inset:0;z-index:4;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;gap:clamp(10px,2.5vh,22px);overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;padding:calc(42px + env(safe-area-inset-top,0px)) max(12px,env(safe-area-inset-right,0px)) calc(30px + env(safe-area-inset-bottom,0px)) max(12px,env(safe-area-inset-left,0px));scrollbar-width:thin}
@@ -10999,7 +11237,7 @@ body.compact-hmpg #dmPanel #dmFelt .dm-bazaar .dm-back{width:7px;height:13px}
  const layout=make("compact-layout",dashboard),top=make("compact-top",layout),middle=make("compact-middle",layout),main=make("compact-main",middle),bottom=make("compact-bottom",layout);
  const groups=[
   [top,"compact-tools",["#cal","#pageTimer"]],
-  [top,"compact-sports",["#khl","#one"]],
+  [top,"compact-sports",["#khl","#one","#afisha"]],
   [main,"compact-clock",["#date","#clock"]],
   [main,"compact-info",["#uav",".wx-wrap","#jam","#fx"]],
   [main,"compact-search",["#browserSearch","#favoriteLinks"]],
@@ -11055,6 +11293,54 @@ body.compact-hmpg #dmPanel #dmFelt .dm-bazaar .dm-back{width:7px;height:13px}
  window.addEventListener("resize",sync);
  sync();
 })();</script>
+<style id="afisha-ui">
+/* Concert widget: same launcher and shared glass panel as the sports block. */
+.afisha{position:fixed;left:16px;top:calc(50% + 40px);z-index:4;width:58px;height:58px;color:var(--text,#fff)}
+.afisha[hidden]{display:none!important}
+.afisha::before{content:"";position:absolute;inset:-14px;pointer-events:auto}
+.afisha-tab{position:relative;display:block;width:58px;height:58px;border:0;background:none;padding:7px;color:inherit;opacity:0;transition:opacity .2s ease;cursor:pointer;filter:drop-shadow(0 0 10px #0009)}
+.afisha-tab svg{width:100%;height:100%;display:block}
+.afisha:hover .afisha-tab{opacity:.25}
+.afisha:is(:focus-within,.open) .afisha-tab,.afisha .afisha-tab:hover{opacity:var(--ui-opacity,1)}
+.afisha.open{z-index:8}
+.afisha-panel{position:fixed;left:50%;top:50%;box-sizing:border-box;width:min(860px,calc(100vw - 48px));max-height:calc(100dvh - 48px);padding:var(--hmpg-ui-panel-padding) 12px;opacity:0;visibility:hidden;pointer-events:none;transform:translate(-50%,-46%);transition:opacity .2s ease,transform .2s ease,visibility .2s ease;overflow:auto}
+.afisha.open .afisha-panel{opacity:1;visibility:visible;pointer-events:auto;transform:translate(-50%,-50%)}
+.afisha-heading,.afisha-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:12px}
+.afisha-heading{font-weight:400;letter-spacing:.08em}
+.afisha-heading button,.afisha-foot button,.afisha-settings button{background:transparent;border:1px solid var(--hmpg-ui-field-line,#fff4);color:inherit;border-radius:6px;padding:5px 9px;font:inherit;cursor:pointer}
+.afisha-foot a{color:inherit;text-decoration:none;opacity:.75}
+#afishaStatus,#afishaSettingsStatus{font-size:11px;opacity:.75;white-space:normal;overflow-wrap:anywhere;line-height:1.4;margin:6px 0}
+.afisha-list{display:flex;align-items:flex-start;gap:16px;max-height:calc(100dvh - 160px);overflow:auto;scrollbar-width:thin}
+.afisha-col{flex:0 0 220px;width:220px;display:flex;flex-direction:column;gap:8px}
+.afisha-day{text-transform:uppercase;letter-spacing:.12em;font-size:13px;font-weight:400;padding:5px 0}
+.afisha-event{display:flex;flex-direction:column;gap:5px;min-width:0;padding:10px;border:1px solid var(--hmpg-ui-field-line,#fff4);border-radius:8px;color:inherit;text-decoration:none;font-size:12px;line-height:1.35;overflow-wrap:anywhere}
+.afisha-event strong{font-weight:500;font-size:13px}
+.afisha-event span{opacity:.78}
+.afisha-event:hover{background:#ffffff0b}
+.afisha-range{display:none;width:100%;margin:10px 0;accent-color:#fff8}
+.afisha-range.show{display:block}
+.afisha-ctl{position:relative}
+#afishaSettings{visibility:hidden;box-sizing:border-box;width:min(250px,75vw);padding:10px 12px;text-align:left;max-height:60dvh;overflow:auto}
+.afisha-ctl:is(:hover,:focus-within,.regions-open) #afishaSettings{visibility:visible;opacity:1;pointer-events:auto;z-index:21}
+#afishaSettings label{display:block;line-height:1.4;height:auto;margin:6px 0 3px}
+#afishaSettings :is(select,input[type=text]){box-sizing:border-box;width:100%;min-width:0;background:transparent;color:inherit;border:0;border-bottom:1px solid var(--hmpg-ui-field-line);padding:5px 2px;font:12px inherit}
+#afishaSettings button{width:100%;margin-top:9px}
+#afishaSettings [hidden]{display:none!important}
+body.drag-on .afisha-panel{display:none!important}
+body.drag-on .afisha-tab{opacity:var(--ui-opacity,1)!important}
+body.compact-hmpg #compactDashboard #afisha{position:relative!important;inset:auto!important;transform:none!important;margin:0!important;z-index:auto!important;min-width:0!important;width:48px!important;height:48px!important;flex:0 0 48px}
+body.compact-hmpg #compactDashboard #afisha::before{display:none}
+body.compact-hmpg #compactDashboard .afisha-tab{width:48px;height:48px}
+body.compact-hmpg #compactDashboard #afisha.open{z-index:60!important}
+body.compact-hmpg #compactDashboard .afisha-panel{position:fixed!important;left:50%!important;top:calc(44px + env(safe-area-inset-top,0px))!important;right:auto!important;bottom:auto!important;transform:translateX(-50%)!important;width:calc(100vw - 24px);max-height:calc(100dvh - 72px);z-index:65!important}
+@media (hover:none),(max-width:600px){
+ body.compact-hmpg #compactDashboard .compact-sports:not(.touch-revealed) #afisha{display:none!important}
+ body.compact-hmpg #compactDashboard .compact-sports.touch-revealed .afisha-tab{opacity:var(--ui-opacity,1)!important}
+ .hotzone .afisha-ctl:is(:hover,:focus-within,.regions-open) #afishaSettings{display:block!important;visibility:visible;opacity:1;pointer-events:auto}
+ .hotzone #widgetsPanel:has(.afisha-ctl:is(:hover,:focus-within,.regions-open)){min-width:min(260px,75vw)!important}
+ .hotzone #afishaSettings{width:100%;max-height:none!important;overflow:visible}
+}
+</style>
 <style id="backup-ui">
 #dataDialog{box-sizing:border-box;width:min(380px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto;background:#191c20f5;color:#eee;border:1px solid #ffffff30;border-radius:12px;padding:20px;font:14px/1.5 system-ui,sans-serif;text-align:left;box-shadow:0 12px 60px #0009}
 #dataDialog::backdrop{background:#0008;backdrop-filter:blur(4px)}

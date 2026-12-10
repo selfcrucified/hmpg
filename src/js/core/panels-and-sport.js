@@ -8,7 +8,7 @@
       }
     }
     window.hmpgPanels = (() => {
-      const games=["bj","pk","dm","uno"], sports=["khl","one"], ids=[...games,...sports];
+      const games=["bj","pk","dm","uno"], sports=["khl","one","afisha"], ids=[...games,...sports];
       const root=id=>document.getElementById(id);
       const panel=id=>games.includes(id)?root(id+"Panel"):root(id)?.querySelector("."+id+"-panel");
       const isOpen=id=>!!root(id)?.classList.contains("open");
@@ -35,7 +35,7 @@
       return Object.freeze({open,close,toggle,isOpen});
     })();
     function pinSport(box) {
-      const panel = box.querySelector(".khl-panel, .one-panel, .gh-panel");
+      const panel = box.querySelector(".khl-panel, .one-panel, .gh-panel, .afisha-panel");
       if (!panel) return;
       if (!box.classList.contains("drag-item")) {
         panel.style.left = "";

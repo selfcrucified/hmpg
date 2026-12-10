@@ -5,7 +5,7 @@
       const timeKeys="wd_start wd_end wd_break_start wd_break_end".split(" ");
       const ranges={wd_fade:[10,100],wd_bgdim:[0,70],wd_fontsize:[20,100],wd_sound_volume:[0,100],wd_jam_region_index:[0,8]};
       const options={wd_font:"fontPick",wd_search_engine:"searchEngine",wd_region:"regionPick",wd_jam_region:"jamRegion"};
-      const jsonKeys="wd_ambience wd_tasks wd_layout4 wd_favorite_sites_v1 wd_favorite_visit_counts_v2 wd_fav_hidden_auto_v1 wd_uav_regions_v1 wd_uav_catalog_v1".split(" ");
+      const jsonKeys="wd_ambience wd_tasks wd_layout4 wd_favorite_sites_v1 wd_favorite_visit_counts_v2 wd_fav_hidden_auto_v1 wd_uav_regions_v1 wd_uav_catalog_v1 wd_concert_prefs_v1".split(" ");
       const themeKeys=Array.from({length:6},(_,i)=>"wd_theme_preset_theme"+(i+1));
       const keys=[...flags,...timeKeys,...Object.keys(ranges),...Object.keys(options),...jsonKeys,...themeKeys,"wd_active_theme","wd_color","wd_casino","wd_poker_bank"];
       const allowed=new Set(keys),MAX_BG=20*1024*1024,MAX_FILE=32*1024*1024,MAX_STORE=4*1024*1024;
@@ -26,6 +26,7 @@
         if(k==="wd_color")return /^\d{1,3},\d{1,3},\d{1,3}$/.test(v)&&v.split(",").every(n=>inRange(Number(n),0,255));
         if(k==="wd_casino"||k==="wd_poker_bank")return v.trim()!==""&&Number.isFinite(Number(v))&&Number(v)>=0;
         let d;try{d=JSON.parse(v)}catch(_){return false}
+        if(k==="wd_concert_prefs_v1")return isObj(d)&&Object.keys(d).every(k=>["on","region","city","genre","query","days"].includes(k))&&typeof d.on==="boolean"&&typeof d.region==="string"&&/^[a-z0-9-]{1,80}$/.test(d.region)&&typeof d.city==="string"&&d.city.length<=80&&typeof d.genre==="string"&&/^[a-z]{1,20}$/.test(d.genre)&&typeof d.query==="string"&&d.query.length<=120&&[30,90,180].includes(d.days);
         if(k==="wd_tasks")return Array.isArray(d)&&d.length<=100000&&d.every(x=>typeof x==="string"?!!x.trim():isObj(x)&&typeof x.text==="string"&&!!x.text.trim()&&typeof x.done==="boolean");
         if(k==="wd_layout4")return isObj(d)&&Object.entries(d).every(([id,p])=>/^[a-zA-Z0-9_-]{1,40}$/.test(id)&&point(p));
         if(k==="wd_ambience")return isObj(d)&&Object.entries(d).every(([n,b])=>["breathe","glow","cursor"].includes(n)&&typeof b==="boolean");

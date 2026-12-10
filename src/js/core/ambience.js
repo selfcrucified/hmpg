@@ -36,7 +36,7 @@
       }
       apply();
       let x = innerWidth / 2, y = innerHeight / 2, rx = x, ry = y;
-      const hotSel = ".cal, .jam, .weather, .uav, .khl, .one, .fx, .bj, .pk, button, a";
+      const hotSel = ".cal, .jam, .weather, .uav, .khl, .one, .afisha, .fx, .bj, .pk, button, a";
       let cursorFrame = 0, cursorInside = true;
       const cursorAllowed = () => cursorInside && !document.hidden && !document.body.classList.contains("no-cursor");
       function stopCursor() { if (cursorFrame) cancelAnimationFrame(cursorFrame); cursorFrame = 0; }
