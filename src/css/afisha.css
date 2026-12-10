@@ -36,7 +36,7 @@ body.drag-on .afisha-tab{opacity:var(--ui-opacity,1)!important}
 body.compact-hmpg #compactDashboard #afisha{position:relative!important;inset:auto!important;transform:none!important;margin:0!important;z-index:auto!important;min-width:0!important;width:48px!important;height:48px!important;flex:0 0 48px}
 body.compact-hmpg #compactDashboard #afisha::before{display:none}
 body.compact-hmpg #compactDashboard .afisha-tab{width:48px;height:48px}
-body.compact-hmpg #compactDashboard #afisha.open{z-index:60!important}
+body.compact-hmpg #compactDashboard #afisha.open{z-index:76!important}
 body.compact-hmpg #compactDashboard .afisha-panel{position:fixed!important;left:50%!important;top:calc(44px + env(safe-area-inset-top,0px))!important;right:auto!important;bottom:auto!important;transform:translateX(-50%)!important;width:calc(100vw - 24px);max-height:calc(100dvh - 72px);z-index:65!important}
 @media (hover:none),(max-width:600px){
  body.compact-hmpg #compactDashboard .compact-sports:not(.touch-revealed) #afisha{display:none!important}

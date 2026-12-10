@@ -4074,3 +4074,11 @@ body:not(.compact-hmpg) :is(#khl,#one,#afisha)>:is(.khl-tab,.one-tab,.afisha-tab
 body:not(.compact-hmpg) :is(#khl,#one,#afisha):hover>:is(.khl-tab,.one-tab,.afisha-tab){opacity:var(--ui-opacity,1)!important}
 .one-feed-status{font:12px/1.5 inherit;min-width:160px;max-width:240px;padding:8px;text-align:center;align-self:center;white-space:normal}
 .one .one-feed-link{display:block;min-width:160px;font-size:12px;text-align:center;align-self:center;text-decoration:underline}
+
+/* Sport windows own the dashboard foreground. Hide work text through the glass,
+   not the workday state; prevent incidental hover on background controls. */
+body.sport-open :is(#khl,#one,#afisha).open{z-index:76!important}
+body.sport-open .floor{visibility:hidden!important;pointer-events:none!important}
+body.sport-open :is(.task-hot,.wx-wrap,#jam,#fx,#uav,#cal,#pageTimer,#favoriteLinks){pointer-events:none!important}
+body.sport-open :is(.task-hot,.wx-wrap,#jam,#fx,#uav,#cal,#pageTimer,#favoriteLinks) *{pointer-events:none!important}
+body.sport-open :is(.task-panel,#wxPanel,#jamPanel,#uavPanel,#calPanel,#calNote,#timerPanel){visibility:hidden!important;pointer-events:none!important}

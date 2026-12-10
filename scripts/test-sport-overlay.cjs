@@ -25,6 +25,7 @@ const server=http.createServer((req,res)=>{
     // Open only via an actual pointer hover below; no direct panel API.
     document.getElementById("khl").hidden=false;document.getElementById("afisha").hidden=false;
     const box=document.getElementById("browserSearch");box.classList.add("search-active");box.style.setProperty("--search-reveal","1");
+    document.body.classList.add("work");const floor=document.querySelector(".floor");floor.style.zIndex="75";
    });
    if(width>=1600){
      const geometry=await page.evaluate(()=>["khl","one","afisha"].map(id=>{const r=document.getElementById(id).getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2}}));
@@ -36,10 +37,12 @@ const server=http.createServer((req,res)=>{
     const winner=panel.querySelector(".nm.win"),loser=panel.querySelector(".nm.lose");
     const x=Math.max(1,Math.min(innerWidth-2,r.left+r.width/2)),y=Math.max(1,Math.min(innerHeight-2,r.top+r.height/2));
     const hit=document.elementFromPoint(x,y);
-    return {sport:document.body.classList.contains("sport-open"),search:getComputedStyle(search).pointerEvents,visibility:getComputedStyle(search).visibility,hit:!!hit?.closest(".one-panel"),winner:winner?.textContent,loser:loser?.textContent,winColor:winner&&getComputedStyle(winner).color,loseColor:loser&&getComputedStyle(loser).color,neutral:panel.querySelectorAll("a")[1]?.querySelectorAll(".win,.lose").length,labels:[...panel.querySelectorAll(".sc")].map(x=>x.textContent)};
+    const floor=document.querySelector(".floor");const ordinary=["#pageTimer","#cal","#jam",".wx-wrap","#uav",".task-hot"].map(sel=>getComputedStyle(document.querySelector(sel)).pointerEvents);
+    return {floor:getComputedStyle(floor).visibility,ordinary,sport:document.body.classList.contains("sport-open"),search:getComputedStyle(search).pointerEvents,visibility:getComputedStyle(search).visibility,hit:!!hit?.closest(".one-panel"),winner:winner?.textContent,loser:loser?.textContent,winColor:winner&&getComputedStyle(winner).color,loseColor:loser&&getComputedStyle(loser).color,neutral:panel.querySelectorAll("a")[1]?.querySelectorAll(".win,.lose").length,labels:[...panel.querySelectorAll(".sc")].map(x=>x.textContent)};
    });
-   assert.equal(state.winner,"First Athlete");assert.equal(state.loser,"Second Athlete");assert.equal(state.winColor,"rgb(125, 255, 122)");assert.equal(state.loseColor,"rgb(255, 122, 122)");assert.equal(state.neutral,0);assert.deepEqual(state.labels,["SD R3","NC"]);assert(state.sport&&state.hit&&state.search==="none"&&state.visibility==="hidden",JSON.stringify(state));
+   assert.equal(state.winner,"First Athlete");assert.equal(state.loser,"Second Athlete");assert.equal(state.winColor,"rgb(125, 255, 122)");assert.equal(state.loseColor,"rgb(255, 122, 122)");assert.equal(state.neutral,0);assert.deepEqual(state.labels,["SD R3","NC"]);assert(state.sport&&state.hit&&state.search==="none"&&state.visibility==="hidden"&&state.floor==="hidden"&&state.ordinary.every(x=>x==="none"),JSON.stringify(state));
    await page.evaluate(()=>window.hmpgPanels.close("one"));assert.equal(await page.evaluate(()=>document.body.classList.contains("sport-open")),false);
+   assert.equal(await page.locator(".floor").evaluate(e=>getComputedStyle(e).visibility),"visible");
    await page.evaluate(()=>{window.__qaOnePaint([],"Источник недоступен");});assert.equal(await page.locator("#one").evaluate(e=>e.hidden),false);
    await page.mouse.move(width-5,height-5);await page.locator(".afisha-tab").hover({timeout:5000});await page.waitForTimeout(350);
    assert.equal(await page.evaluate(()=>window.hmpgPanels.isOpen("afisha")),true,"Afisha actual hover");

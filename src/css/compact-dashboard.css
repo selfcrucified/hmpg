@@ -140,3 +140,10 @@ body.compact-hmpg #compactDashboard .compact-touch-reveal{display:none}
 body.compact-hmpg.sport-open #compactDashboard .compact-sports:has(.open){z-index:76!important}
 body.compact-hmpg.sport-open #compactDashboard :is(#khl,#one,#afisha).open{z-index:76!important}
 body.compact-hmpg.sport-open #compactDashboard #browserSearch{opacity:0!important;visibility:hidden!important;pointer-events:none!important}
+
+/* The compact dashboard is itself a stacking context. */
+body.compact-hmpg.sport-open #compactDashboard{z-index:76!important}
+body.compact-hmpg.sport-open .hotzone:has(.dock:hover),body.compact-hmpg.sport-open .hotzone.compact-menu-open{z-index:78!important}
+body.compact-hmpg.sport-open #compactDashboard .compact-work{visibility:hidden!important;pointer-events:none!important}
+body.compact-hmpg.sport-open #compactDashboard .compact-sports{position:relative;z-index:76!important}
+body.compact-hmpg.sport-open #compactDashboard :is(#khl,#one,#afisha).open{z-index:76!important}
