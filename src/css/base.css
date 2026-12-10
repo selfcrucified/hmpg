@@ -1361,7 +1361,7 @@
       cursor: pointer;
     }
 
-    .wx-ctl, .jam-ctl, .search-ctl { position: relative; }
+    .wx-ctl, .jam-ctl, .search-ctl, .uav-ctl { position: relative; }
     .region-panel {
       position: absolute;
       left: 50%;
@@ -1390,9 +1390,10 @@
       outline: none;
     }
     .region-panel option { background: #1a1c1e; color: #fff; }
-    #uavRegionSettings {box-sizing:border-box;width:100%;max-width:min(300px,75vw);padding:6px 4px;color:var(--text,#fff);font-size:12px;text-transform:none}
-    #uavRegionSettings[open] {min-width:min(230px,70vw)}
-    #uavRegionSettings summary {cursor:pointer;text-align:left;line-height:1.5;list-style-position:inside;letter-spacing:.05em}
+    #uavRegionSettings {box-sizing:border-box;width:min(250px,75vw);max-width:calc(100vw - 24px);padding:10px 12px;color:var(--text,#fff);font-size:12px;text-transform:none;visibility:hidden}
+    .uav-ctl:is(:hover,:focus-within,.regions-open) #uavRegionSettings {opacity:1;visibility:visible;pointer-events:auto;z-index:20}
+    #uavRegionSummary {cursor:pointer}
+    #uavRegionSettings::before {height:12px;top:-12px}
     #uavRegionSearch {box-sizing:border-box;width:100%;min-width:0;margin:6px 0;background:transparent;color:inherit;font:inherit;border:0;border-bottom:1px solid var(--hmpg-ui-field-line);padding:5px 2px}
     #uavRegionList {max-height:min(220px,32dvh);overflow:auto;overscroll-behavior:contain;display:flex;flex-direction:column;gap:3px}
     #uavRegionList label {display:flex;align-items:center;gap:8px;height:auto;min-height:25px;margin:0;padding:3px 2px;text-align:left;font:inherit;letter-spacing:normal;text-transform:none;cursor:pointer;white-space:normal}

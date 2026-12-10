@@ -1,7 +1,7 @@
     // Portable, local-only backup. A whitelist explicitly excludes live feed state,
     // cache entries and recovery records. Import never executes file contents.
     (function portableData(){
-      const flags="wd_short wd_work wd_search wd_wx wd_cal wd_fx wd_jam wd_games wd_timer wd_favorites_on wd_fav_auto_v2 wd_fav_five_slots_layout_v1 wd_game_sound wd_sound_on wd_custom_bg_enabled".split(" ");
+      const flags="wd_short wd_work wd_search wd_wx wd_cal wd_fx wd_jam wd_games wd_timer wd_favorites_on wd_fav_auto_v2 wd_fav_five_slots_layout_v1 wd_game_sound wd_sound_on wd_custom_bg_enabled wd_uav_on".split(" ");
       const timeKeys="wd_start wd_end wd_break_start wd_break_end".split(" ");
       const ranges={wd_fade:[10,100],wd_bgdim:[0,70],wd_fontsize:[20,100],wd_sound_volume:[0,100],wd_jam_region_index:[0,8]};
       const options={wd_font:"fontPick",wd_search_engine:"searchEngine",wd_region:"regionPick",wd_jam_region:"jamRegion"};

@@ -9,3 +9,12 @@
 #dataDialog #dataStatus{font-size:12px;white-space:pre-wrap;overflow-wrap:anywhere;min-height:20px}
 #dataDialog #dataApply{border-color:#ac7777}
 #dataDialog [hidden]{display:none!important}
+
+/* A modal is in the browser top layer; the page's custom cursor is behind it. */
+body:has(#dataDialog[open]){cursor:default!important}
+body:has(#dataDialog[open]) #cur{visibility:hidden}
+#dataDialog,#dataDialog *{cursor:default!important}
+#dataDialog button:not(:disabled){cursor:pointer!important}
+#dataDialog::backdrop{cursor:default}
+#dataDialog .data-buttons:has(#dataExport){display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+#dataDialog :is(#dataExport,#dataImport){box-sizing:border-box;width:100%;min-width:0;min-height:44px;padding:8px 4px;text-align:center}

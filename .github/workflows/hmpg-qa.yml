@@ -1,7 +1,7 @@
 name: HMPG 1.1 browser regression
 on:
   push:
-    branches: ['qa/1.1']
+    branches: ['qa/1.1','qa/1.1.1']
   workflow_dispatch:
 permissions:
   contents: read
@@ -72,7 +72,7 @@ jobs:
               const regionResult=await page.evaluate(async()=>{
                 const el=document.getElementById('uavRegionSettings'),list=document.getElementById('uavRegionList'),search=document.getElementById('uavRegionSearch');
                 document.getElementById('widgetsPanel').style.display='block';
-                el.open=true;
+                document.getElementById("uavControl").classList.add("regions-open");document.getElementById("uavControl").dispatchEvent(new MouseEvent("mouseenter"));
                 for(let i=0;i<30&&!list.querySelector('[data-region="RU-KRS"]');i++)await new Promise(r=>setTimeout(r,100));
                 const result={defaults:[...list.querySelectorAll('input:checked')].map(e=>e.dataset.region),count:list.querySelectorAll('input').length,hiddenInitially:document.getElementById('uav').hidden};
                 search.value='Курская';search.dispatchEvent(new Event('input',{bubbles:true}));
@@ -80,13 +80,16 @@ jobs:
                 const check=list.querySelector('[data-region="RU-KRS"]');
                 if(check){check.click();result.saved=JSON.parse(localStorage.getItem('wd_uav_regions_v1'));result.alertVisible=!document.getElementById('uav').hidden;result.alertText=document.getElementById('uavPanel').textContent;}
                 const bounds=el.getBoundingClientRect();result.panelFits=bounds.width<=innerWidth&&bounds.left>=-1&&bounds.right<=innerWidth+1;
-                document.getElementById('uavRegionReset').click();result.reset=JSON.parse(localStorage.getItem('wd_uav_regions_v1'));el.open=false;
+                document.getElementById('uavRegionReset').click();result.reset=JSON.parse(localStorage.getItem('wd_uav_regions_v1'));document.getElementById('uavControl').classList.remove('regions-open');document.activeElement?.blur();
+                const toggle=document.getElementById('uavOn');
+                toggle.click();result.disabled=document.getElementById('uav').hidden&&localStorage.getItem('wd_uav_on')==='0';
+                toggle.click();result.enabled=localStorage.getItem('wd_uav_on')==='1';
                 document.getElementById('widgetsPanel').style.display='none';
                 return result;
               });
               report.regions??=[];report.regions.push({w,h,...regionResult});
               // External feeds return a deterministic HTTP failure, not a WebKit routing/CORS error. Alert fixtures above still override this route.
-              if(!regionResult.panelFits||regionResult.count!==4||regionResult.searchCount!==1||!regionResult.hiddenInitially||!regionResult.alertVisible||!regionResult.saved?.includes('RU-KRS')||regionResult.reset?.length!==2)report.failed.push({region:w,...regionResult});
+              if(!regionResult.disabled||!regionResult.enabled||!regionResult.panelFits||regionResult.count!==4||regionResult.searchCount!==1||!regionResult.hiddenInitially||!regionResult.alertVisible||!regionResult.saved?.includes('RU-KRS')||regionResult.reset?.length!==2)report.failed.push({region:w,...regionResult});
               await page.evaluate(()=>{
                 const change=(id,value)=>{const e=document.getElementById(id);e.value=value;e.dispatchEvent(new Event('change',{bubbles:true}));};
                 change('start','09:00');change('end','18:00');
@@ -110,6 +113,9 @@ jobs:
                   localStorage.setItem('wd_fx_rates_v1',JSON.stringify({sentinel:true}));
                   localStorage.setItem('wd_uav_confirmed_v2',JSON.stringify({sentinel:true}));
                   document.getElementById('dataOpen').click();
+                  const modal=document.getElementById('dataDialog'),ex=document.getElementById('dataExport'),im=document.getElementById('dataImport');
+                  const er=ex.getBoundingClientRect(),ir=im.getBoundingClientRect();
+                  if(document.getElementById('dataTitle').textContent!=='Данные HMPG.'||im.textContent!=='Импорт JSON'||Math.abs(er.width-ir.width)>1||Math.abs(er.height-ir.height)>1||getComputedStyle(modal).cursor==='none'||getComputedStyle(im).cursor==='none')throw Error('Backup dialog regression');
                   let exported=null;const old=URL.createObjectURL;
                   URL.createObjectURL=function(b){if(b.type==='application/json')exported=b;return old.call(URL,b)};
                   document.getElementById('dataExport').click();

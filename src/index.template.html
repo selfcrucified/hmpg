@@ -398,13 +398,16 @@
               </select>
             </div>
           </div>
-          <details id="uavRegionSettings" class="uav-region-settings">
-            <summary id="uavRegionSummary">БПЛА · 2</summary>
-            <input type="search" id="uavRegionSearch" placeholder="Найти регион" aria-label="Поиск региона БПЛА" autocomplete="off">
-            <div id="uavRegionList" role="group" aria-label="Отслеживаемые регионы"></div>
-            <button type="button" id="uavRegionReset">По умолчанию</button>
-            <div id="uavRegionInfo" role="status">Покрытие источников неодинаково.</div>
-          </details>
+          <div class="check-ctl switch uav-ctl" id="uavControl">
+            <label for="uavOn" id="uavRegionSummary">БПЛА</label>
+            <input id="uavOn" type="checkbox" checked aria-label="Включить виджет БПЛА">
+            <div class="region-panel uav-region-settings" id="uavRegionSettings">
+              <input type="search" id="uavRegionSearch" placeholder="Найти регион" aria-label="Поиск региона БПЛА" autocomplete="off">
+              <div id="uavRegionList" role="group" aria-label="Отслеживаемые регионы"></div>
+              <button type="button" id="uavRegionReset">По умолчанию</button>
+              <div id="uavRegionInfo" role="status">Покрытие источников неодинаково.</div>
+            </div>
+          </div>
           <div class="check-ctl switch"><label for="fxOn">валюта</label><input id="fxOn" type="checkbox" checked /></div>
           <div class="check-ctl switch"><label for="gamesOn">игры</label><input id="gamesOn" type="checkbox" checked /></div>
           <div class="check-ctl switch"><label for="workOn">рабочий день</label><input id="workOn" type="checkbox" /></div>
@@ -461,16 +464,16 @@
 <script id="notes-viewport-height"><!-- HMPG:include src/js/notes-viewport.js --></script>
 <script><!-- HMPG:include src/js/themes/city.js --></script><style id="dm-speech-position-final"><!-- HMPG:include src/css/dm-speech-position-final.css --></style><style><!-- HMPG:include src/css/section-17.css --></style><section id="unoPanel" role="dialog" aria-label="Уно"><div id="unoFelt"><div id="unoMark">UNO<svg id="unoDirection" viewBox="0 0 300 300" aria-hidden="true"><g id="unoDirectionRing" fill="currentColor"><path d="M 15.081 126.210 A 137 137 0 0 1 263.578 73.391 L 273.527 66.680 L 273.101 128.294 L 233.733 93.522 L 243.681 86.811 A 113 113 0 0 0 38.717 130.378 Z"/><path d="M 15.081 126.210 A 137 137 0 0 1 263.578 73.391 L 273.527 66.680 L 273.101 128.294 L 233.733 93.522 L 243.681 86.811 A 113 113 0 0 0 38.717 130.378 Z" transform="rotate(180 150 150)"/></g></svg></div><button id="unoClose">×</button><div id="unoSeats"></div><div class="unoCenter"><button id="unoDeck" class="unoCard" style="--uc:#252525"><span>UNO</span></button><div id="unoDiscard"></div></div><div id="unoHand"></div><div id="unoColors" hidden></div></div><div id="unoStatus"></div><div id="unoScore"></div><div id="unoActions"><div><button id="unoMinus">− игрок</button><button id="unoPlus">+ игрок</button></div><div class="main"><button id="unoDraw">Взять</button><button id="unoPass">Пас</button><button id="unoCall">UNO!</button><button id="unoChallenge">Оспорить +4</button><button id="unoNext">Начать игру</button></div><div><button id="unoReset">Новая игра</button></div></div></section><script><!-- HMPG:include src/js/games/uno.js --></script><style id="adaptive-uno-shared-buttons"><!-- HMPG:include src/css/adaptive-uno-shared-buttons.css --></style><script><!-- HMPG:include src/js/games/uno-hand.js --></script><style id="uno-center-refinement"><!-- HMPG:include src/css/uno-center-refinement.css --></style><style><!-- HMPG:include src/css/section-20.css --></style><style id="uno-ring-clearance"><!-- HMPG:include src/css/uno-ring-clearance.css --></style><style><!-- HMPG:include src/css/section-22.css --></style><script><!-- HMPG:include src/js/timer.js --></script><script><!-- HMPG:include src/js/widgets/fuel.js --></script>
 <style><!-- HMPG:include src/css/section-23.css --></style>
-<div id="hmpgBuildVersion" aria-label="Версия HMPG 1.1">v1.1</div>
+<div id="hmpgBuildVersion" aria-label="Версия HMPG 1.1.1">v1.1.1</div>
 <style id="compact-dashboard"><!-- HMPG:include src/css/compact-dashboard.css --></style>
 <style id="domino-compact-fit"><!-- HMPG:include src/css/domino-compact-fit.css --></style>
 <style id="mobile-game-fit"><!-- HMPG:include src/css/mobile-game-fit.css --></style>
 <script id="compact-dashboard-controller"><!-- HMPG:include src/js/responsive.js --></script>
 <style id="backup-ui"><!-- HMPG:include src/css/backup-ui.css --></style>
 <dialog id="dataDialog" aria-labelledby="dataTitle">
- <h2 id="dataTitle">Данные HMPG</h2>
+ <h2 id="dataTitle">Данные HMPG.</h2>
  <p>Локальная копия настроек, тем, заметок, избранного и фона. Файл может содержать личные записи и историю частых переходов.</p>
- <div class="data-buttons"><button id="dataExport" type="button">Экспорт JSON</button><button id="dataImport" type="button">Выбрать копию</button><input id="dataFile" type="file" accept=".json,application/json" hidden></div>
+ <div class="data-buttons"><button id="dataExport" type="button">Экспорт JSON</button><button id="dataImport" type="button">Импорт JSON</button><input id="dataFile" type="file" accept=".json,application/json" hidden></div>
  <div id="dataStatus" role="status" aria-live="polite"></div>
  <div class="data-buttons"><button id="dataApply" type="button" hidden>Восстановить</button><button id="dataClose" type="button">Закрыть</button></div>
 </dialog>

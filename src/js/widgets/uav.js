@@ -1,5 +1,8 @@
     (function uavWidget() {
-      const box = $("uav"), panel = $("uavPanel");
+      const box = $("uav"), panel = $("uavPanel"), control=$("uavOn"), host=$("uavControl");
+      const enabled=()=>control.checked;
+      try{control.checked=localStorage.getItem("wd_uav_on")!=="0";}catch(_){} 
+      const regionsOpen=()=>!!host?.matches(":hover,:focus-within,.regions-open");
       const defaults = {"RU-SPE":"Санкт-Петербург","RU-LEN":"Ленинградская область"};
       const names = {...defaults};
       const key = "wd_uav_confirmed_v2", selectionKey="wd_uav_regions_v1", catalogKey="wd_uav_catalog_v1";
@@ -51,7 +54,7 @@
         if(updated<lastUpdated) return false;
         lastUpdated=updated; lastData=data; lastSource=fromPrimary?"primary":"fallback";
         const freshPrimary=fromPrimary===true && age>=-60000 && age<=180000;
-        if(mergeCatalog(data.hmpg_regions)){writeLocal(catalogKey,names);if(settings?.open)drawRegions();}
+        if(mergeCatalog(data.hmpg_regions)){writeLocal(catalogKey,names);if(regionsOpen())drawRegions();}
         for (const id of selected) {
           if(!covered(data,fromPrimary,id))continue;
           const a=data.active[id], clear=data.cleared[id];
@@ -78,6 +81,7 @@
         return true;
       }
       function render() {
+        if(!enabled()){box.hidden=true;box.title="";panel.textContent="";return;}
         if(document.body.classList.contains("preview-on")) return;
         const rows=[];
         let live=false;
@@ -114,11 +118,11 @@
       }
       function schedule(delay) {
         clearTimeout(timerId); timerId=0;
-        if(navigator.onLine!==false) timerId=setTimeout(load,Math.max(0,delay));
+        if(enabled()&&navigator.onLine!==false) timerId=setTimeout(load,Math.max(0,delay));
       }
       async function load(force=false) {
         render();
-        if(busy) return;
+        if(!enabled()||busy) return;
         if(navigator.onLine===false){clearTimeout(timerId);timerId=0;return;}
         const remaining=retryDelay-(Date.now()-lastTry);
         if(force!==true && remaining>0){schedule(remaining);return;}
@@ -140,13 +144,13 @@
           // The provider caches answers for a minute and asks clients to poll no faster.
           retryDelay=60000;
           render();
-          if(token!==generation && navigator.onLine!==false) schedule(0);
+          if(token!==generation && enabled()&&navigator.onLine!==false) schedule(Math.max(0,retryDelay-(Date.now()-lastTry)));
           else schedule(Math.max(0,retryDelay-(Date.now()-lastTry)));
         }
       }
       function updateRegionSummary() {
         if(!regionSummary)return;
-        regionSummary.textContent="БПЛА · "+selected.length;
+        regionSummary.textContent="БПЛА";
         regionSummary.title=selected.map(id=>names[id]).join(", ");
       }
       function setRegions(ids) {
@@ -213,9 +217,24 @@
       if(settings&&regionList&&regionSearch){
         updateRegionSummary();drawRegions();
         regionSearch.addEventListener("input",drawRegions);
-        settings.addEventListener("toggle",()=>{if(settings.open){drawRegions();refreshCatalog();}});
+        const openRegions=()=>{drawRegions();refreshCatalog();};
+        host.addEventListener("mouseenter",openRegions);
+        host.addEventListener("focusin",()=>{if(!catalogBusy&&!catalogChecked)refreshCatalog();});
+        regionSummary.addEventListener("click",event=>{
+          if(!matchMedia("(hover: none)").matches)return;
+          event.preventDefault();
+          if(host.classList.toggle("regions-open"))openRegions();
+        });
+        document.addEventListener("click",event=>{if(!host.contains(event.target))host.classList.remove("regions-open");});
+        host.addEventListener("keydown",event=>{if(event.key==="Escape"){host.classList.remove("regions-open");document.activeElement?.blur();}});
         $("uavRegionReset")?.addEventListener("click",()=>{setRegions(Object.keys(defaults));drawRegions();});
       }
+      control.addEventListener("change",()=>{
+        try{localStorage.setItem("wd_uav_on",enabled()?"1":"0");}catch(_){}
+        generation++;requestOK=false;clearTimeout(timerId);timerId=0;
+        render();
+        if(enabled())load();
+      });
       window.refreshUav=()=>load();
       render(); load();
       document.addEventListener("visibilitychange",()=>{if(!document.hidden)load();});

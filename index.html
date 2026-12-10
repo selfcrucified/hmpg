@@ -1369,7 +1369,7 @@
       cursor: pointer;
     }
 
-    .wx-ctl, .jam-ctl, .search-ctl { position: relative; }
+    .wx-ctl, .jam-ctl, .search-ctl, .uav-ctl { position: relative; }
     .region-panel {
       position: absolute;
       left: 50%;
@@ -1398,9 +1398,10 @@
       outline: none;
     }
     .region-panel option { background: #1a1c1e; color: #fff; }
-    #uavRegionSettings {box-sizing:border-box;width:100%;max-width:min(300px,75vw);padding:6px 4px;color:var(--text,#fff);font-size:12px;text-transform:none}
-    #uavRegionSettings[open] {min-width:min(230px,70vw)}
-    #uavRegionSettings summary {cursor:pointer;text-align:left;line-height:1.5;list-style-position:inside;letter-spacing:.05em}
+    #uavRegionSettings {box-sizing:border-box;width:min(250px,75vw);max-width:calc(100vw - 24px);padding:10px 12px;color:var(--text,#fff);font-size:12px;text-transform:none;visibility:hidden}
+    .uav-ctl:is(:hover,:focus-within,.regions-open) #uavRegionSettings {opacity:1;visibility:visible;pointer-events:auto;z-index:20}
+    #uavRegionSummary {cursor:pointer}
+    #uavRegionSettings::before {height:12px;top:-12px}
     #uavRegionSearch {box-sizing:border-box;width:100%;min-width:0;margin:6px 0;background:transparent;color:inherit;font:inherit;border:0;border-bottom:1px solid var(--hmpg-ui-field-line);padding:5px 2px}
     #uavRegionList {max-height:min(220px,32dvh);overflow:auto;overscroll-behavior:contain;display:flex;flex-direction:column;gap:3px}
     #uavRegionList label {display:flex;align-items:center;gap:8px;height:auto;min-height:25px;margin:0;padding:3px 2px;text-align:left;font:inherit;letter-spacing:normal;text-transform:none;cursor:pointer;white-space:normal}
@@ -4538,13 +4539,16 @@ body.theme5-active .fog{display:none!important}
               </select>
             </div>
           </div>
-          <details id="uavRegionSettings" class="uav-region-settings">
-            <summary id="uavRegionSummary">БПЛА · 2</summary>
-            <input type="search" id="uavRegionSearch" placeholder="Найти регион" aria-label="Поиск региона БПЛА" autocomplete="off">
-            <div id="uavRegionList" role="group" aria-label="Отслеживаемые регионы"></div>
-            <button type="button" id="uavRegionReset">По умолчанию</button>
-            <div id="uavRegionInfo" role="status">Покрытие источников неодинаково.</div>
-          </details>
+          <div class="check-ctl switch uav-ctl" id="uavControl">
+            <label for="uavOn" id="uavRegionSummary">БПЛА</label>
+            <input id="uavOn" type="checkbox" checked aria-label="Включить виджет БПЛА">
+            <div class="region-panel uav-region-settings" id="uavRegionSettings">
+              <input type="search" id="uavRegionSearch" placeholder="Найти регион" aria-label="Поиск региона БПЛА" autocomplete="off">
+              <div id="uavRegionList" role="group" aria-label="Отслеживаемые регионы"></div>
+              <button type="button" id="uavRegionReset">По умолчанию</button>
+              <div id="uavRegionInfo" role="status">Покрытие источников неодинаково.</div>
+            </div>
+          </div>
           <div class="check-ctl switch"><label for="fxOn">валюта</label><input id="fxOn" type="checkbox" checked /></div>
           <div class="check-ctl switch"><label for="gamesOn">игры</label><input id="gamesOn" type="checkbox" checked /></div>
           <div class="check-ctl switch"><label for="workOn">рабочий день</label><input id="workOn" type="checkbox" /></div>
@@ -4739,7 +4743,10 @@ body.theme5-active .fog{display:none!important}
       }
     }
     (function uavWidget() {
-      const box = $("uav"), panel = $("uavPanel");
+      const box = $("uav"), panel = $("uavPanel"), control=$("uavOn"), host=$("uavControl");
+      const enabled=()=>control.checked;
+      try{control.checked=localStorage.getItem("wd_uav_on")!=="0";}catch(_){} 
+      const regionsOpen=()=>!!host?.matches(":hover,:focus-within,.regions-open");
       const defaults = {"RU-SPE":"Санкт-Петербург","RU-LEN":"Ленинградская область"};
       const names = {...defaults};
       const key = "wd_uav_confirmed_v2", selectionKey="wd_uav_regions_v1", catalogKey="wd_uav_catalog_v1";
@@ -4791,7 +4798,7 @@ body.theme5-active .fog{display:none!important}
         if(updated<lastUpdated) return false;
         lastUpdated=updated; lastData=data; lastSource=fromPrimary?"primary":"fallback";
         const freshPrimary=fromPrimary===true && age>=-60000 && age<=180000;
-        if(mergeCatalog(data.hmpg_regions)){writeLocal(catalogKey,names);if(settings?.open)drawRegions();}
+        if(mergeCatalog(data.hmpg_regions)){writeLocal(catalogKey,names);if(regionsOpen())drawRegions();}
         for (const id of selected) {
           if(!covered(data,fromPrimary,id))continue;
           const a=data.active[id], clear=data.cleared[id];
@@ -4818,6 +4825,7 @@ body.theme5-active .fog{display:none!important}
         return true;
       }
       function render() {
+        if(!enabled()){box.hidden=true;box.title="";panel.textContent="";return;}
         if(document.body.classList.contains("preview-on")) return;
         const rows=[];
         let live=false;
@@ -4854,11 +4862,11 @@ body.theme5-active .fog{display:none!important}
       }
       function schedule(delay) {
         clearTimeout(timerId); timerId=0;
-        if(navigator.onLine!==false) timerId=setTimeout(load,Math.max(0,delay));
+        if(enabled()&&navigator.onLine!==false) timerId=setTimeout(load,Math.max(0,delay));
       }
       async function load(force=false) {
         render();
-        if(busy) return;
+        if(!enabled()||busy) return;
         if(navigator.onLine===false){clearTimeout(timerId);timerId=0;return;}
         const remaining=retryDelay-(Date.now()-lastTry);
         if(force!==true && remaining>0){schedule(remaining);return;}
@@ -4880,13 +4888,13 @@ body.theme5-active .fog{display:none!important}
           // The provider caches answers for a minute and asks clients to poll no faster.
           retryDelay=60000;
           render();
-          if(token!==generation && navigator.onLine!==false) schedule(0);
+          if(token!==generation && enabled()&&navigator.onLine!==false) schedule(Math.max(0,retryDelay-(Date.now()-lastTry)));
           else schedule(Math.max(0,retryDelay-(Date.now()-lastTry)));
         }
       }
       function updateRegionSummary() {
         if(!regionSummary)return;
-        regionSummary.textContent="БПЛА · "+selected.length;
+        regionSummary.textContent="БПЛА";
         regionSummary.title=selected.map(id=>names[id]).join(", ");
       }
       function setRegions(ids) {
@@ -4953,9 +4961,24 @@ body.theme5-active .fog{display:none!important}
       if(settings&&regionList&&regionSearch){
         updateRegionSummary();drawRegions();
         regionSearch.addEventListener("input",drawRegions);
-        settings.addEventListener("toggle",()=>{if(settings.open){drawRegions();refreshCatalog();}});
+        const openRegions=()=>{drawRegions();refreshCatalog();};
+        host.addEventListener("mouseenter",openRegions);
+        host.addEventListener("focusin",()=>{if(!catalogBusy&&!catalogChecked)refreshCatalog();});
+        regionSummary.addEventListener("click",event=>{
+          if(!matchMedia("(hover: none)").matches)return;
+          event.preventDefault();
+          if(host.classList.toggle("regions-open"))openRegions();
+        });
+        document.addEventListener("click",event=>{if(!host.contains(event.target))host.classList.remove("regions-open");});
+        host.addEventListener("keydown",event=>{if(event.key==="Escape"){host.classList.remove("regions-open");document.activeElement?.blur();}});
         $("uavRegionReset")?.addEventListener("click",()=>{setRegions(Object.keys(defaults));drawRegions();});
       }
+      control.addEventListener("change",()=>{
+        try{localStorage.setItem("wd_uav_on",enabled()?"1":"0");}catch(_){}
+        generation++;requestOK=false;clearTimeout(timerId);timerId=0;
+        render();
+        if(enabled())load();
+      });
       window.refreshUav=()=>load();
       render(); load();
       document.addEventListener("visibilitychange",()=>{if(!document.hidden)load();});
@@ -5655,7 +5678,7 @@ body.theme5-active .fog{display:none!important}
     // Portable, local-only backup. A whitelist explicitly excludes live feed state,
     // cache entries and recovery records. Import never executes file contents.
     (function portableData(){
-      const flags="wd_short wd_work wd_search wd_wx wd_cal wd_fx wd_jam wd_games wd_timer wd_favorites_on wd_fav_auto_v2 wd_fav_five_slots_layout_v1 wd_game_sound wd_sound_on wd_custom_bg_enabled".split(" ");
+      const flags="wd_short wd_work wd_search wd_wx wd_cal wd_fx wd_jam wd_games wd_timer wd_favorites_on wd_fav_auto_v2 wd_fav_five_slots_layout_v1 wd_game_sound wd_sound_on wd_custom_bg_enabled wd_uav_on".split(" ");
       const timeKeys="wd_start wd_end wd_break_start wd_break_end".split(" ");
       const ranges={wd_fade:[10,100],wd_bgdim:[0,70],wd_fontsize:[20,100],wd_sound_volume:[0,100],wd_jam_region_index:[0,8]};
       const options={wd_font:"fontPick",wd_search_engine:"searchEngine",wd_region:"regionPick",wd_jam_region:"jamRegion"};
@@ -10657,7 +10680,7 @@ start.onclick=()=>{unlock();silence();if(end){remaining=Math.max(0,end-Date.now(
 .sound-preview-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:4px 0;border-top:1px solid #ffffff20;white-space:nowrap}.sound-preview-row button{min-width:28px}.sound-ctl #soundPanel .fade-ctl{width:100%;margin:8px 0}
 #hmpgBuildVersion{position:fixed;left:50%;bottom:calc(4px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:3;color:var(--ink,#fff);opacity:.38;font:10px/1.2 system-ui,sans-serif;font-variant-numeric:tabular-nums;letter-spacing:.04em;white-space:nowrap;pointer-events:none;user-select:none;text-shadow:0 1px 3px #000}
 </style>
-<div id="hmpgBuildVersion" aria-label="Версия HMPG 1.1">v1.1</div>
+<div id="hmpgBuildVersion" aria-label="Версия HMPG 1.1.1">v1.1.1</div>
 <style id="compact-dashboard">
 #compactDashboard{display:none}
 body.compact-hmpg #compactDashboard{position:fixed;inset:0;z-index:4;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;gap:clamp(10px,2.5vh,22px);overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;padding:calc(42px + env(safe-area-inset-top,0px)) max(12px,env(safe-area-inset-right,0px)) calc(30px + env(safe-area-inset-bottom,0px)) max(12px,env(safe-area-inset-left,0px));scrollbar-width:thin}
@@ -10790,6 +10813,10 @@ body.compact-hmpg #compactDashboard .compact-touch-reveal{display:none}
  .hotzone :is(.rgb-panel,.region-panel,.anim-panel){display:none!important}
  .hotzone .color-ctl.open .rgb-panel,.hotzone .anim-ctl:hover .anim-panel,.hotzone .anim-ctl:focus-within .anim-panel,.hotzone :is(.wx-ctl,.jam-ctl,.search-ctl,.favorites-ctl):is(:hover,:focus-within) .region-panel{display:block!important;opacity:1!important;pointer-events:auto!important}
  .hotzone .favorites-ctl:is(:hover,:focus-within) .favorites-options{display:flex!important}
+ .hotzone .uav-ctl:is(:hover,:focus-within,.regions-open) #uavRegionSettings{display:block!important;visibility:visible;opacity:1;pointer-events:auto}
+ .hotzone #widgetsPanel:has(.uav-ctl:is(:hover,:focus-within,.regions-open)){min-width:min(260px,75vw)!important}
+ .hotzone #uavRegionSettings{width:100%;max-height:none!important;overflow:visible!important}
+ .hotzone #uavRegionList{max-height:min(180px,28dvh)}
  .hotzone .menu-tab svg{opacity:.75}
 }
 </style>
@@ -10938,11 +10965,20 @@ body.compact-hmpg #dmPanel #dmFelt .dm-bazaar .dm-back{width:7px;height:13px}
 #dataDialog #dataStatus{font-size:12px;white-space:pre-wrap;overflow-wrap:anywhere;min-height:20px}
 #dataDialog #dataApply{border-color:#ac7777}
 #dataDialog [hidden]{display:none!important}
+
+/* A modal is in the browser top layer; the page's custom cursor is behind it. */
+body:has(#dataDialog[open]){cursor:default!important}
+body:has(#dataDialog[open]) #cur{visibility:hidden}
+#dataDialog,#dataDialog *{cursor:default!important}
+#dataDialog button:not(:disabled){cursor:pointer!important}
+#dataDialog::backdrop{cursor:default}
+#dataDialog .data-buttons:has(#dataExport){display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+#dataDialog :is(#dataExport,#dataImport){box-sizing:border-box;width:100%;min-width:0;min-height:44px;padding:8px 4px;text-align:center}
 </style>
 <dialog id="dataDialog" aria-labelledby="dataTitle">
- <h2 id="dataTitle">Данные HMPG</h2>
+ <h2 id="dataTitle">Данные HMPG.</h2>
  <p>Локальная копия настроек, тем, заметок, избранного и фона. Файл может содержать личные записи и историю частых переходов.</p>
- <div class="data-buttons"><button id="dataExport" type="button">Экспорт JSON</button><button id="dataImport" type="button">Выбрать копию</button><input id="dataFile" type="file" accept=".json,application/json" hidden></div>
+ <div class="data-buttons"><button id="dataExport" type="button">Экспорт JSON</button><button id="dataImport" type="button">Импорт JSON</button><input id="dataFile" type="file" accept=".json,application/json" hidden></div>
  <div id="dataStatus" role="status" aria-live="polite"></div>
  <div class="data-buttons"><button id="dataApply" type="button" hidden>Восстановить</button><button id="dataClose" type="button">Закрыть</button></div>
 </dialog>

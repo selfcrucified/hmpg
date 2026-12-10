@@ -130,5 +130,9 @@ body.compact-hmpg #compactDashboard .compact-touch-reveal{display:none}
  .hotzone :is(.rgb-panel,.region-panel,.anim-panel){display:none!important}
  .hotzone .color-ctl.open .rgb-panel,.hotzone .anim-ctl:hover .anim-panel,.hotzone .anim-ctl:focus-within .anim-panel,.hotzone :is(.wx-ctl,.jam-ctl,.search-ctl,.favorites-ctl):is(:hover,:focus-within) .region-panel{display:block!important;opacity:1!important;pointer-events:auto!important}
  .hotzone .favorites-ctl:is(:hover,:focus-within) .favorites-options{display:flex!important}
+ .hotzone .uav-ctl:is(:hover,:focus-within,.regions-open) #uavRegionSettings{display:block!important;visibility:visible;opacity:1;pointer-events:auto}
+ .hotzone #widgetsPanel:has(.uav-ctl:is(:hover,:focus-within,.regions-open)){min-width:min(260px,75vw)!important}
+ .hotzone #uavRegionSettings{width:100%;max-height:none!important;overflow:visible!important}
+ .hotzone #uavRegionList{max-height:min(180px,28dvh)}
  .hotzone .menu-tab svg{opacity:.75}
 }
