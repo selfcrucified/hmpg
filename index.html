@@ -7011,7 +7011,7 @@ body.theme5-active .fog{display:none!important}
       const towns={vyborg:"Выборг",gatchina:"Гатчина",vsevolozhsk:"Всеволожск","sosnovyy-bor":"Сосновый Бор",kudrovo:"Кудрово",tikhvin:"Тихвин",kingisepp:"Кингисепп",luga:"Луга",priozersk:"Приозерск",tosno:"Тосно",kirishi:"Кириши"};
       const cities={spb:"Санкт-Петербург",...towns,moscow:"Москва",ekb:"Екатеринбург",kzn:"Казань",nnv:"Нижний Новгород",nsk:"Новосибирск","rostov-na-donu":"Ростов-на-Дону",perm:"Пермь",krasnoyarsk:"Красноярск",krd:"Краснодар",kaliningrad:"Калининград",smr:"Самара"};
       const genres={
-        black:{label:"Black Metal и поджанры",queries:["black metal","блэк-метал","Grima"],pattern:/(?:\b(?:blackened|dsbm)\b|\b(?:post|depressive|atmospheric|symphonic|pagan|raw|melodic|folk)[\s-]+black\b|\bblack[\s-]*metal\b|бл[эе]к[\s-]*(?:метал|м[еэ]тал)|пост[\s-]*бл[эе]к|\bgrima\b|\bnocturnal depression\b)/iu},
+        black:{label:"Black Metal и поджанры",queries:["black metal","блэк-метал","Grima","пост-блэк"],pattern:/(?:\b(?:blackened|dsbm)\b|\b(?:post|depressive|atmospheric|symphonic|pagan|raw|melodic|folk)[\s-]+black\b|\bblack[\s-]*metal\b|бл[эе]к[\s-]*(?:метал|м[еэ]тал)|пост[\s-]*бл[эе]к|\bgrima\b|\bnocturnal depression\b)/iu},
         metal:{label:"Metal (все поджанры)",queries:["metal","метал"],pattern:/\bmetal\b|мет[аэ]лл?|металкор|deathcore|blackened/iu},
         death:{label:"Death Metal",queries:["death metal","дэт-метал"],pattern:/death[\s-]*metal|д[эе]т[\s-]*метал/iu},
         doom:{label:"Doom Metal",queries:["doom metal","дум-метал"],pattern:/doom[\s-]*metal|дум[\s-]*метал/iu},
@@ -7066,7 +7066,7 @@ body.theme5-active .fog{display:none!important}
         const day=localDate(date,timezone);
         if(day<from||day>to)return null;
         if(p.genre!=="any"&&!event.categories?.some(x=>["music","festival"].includes(x?.slug)))return null;
-        return {url,title,city:requested.name,day,time:event.all_day===true?"":new Intl.DateTimeFormat("ru-RU",{timeZone:timezone,hour:"2-digit",minute:"2-digit"}).format(date),venue:cleanText(event.venue?.name,160),price:cleanText(event.price?.text,70),at:date};
+        return {url,title,city:requested.name,day,timezone,time:event.all_day===true?"":new Intl.DateTimeFormat("ru-RU",{timeZone:timezone,hour:"2-digit",minute:"2-digit"}).format(date),venue:cleanText(event.venue?.name,160),price:cleanText(event.price?.text,70),at:date};
       }
       function dedup(rows){
         const seen=new Set(),out=[];
@@ -7080,7 +7080,7 @@ body.theme5-active .fog{display:none!important}
       function safeCachedRows(rows){
         if(!Array.isArray(rows))return [];
         const today=new Date().toISOString().slice(0,10);
-        return rows.filter(e=>e&&safeUrl(e.url)&&typeof e.title==="string"&&typeof e.city==="string"&&typeof e.venue==="string"&&typeof e.price==="string"&&typeof e.time==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(e.day)&&e.day>=addDays(today,-1)&&Number.isFinite(e.at)).slice(0,250);
+        return rows.filter(e=>e&&safeUrl(e.url)&&typeof e.title==="string"&&typeof e.city==="string"&&typeof e.venue==="string"&&typeof e.price==="string"&&typeof e.time==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(e.day)&&e.day>=today&&Number.isFinite(e.at)).slice(0,250);
       }
       function readCache(p){const c=widgetCache(CACHE);if(c?.key!==keyFor(p)||cacheAge(c)>24*3600000)return null;return {...c,rows:safeCachedRows(c.rows)};}
       function syncRange(){const max=Math.max(0,list.scrollWidth-list.clientWidth);range.max=String(max);range.value=String(list.scrollLeft);range.classList.toggle("show",max>8);}
@@ -7100,7 +7100,7 @@ body.theme5-active .fog{display:none!important}
         box.hidden=false;list.scrollLeft=left;requestAnimationFrame(syncRange);
       }
       function open(){if(box.hidden)return;if(!window.hmpgPanels.open("afisha"))return;pinSport(box);clearTimeout(box._shut);box._shut=setTimeout(()=>{if(!box._over)window.hmpgPanels.close("afisha")},3000);requestAnimationFrame(syncRange);}
-      const tab=box.querySelector(".afisha-tab");tab.addEventListener("mouseenter",open);tab.addEventListener("click",()=>{if(matchMedia("(hover:none)").matches&&window.hmpgPanels.isOpen("afisha"))window.hmpgPanels.close("afisha");else open();});
+      const tab=box.querySelector(".afisha-tab");tab.addEventListener("mouseenter",open);tab.addEventListener("click",open);
       panel.addEventListener("mouseenter",()=>{box._over=true;clearTimeout(box._shut)});panel.addEventListener("mouseleave",()=>window.hmpgPanels.close("afisha"));
       $("afishaClose").addEventListener("click",()=>window.hmpgPanels.close("afisha"));
       range.addEventListener("input",()=>{list.scrollLeft=Number(range.value)});list.addEventListener("scroll",syncRange,{passive:true});
@@ -7139,8 +7139,10 @@ body.theme5-active .fog{display:none!important}
       async function collect(p,signal){
         const client=rpcClient(signal);await client.init();
         const locations=await requestedCities(client,p),rows=[],failed=[],partial=[];
+        let successfulQueries=0;const deadline=Date.now()+120000;
         for(const location of locations){
           if(signal.aborted)throw Error("Отменено");
+          if(Date.now()>deadline){failed.push(location.name);continue;}
           const from=localDate(Date.now(),location.timezone),to=addDays(from,p.days);
           // Larger city gets the genre aliases; small towns receive one search
           // per refresh to avoid excessive requests. No request for user location.
@@ -7162,12 +7164,12 @@ body.theme5-active .fog{display:none!important}
                 if(!cursor)break;
               }
               if(cursor)partial.push(location.name);
-              ok++;
+              ok++;successfulQueries++;
             }catch(e){if(signal.aborted)throw e;failed.push(location.name);}
           }
           if(!ok)failed.push(location.name);
         }
-        if(failed.length&&failed.length>=locations.length&&rows.length===0)throw Error("Не удалось получить полную афишу");
+        if(!successfulQueries&&rows.length===0)throw Error("Не удалось получить полную афишу");
         return {rows:dedup(rows),failed:[...new Set(failed)],partial:[...new Set(partial)],cities:locations.map(x=>x.name)};
       }
       function refresh(force=false){

@@ -21,6 +21,10 @@ jobs:
       - run: node scripts/build.mjs --check
       - run: npm install --no-save --no-package-lock playwright@1.56.1
       - run: npx playwright install --with-deps ${{ matrix.engine }}
+      - name: Check concert widget filtering, persistence and layout
+        env:
+          ENGINE: ${{ matrix.engine }}
+        run: node scripts/test-afisha.cjs
       - name: Check game windows with reduced visible viewport
         env:
           ENGINE: ${{ matrix.engine }}
