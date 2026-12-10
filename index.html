@@ -6752,13 +6752,13 @@ body.theme5-active .fog{display:none!important}
         vrange.value = String(list.scrollTop);
       }, { passive: false });
       function dayKey(ts) {
-        return new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Moscow", year: "numeric", month: "2-digit", day: "2-digit" }).format(ts);
+        const p=Object.fromEntries(new Intl.DateTimeFormat("en-CA",{timeZone:"Europe/Moscow",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(ts).map(x=>[x.type,x.value]));return p.year+"-"+p.month+"-"+p.day;
       }
-      function dayLabel(ts) {
+      function dayLabel(ts,now=Date.now()) {
         const key = dayKey(ts);
-        if (key === dayKey(Date.now())) return "сегодня";
-        if (key === dayKey(Date.now() + 86400000)) return "завтра";
-        if (key === dayKey(Date.now() - 86400000)) return "вчера";
+        if (key === dayKey(now)) return "сегодня";
+        if (key === dayKey(now + 86400000)) return "завтра";
+        if (key === dayKey(now - 86400000)) return "вчера";
         const months = ["января","февраля","марта","апреля","мая","июня","июля","августа","сентября","октября","ноября","декабря"];
         const parts = new Intl.DateTimeFormat("en-US", { timeZone: "Europe/Moscow", day: "numeric", month: "numeric" }).formatToParts(ts);
         return `${Number(parts.find((p) => p.type === "day").value)} ${months[Number(parts.find((p) => p.type === "month").value) - 1]}`;
@@ -6833,7 +6833,7 @@ body.theme5-active .fog{display:none!important}
         const lastDay=last?dayKey(last.at):null;
         return valid.filter(g=>dayKey(g.at)>=today||dayKey(g.at)===lastDay).map(g=>{
           const past=dayKey(g.at)<today,done=g.verified===true&&["a","b"].includes(g.winner);
-          return {...g,done,winner:done?g.winner:"",live:!done&&!past&&g.live===true,day:dayLabel(g.at),label:done?(g.result||"WIN"):past?"—":oneClock.format(g.at)};
+          return {...g,done,winner:done?g.winner:"",live:!done&&!past&&g.live===true,day:dayLabel(g.at,now),label:done?(g.result||"WIN"):past?"—":oneClock.format(g.at)};
         });
       }
       function eventLinks(html){
@@ -6848,7 +6848,7 @@ body.theme5-active .fog{display:none!important}
           let url;try{url=new URL(a.getAttribute("href"),"https://www.onefc.com");}catch(_){continue;}
           const href=safeSportLink(url.origin+url.pathname,"one");
           if(!href)continue;
-          const dest=past&&before(past,a)?previous:before(upcoming||next,a)&&(!past||before(a,past))?future:null;
+          const dest=past&&before(past,a)?previous:before(next||upcoming,a)&&(!past||before(a,past))?future:null;
           if(dest&&!dest.includes(href))dest.push(href);
         }
         return {future:future.slice(0,8),past:previous.slice(0,4)};
