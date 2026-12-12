@@ -7148,6 +7148,28 @@ body.theme5-active .fog{display:none!important}
       function showFields(){city.hidden=region.value!=="custom";query.hidden=genre.value!=="custom";}
       function reflect(){toggle.checked=prefs.on;region.value=prefs.region;genre.value=prefs.genre;city.value=prefs.city;query.value=prefs.query;period.value=String(prefs.days);showFields();}
       reflect();region.addEventListener("change",showFields);genre.addEventListener("change",showFields);
+      // The settings flyout is positioned beside the entire widget menu,
+      // never underneath it where it would cover the remaining switches.
+      function placeSettings(){
+        if(!host.matches(":hover,:focus-within,.regions-open"))return;
+        const row=host.getBoundingClientRect(),width=Math.min(250,innerWidth-24),gap=10;
+        const right=innerWidth-row.right,left=row.left;
+        const useRight=right>=Math.min(width,210)+gap||right>=left;
+        const available=Math.max(160,Math.min(width,(useRight?right:left)-gap));
+        host.style.setProperty("--afisha-settings-width",available+"px");
+        const height=Math.min(Math.max(180,document.getElementById("afishaSettings").scrollHeight),innerHeight-16);
+        const top=Math.max(8,Math.min(innerHeight-height-8,row.top-4));
+        host.style.setProperty("--afisha-settings-top",top+"px");
+        host.style.setProperty("--afisha-settings-left",useRight?(row.right+gap)+"px":"auto");
+        host.style.setProperty("--afisha-settings-right",useRight?"auto":(innerWidth-row.left+gap)+"px");
+      }
+      host.addEventListener("mouseenter",()=>requestAnimationFrame(placeSettings));
+      host.addEventListener("focusin",()=>requestAnimationFrame(placeSettings));
+      window.addEventListener("resize",()=>requestAnimationFrame(placeSettings));
+      window.addEventListener("scroll",()=>requestAnimationFrame(placeSettings),true);
+      document.getElementById("widgetsBtn")?.addEventListener("click",()=>requestAnimationFrame(placeSettings));
+      document.addEventListener("keydown",e=>{if(e.key==="Escape")host.classList.remove("regions-open")});
+
       function describe(p){return (p.region==="spb-lo"?"СПб + ЛО":p.region==="lo"?"Ленобласть":p.region==="custom"?p.city:cities[p.region])+" · "+(p.genre==="custom"?p.query:genres[p.genre].label);}
       function safeUrl(value){
         try{const u=new URL(value);return u.protocol==="https:"&&u.hostname==="spontanno.space"&&!u.username&&!u.password&&!u.port&&/^\/[a-z0-9-]+\/[a-z0-9-]+\/[a-z0-9-]+--[a-z0-9]+\/?$/i.test(u.pathname)?u.href:null;}catch(_){return null}
@@ -11157,7 +11179,7 @@ start.onclick=()=>{unlock();silence();if(end){remaining=Math.max(0,end-Date.now(
 .sound-preview-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:4px 0;border-top:1px solid #ffffff20;white-space:nowrap}.sound-preview-row button{min-width:28px}.sound-ctl #soundPanel .fade-ctl{width:100%;margin:8px 0}
 #hmpgBuildVersion{position:fixed;left:50%;bottom:calc(4px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:3;color:var(--ink,#fff);opacity:.38;font:10px/1.2 system-ui,sans-serif;font-variant-numeric:tabular-nums;letter-spacing:.04em;white-space:nowrap;pointer-events:none;user-select:none;text-shadow:0 1px 3px #000}
 </style>
-<div id="hmpgBuildVersion" aria-label="Версия HMPG 1.2.2">v1.2.2</div>
+<div id="hmpgBuildVersion" aria-label="Версия HMPG 1.2.3">v1.2.3</div>
 <style id="compact-dashboard">
 #compactDashboard{display:none}
 body.compact-hmpg #compactDashboard{position:fixed;inset:0;z-index:4;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;gap:clamp(10px,2.5vh,22px);overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;padding:calc(42px + env(safe-area-inset-top,0px)) max(12px,env(safe-area-inset-right,0px)) calc(30px + env(safe-area-inset-bottom,0px)) max(12px,env(safe-area-inset-left,0px));scrollbar-width:thin}
@@ -11494,6 +11516,33 @@ body.compact-hmpg #compactDashboard .afisha-panel{position:fixed!important;left:
 .afisha-tab{box-sizing:border-box;pointer-events:auto!important}
 .afisha-tab svg{pointer-events:none}
 body:not(.compact-hmpg) #afisha{pointer-events:auto!important}
+
+/* Afisha settings flyout: dock beside the widgets menu, not below its rows. */
+.hotzone .afisha-ctl #afishaSettings,
+.hotzone .afisha-ctl:is(:hover,:focus-within,.regions-open) #afishaSettings{
+  position:fixed!important;
+  top:var(--afisha-settings-top,8px)!important;
+  left:var(--afisha-settings-left,auto)!important;
+  right:var(--afisha-settings-right,auto)!important;
+  bottom:auto!important;
+  transform:none!important;
+  box-sizing:border-box!important;
+  width:var(--afisha-settings-width,min(250px,calc(100vw - 24px)))!important;
+  max-width:calc(100vw - 16px)!important;
+  max-height:calc(100dvh - 16px)!important;
+  overflow-y:auto!important;
+  overflow-x:hidden!important;
+  margin:0!important;
+  z-index:1000!important;
+  pointer-events:none!important;
+  visibility:hidden!important;
+}
+.hotzone .afisha-ctl:is(:hover,:focus-within,.regions-open) #afishaSettings{
+  display:block!important;
+  opacity:1!important;
+  visibility:visible!important;
+  pointer-events:auto!important;
+}
 </style>
 <style id="backup-ui">
 #dataDialog{box-sizing:border-box;width:min(380px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto;background:#191c20f5;color:#eee;border:1px solid #ffffff30;border-radius:12px;padding:20px;font:14px/1.5 system-ui,sans-serif;text-align:left;box-shadow:0 12px 60px #0009}

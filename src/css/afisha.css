@@ -50,3 +50,30 @@ body.compact-hmpg #compactDashboard .afisha-panel{position:fixed!important;left:
 .afisha-tab{box-sizing:border-box;pointer-events:auto!important}
 .afisha-tab svg{pointer-events:none}
 body:not(.compact-hmpg) #afisha{pointer-events:auto!important}
+
+/* Afisha settings flyout: dock beside the widgets menu, not below its rows. */
+.hotzone .afisha-ctl #afishaSettings,
+.hotzone .afisha-ctl:is(:hover,:focus-within,.regions-open) #afishaSettings{
+  position:fixed!important;
+  top:var(--afisha-settings-top,8px)!important;
+  left:var(--afisha-settings-left,auto)!important;
+  right:var(--afisha-settings-right,auto)!important;
+  bottom:auto!important;
+  transform:none!important;
+  box-sizing:border-box!important;
+  width:var(--afisha-settings-width,min(250px,calc(100vw - 24px)))!important;
+  max-width:calc(100vw - 16px)!important;
+  max-height:calc(100dvh - 16px)!important;
+  overflow-y:auto!important;
+  overflow-x:hidden!important;
+  margin:0!important;
+  z-index:1000!important;
+  pointer-events:none!important;
+  visibility:hidden!important;
+}
+.hotzone .afisha-ctl:is(:hover,:focus-within,.regions-open) #afishaSettings{
+  display:block!important;
+  opacity:1!important;
+  visibility:visible!important;
+  pointer-events:auto!important;
+}

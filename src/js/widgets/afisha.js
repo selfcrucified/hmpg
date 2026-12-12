@@ -39,6 +39,28 @@
       function showFields(){city.hidden=region.value!=="custom";query.hidden=genre.value!=="custom";}
       function reflect(){toggle.checked=prefs.on;region.value=prefs.region;genre.value=prefs.genre;city.value=prefs.city;query.value=prefs.query;period.value=String(prefs.days);showFields();}
       reflect();region.addEventListener("change",showFields);genre.addEventListener("change",showFields);
+      // The settings flyout is positioned beside the entire widget menu,
+      // never underneath it where it would cover the remaining switches.
+      function placeSettings(){
+        if(!host.matches(":hover,:focus-within,.regions-open"))return;
+        const row=host.getBoundingClientRect(),width=Math.min(250,innerWidth-24),gap=10;
+        const right=innerWidth-row.right,left=row.left;
+        const useRight=right>=Math.min(width,210)+gap||right>=left;
+        const available=Math.max(160,Math.min(width,(useRight?right:left)-gap));
+        host.style.setProperty("--afisha-settings-width",available+"px");
+        const height=Math.min(Math.max(180,document.getElementById("afishaSettings").scrollHeight),innerHeight-16);
+        const top=Math.max(8,Math.min(innerHeight-height-8,row.top-4));
+        host.style.setProperty("--afisha-settings-top",top+"px");
+        host.style.setProperty("--afisha-settings-left",useRight?(row.right+gap)+"px":"auto");
+        host.style.setProperty("--afisha-settings-right",useRight?"auto":(innerWidth-row.left+gap)+"px");
+      }
+      host.addEventListener("mouseenter",()=>requestAnimationFrame(placeSettings));
+      host.addEventListener("focusin",()=>requestAnimationFrame(placeSettings));
+      window.addEventListener("resize",()=>requestAnimationFrame(placeSettings));
+      window.addEventListener("scroll",()=>requestAnimationFrame(placeSettings),true);
+      document.getElementById("widgetsBtn")?.addEventListener("click",()=>requestAnimationFrame(placeSettings));
+      document.addEventListener("keydown",e=>{if(e.key==="Escape")host.classList.remove("regions-open")});
+
       function describe(p){return (p.region==="spb-lo"?"СПб + ЛО":p.region==="lo"?"Ленобласть":p.region==="custom"?p.city:cities[p.region])+" · "+(p.genre==="custom"?p.query:genres[p.genre].label);}
       function safeUrl(value){
         try{const u=new URL(value);return u.protocol==="https:"&&u.hostname==="spontanno.space"&&!u.username&&!u.password&&!u.port&&/^\/[a-z0-9-]+\/[a-z0-9-]+\/[a-z0-9-]+--[a-z0-9]+\/?$/i.test(u.pathname)?u.href:null;}catch(_){return null}
