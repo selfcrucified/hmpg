@@ -1,0 +1,21 @@
+
+/* Fit large hands even in the normal desktop panel. */
+#dmPanel #dmHand{width:100%;flex-wrap:nowrap;--dm-hand-gap:clamp(2px,.7vw,8px);gap:var(--dm-hand-gap);--dm-hand-size:min(34px,calc((100% - (var(--dm-hand-count,1) - 1)*var(--dm-hand-gap))/var(--dm-hand-count,1)))}
+#dmPanel #dmHand .dm-tile{width:var(--dm-hand-size);flex:0 0 var(--dm-hand-size);height:auto;aspect-ratio:1/2;max-height:68px;min-width:0}
+/* Keep the central playing area clear of compact NPC seats and the player's hand. */
+body.compact-hmpg #dmPanel #dmFelt .dm-center{left:clamp(50px,13%,108px);right:clamp(50px,13%,108px);top:clamp(76px,27%,116px);bottom:clamp(58px,23%,86px);height:auto}
+body.compact-hmpg #dmPanel #dmFelt .dm-seat{width:clamp(46px,12%,96px);min-width:0;min-height:0;gap:1px}
+body.compact-hmpg #dmPanel #dmFelt .dm-seat.left{left:2px;top:48%}
+body.compact-hmpg #dmPanel #dmFelt .dm-seat.right{right:2px;top:48%}
+body.compact-hmpg #dmPanel #dmFelt .dm-seat.top{top:3px}
+body.compact-hmpg #dmPanel #dmFelt .dm-avatar{width:clamp(32px,7vw,58px);height:clamp(30px,6vh,50px)}
+body.compact-hmpg #dmPanel #dmFelt .dm-seat .npc-name{font-size:clamp(8px,1.3vw,11px)!important}
+body.compact-hmpg #dmPanel #dmFelt .dm-backs{min-height:0;max-width:100%;gap:1px}
+body.compact-hmpg #dmPanel #dmFelt .dm-backs :is(.dm-back,.dm-tile){width:8px;height:16px;flex:0 0 8px}
+body.compact-hmpg #dmPanel #dmFelt .dm-player{bottom:5px;gap:0}
+body.compact-hmpg #dmPanel #dmHand{width:100%;flex-wrap:nowrap;gap:2px;--dm-hand-size:min(26px,calc((100% - (var(--dm-hand-count) - 1)*2px)/var(--dm-hand-count)))}
+body.compact-hmpg #dmPanel #dmHand .dm-tile{width:var(--dm-hand-size);flex:0 0 var(--dm-hand-size);height:auto;aspect-ratio:1/2;max-height:52px;min-width:0}
+body.compact-hmpg #dmPanel #dmFelt .dm-bazaar{bottom:58px;left:2px;font-size:8px}
+body.compact-hmpg #dmPanel #dmFelt .dm-bazaar>div{grid-template-columns:repeat(3,7px);gap:1px;min-height:0}
+body.compact-hmpg #dmPanel #dmFelt .dm-bazaar .dm-back{width:7px;height:13px}
+#dmPanel #dmChain .dm-target{min-width:0;min-height:0}

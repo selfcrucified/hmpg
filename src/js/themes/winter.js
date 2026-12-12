@@ -1,0 +1,11 @@
+
+(()=>{const c=document.getElementById('winterSnow'),ctx=c.getContext('2d');if(!ctx||!window.forestAnimation)return;
+let w=0,h=0,flakes=[],last=0,px=-9999,py=-9999,pvx=0,pvy=0,pt=0;
+const rand=(a,b)=>a+Math.random()*(b-a);
+function flake(initial){const z=Math.random();return {x:rand(0,w),y:initial?rand(0,h):-15,z,r:.65+z*z*3.1,v:13+z*40,dx:0,dy:0,a:rand(0,6.28),spin:rand(-.8,.8),phase:rand(0,6.28)}}
+function resize(){w=innerWidth;h=innerHeight;const d=forestAnimation.dpr(w,h);c.width=Math.round(w*d);c.height=Math.round(h*d);ctx.setTransform(d,0,0,d,0,0);flakes=Array.from({length:Math.round(Math.min(240,Math.max(65,w*h/11500)))},()=>flake(true));}
+addEventListener('pointermove',e=>{const now=performance.now(),dt=Math.max(12,now-pt);pvx=pt?Math.max(-700,Math.min(700,(e.clientX-px)*1000/dt)):0;pvy=pt?Math.max(-700,Math.min(700,(e.clientY-py)*1000/dt)):0;px=e.clientX;py=e.clientY;pt=now;},{passive:true});
+addEventListener('pointerout',e=>{if(!e.relatedTarget){px=py=-9999;pt=0;}},{passive:true});
+function draw(now){if(now-last<32)return;const dt=Math.min(.05,(now-last)/1000||.033);last=now;ctx.clearRect(0,0,w,h);const wind=9+13*Math.sin(now*.00035);const motion=Math.exp(-Math.max(0,now-pt)/160);
+for(let i=0;i<flakes.length;i++){let f=flakes[i],x=f.x-px,y=f.y-py,d=Math.hypot(x,y),rad=95+f.z*45;if(d<rad){const k=(1-d/rad),a=160*k;f.dx+=(x/Math.max(d,1)*a+pvx*motion*.28-y/Math.max(d,1)*65*motion)*dt;f.dy+=(y/Math.max(d,1)*a+pvy*motion*.28+x/Math.max(d,1)*65*motion)*dt;}f.dx*=Math.exp(-2.2*dt);f.dy*=Math.exp(-2.2*dt);f.x+=(wind*(.5+f.z)+Math.sin(now*.001+f.phase)*10+f.dx)*dt;f.y+=(f.v+f.dy)*dt;f.a+=f.spin*dt;if(f.y>h+15){flakes[i]=flake(false);continue;}if(f.x>w+15)f.x=-15;if(f.x< -15)f.x=w+15;ctx.globalAlpha=.22+f.z*.55;ctx.fillStyle=ctx.strokeStyle='#f4f8ff';ctx.beginPath();if(f.z<.78){ctx.arc(f.x,f.y,f.r,0,Math.PI*2);ctx.fill();}else{ctx.save();ctx.translate(f.x,f.y);ctx.rotate(f.a);ctx.lineWidth=.65;for(let j=0;j<6;j++){const a=j*Math.PI/3;ctx.moveTo(0,0);ctx.lineTo(Math.cos(a)*f.r*1.6,Math.sin(a)*f.r*1.6);}ctx.stroke();ctx.restore();}}ctx.globalAlpha=1;}
+forestAnimation.add(()=>document.body.classList.contains('theme5-active'),draw,()=>{ctx.clearRect(0,0,w,h);last=0;},resize,[c]);})();

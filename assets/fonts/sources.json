@@ -1,0 +1,282 @@
+[
+  {
+    "family": "alegreya",
+    "requested": "5.2.5",
+    "installed": "5.2.5",
+    "license": "OFL-1.1",
+    "source": "https://registry.npmjs.org/@fontsource/alegreya/-/alegreya-5.2.5.tgz"
+  },
+  {
+    "family": "comfortaa",
+    "requested": "5.2.5",
+    "installed": "5.2.5",
+    "license": "OFL-1.1",
+    "source": "https://registry.npmjs.org/@fontsource/comfortaa/-/comfortaa-5.2.5.tgz"
+  },
+  {
+    "family": "cormorant-garamond",
+    "requested": "5.2.5",
+    "installed": "5.2.5",
+    "license": "OFL-1.1",
+    "source": "https://registry.npmjs.org/@fontsource/cormorant-garamond/-/cormorant-garamond-5.2.5.tgz"
+  },
+  {
+    "family": "cuprum",
+    "requested": "5.2.5",
+    "installed": "5.2.5",
+    "license": "OFL-1.1",
+    "source": "https://registry.npmjs.org/@fontsource/cuprum/-/cuprum-5.2.5.tgz"
+  },
+  {
+    "family": "exo-2",
+    "requested": "5.2.5",
+    "installed": "5.2.5",
+    "license": "OFL-1.1",
+    "source": "https://registry.npmjs.org/@fontsource/exo-2/-/exo-2-5.2.5.tgz"
+  },
+  {
+    "family": "fira-sans",
+    "requested": "5.2.5",
+    "installed": "5.2.5",
+    "license": "OFL-1.1",
+    "source": "https://registry.npmjs.org/@fontsource/fira-sans/-/fira-sans-5.2.5.tgz"
+  },
+  {
+    "family": "forum",
+    "requested": "5",
+    "installed": "5.3.0",
+    "license": "OFL-1.1",
+    "source": "https://registry.npmjs.org/@fontsource/forum/-/forum-5.3.0.tgz"
+  },
+  {
+    "family": "golos-text",
+    "requested": "5.2.5",
+    "installed": "5.2.5",
+    "license": "OFL-1.1",
+    "source": "https://registry.npmjs.org/@fontsource/golos-text/-/golos-text-5.2.5.tgz"
+  },
+  {
+    "family": "ibm-plex-sans",
+    "requested": "5.2.5",
+    "installed": "5.2.5",
+    "license": "OFL-1.1",
+    "source": "https://registry.npmjs.org/@fontsource/ibm-plex-sans/-/ibm-plex-sans-5.2.5.tgz"
+  },
+  {
+    "family": "inter",
+    "requested": "5.2.5",
+    "installed": "5.2.5",
+    "license": "OFL-1.1",
+    "source": "https://registry.npmjs.org/@fontsource/inter/-/inter-5.2.5.tgz"
+  },
+  {
+    "family": "jost",
+    "requested": "5.2.5",
+    "installed": "5.2.5",
+    "license": "OFL-1.1",
+    "source": "https://registry.npmjs.org/@fontsource/jost/-/jost-5.2.5.tgz"
+  },
+  {
+    "family": "literata",
+    "requested": "5.2.5",
+    "installed": "5.2.5",
+    "license": "OFL-1.1",
+    "source": "https://registry.npmjs.org/@fontsource/literata/-/literata-5.2.5.tgz"
+  },
+  {
+    "family": "lora",
+    "requested": "5.2.5",
+    "installed": "5.2.5",
+    "license": "OFL-1.1",
+    "source": "https://registry.npmjs.org/@fontsource/lora/-/lora-5.2.5.tgz"
+  },
+  {
+    "family": "manrope",
+    "requested": "5.2.5",
+    "installed": "5.2.5",
+    "license": "OFL-1.1",
+    "source": "https://registry.npmjs.org/@fontsource/manrope/-/manrope-5.2.5.tgz"
+  },
+  {
+    "family": "marck-script",
+    "requested": "5",
+    "installed": "5.3.0",
+    "license": "OFL-1.1",
+    "source": "https://registry.npmjs.org/@fontsource/marck-script/-/marck-script-5.3.0.tgz"
+  },
+  {
+    "family": "merriweather",
+    "requested": "5.2.5",
+    "installed": "5.2.5",
+    "license": "OFL-1.1",
+    "source": "https://registry.npmjs.org/@fontsource/merriweather/-/merriweather-5.2.5.tgz"
+  },
+  {
+    "family": "montserrat",
+    "requested": "5.2.5",
+    "installed": "5.2.5",
+    "license": "OFL-1.1",
+    "source": "https://registry.npmjs.org/@fontsource/montserrat/-/montserrat-5.2.5.tgz"
+  },
+  {
+    "family": "mulish",
+    "requested": "5.2.5",
+    "installed": "5.2.5",
+    "license": "OFL-1.1",
+    "source": "https://registry.npmjs.org/@fontsource/mulish/-/mulish-5.2.5.tgz"
+  },
+  {
+    "family": "noto-sans",
+    "requested": "5.2.5",
+    "installed": "5.2.5",
+    "license": "OFL-1.1",
+    "source": "https://registry.npmjs.org/@fontsource/noto-sans/-/noto-sans-5.2.5.tgz"
+  },
+  {
+    "family": "noto-serif",
+    "requested": "5.2.5",
+    "installed": "5.2.5",
+    "license": "OFL-1.1",
+    "source": "https://registry.npmjs.org/@fontsource/noto-serif/-/noto-serif-5.2.5.tgz"
+  },
+  {
+    "family": "nunito-sans",
+    "requested": "5.2.5",
+    "installed": "5.2.5",
+    "license": "OFL-1.1",
+    "source": "https://registry.npmjs.org/@fontsource/nunito-sans/-/nunito-sans-5.2.5.tgz"
+  },
+  {
+    "family": "old-standard-tt",
+    "requested": "5.2.5",
+    "installed": "5.2.5",
+    "license": "OFL-1.1",
+    "source": "https://registry.npmjs.org/@fontsource/old-standard-tt/-/old-standard-tt-5.2.5.tgz"
+  },
+  {
+    "family": "onest",
+    "requested": "5.2.5",
+    "installed": "5.2.5",
+    "license": "OFL-1.1",
+    "source": "https://registry.npmjs.org/@fontsource/onest/-/onest-5.2.5.tgz"
+  },
+  {
+    "family": "open-sans",
+    "requested": "5.2.5",
+    "installed": "5.2.5",
+    "license": "OFL-1.1",
+    "source": "https://registry.npmjs.org/@fontsource/open-sans/-/open-sans-5.2.5.tgz"
+  },
+  {
+    "family": "oranienbaum",
+    "requested": "5.2.5",
+    "installed": "5.2.5",
+    "license": "OFL-1.1",
+    "source": "https://registry.npmjs.org/@fontsource/oranienbaum/-/oranienbaum-5.2.5.tgz"
+  },
+  {
+    "family": "oswald",
+    "requested": "5.2.5",
+    "installed": "5.2.5",
+    "license": "OFL-1.1",
+    "source": "https://registry.npmjs.org/@fontsource/oswald/-/oswald-5.2.5.tgz"
+  },
+  {
+    "family": "philosopher",
+    "requested": "5.2.5",
+    "installed": "5.2.5",
+    "license": "OFL-1.1",
+    "source": "https://registry.npmjs.org/@fontsource/philosopher/-/philosopher-5.2.5.tgz"
+  },
+  {
+    "family": "play",
+    "requested": "5.2.5",
+    "installed": "5.2.5",
+    "license": "OFL-1.1",
+    "source": "https://registry.npmjs.org/@fontsource/play/-/play-5.2.5.tgz"
+  },
+  {
+    "family": "playfair-display",
+    "requested": "5.2.5",
+    "installed": "5.2.5",
+    "license": "OFL-1.1",
+    "source": "https://registry.npmjs.org/@fontsource/playfair-display/-/playfair-display-5.2.5.tgz"
+  },
+  {
+    "family": "poiret-one",
+    "requested": "5",
+    "installed": "5.3.0",
+    "license": "OFL-1.1",
+    "source": "https://registry.npmjs.org/@fontsource/poiret-one/-/poiret-one-5.3.0.tgz"
+  },
+  {
+    "family": "pt-sans",
+    "requested": "5.2.5",
+    "installed": "5.2.5",
+    "license": "OFL-1.1",
+    "source": "https://registry.npmjs.org/@fontsource/pt-sans/-/pt-sans-5.2.5.tgz"
+  },
+  {
+    "family": "pt-serif",
+    "requested": "5.2.5",
+    "installed": "5.2.5",
+    "license": "OFL-1.1",
+    "source": "https://registry.npmjs.org/@fontsource/pt-serif/-/pt-serif-5.2.5.tgz"
+  },
+  {
+    "family": "raleway",
+    "requested": "5.2.5",
+    "installed": "5.2.5",
+    "license": "OFL-1.1",
+    "source": "https://registry.npmjs.org/@fontsource/raleway/-/raleway-5.2.5.tgz"
+  },
+  {
+    "family": "roboto",
+    "requested": "5.2.5",
+    "installed": "5.2.5",
+    "license": "OFL-1.1",
+    "source": "https://registry.npmjs.org/@fontsource/roboto/-/roboto-5.2.5.tgz"
+  },
+  {
+    "family": "roboto-slab",
+    "requested": "5.2.5",
+    "installed": "5.2.5",
+    "license": "OFL-1.1",
+    "source": "https://registry.npmjs.org/@fontsource/roboto-slab/-/roboto-slab-5.2.5.tgz"
+  },
+  {
+    "family": "rubik",
+    "requested": "5.2.5",
+    "installed": "5.2.5",
+    "license": "OFL-1.1",
+    "source": "https://registry.npmjs.org/@fontsource/rubik/-/rubik-5.2.5.tgz"
+  },
+  {
+    "family": "russo-one",
+    "requested": "5.2.5",
+    "installed": "5.2.5",
+    "license": "OFL-1.1",
+    "source": "https://registry.npmjs.org/@fontsource/russo-one/-/russo-one-5.2.5.tgz"
+  },
+  {
+    "family": "ubuntu",
+    "requested": "5.2.5",
+    "installed": "5.2.5",
+    "license": "OFL-1.1",
+    "source": "https://registry.npmjs.org/@fontsource/ubuntu/-/ubuntu-5.2.5.tgz"
+  },
+  {
+    "family": "unbounded",
+    "requested": "5.2.5",
+    "installed": "5.2.5",
+    "license": "OFL-1.1",
+    "source": "https://registry.npmjs.org/@fontsource/unbounded/-/unbounded-5.2.5.tgz"
+  },
+  {
+    "family": "yanone-kaffeesatz",
+    "requested": "5.2.5",
+    "installed": "5.2.5",
+    "license": "OFL-1.1",
+    "source": "https://registry.npmjs.org/@fontsource/yanone-kaffeesatz/-/yanone-kaffeesatz-5.2.5.tgz"
+  }
+]

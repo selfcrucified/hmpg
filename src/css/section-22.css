@@ -1,0 +1,12 @@
+.page-timer{position:relative;width:var(--hmpg-ui-icon-size);height:var(--hmpg-ui-icon-size);z-index:4;color:var(--text,#fff)}.page-timer:hover,.page-timer:focus-within{z-index:42}.page-timer>button{opacity:var(--ui-opacity);border:0;background:none;padding:0;color:inherit;cursor:pointer}.page-timer svg{width:var(--hmpg-ui-icon-size);height:var(--hmpg-ui-icon-size);stroke:currentColor;fill:none;stroke-width:var(--hmpg-ui-icon-stroke);filter:var(--hmpg-ui-icon-shadow)}#timerPanel{position:absolute;right:0;top:44px;width:220px;padding:var(--hmpg-ui-panel-padding);color:var(--text,#fff);text-align:center;z-index:41;font-size:14px;line-height:1.4;letter-spacing:.02em;box-sizing:border-box}
+#timerPanel[hidden],#timerBadge[hidden]{display:none!important}
+.timer-head{letter-spacing:.12em;text-transform:uppercase;font-size:16px;margin-bottom:10px}
+.timer-fields{display:flex;align-items:center;justify-content:center;gap:6px}
+#timerPanel input{width:46px;color:inherit;background:transparent;border:0;border-bottom:1px solid var(--hmpg-ui-field-line);font:inherit;text-align:center;outline:none;padding:4px 0;box-sizing:border-box}
+#timerPanel button{color:inherit;background:transparent;border:0;font:inherit;letter-spacing:.08em;text-transform:uppercase;cursor:pointer;padding:5px 8px}
+#timerPanel button:hover{color:#fff;text-shadow:0 0 10px #fff}
+#timerReadout{font-size:28px;text-align:center;margin:8px 0;font-variant-numeric:tabular-nums}
+.timer-actions{display:flex;justify-content:center;gap:8px;border-top:1px solid rgba(255,255,255,.18);padding-top:5px}
+#timerOpen{position:relative;display:block;width:var(--hmpg-ui-icon-size);height:var(--hmpg-ui-icon-size);overflow:visible}
+#timerBadge{position:absolute;top:100%;left:50%;transform:translateX(-50%);white-space:nowrap;font-family:Oswald,sans-serif;font-size:12px;line-height:14px;font-variant-numeric:tabular-nums;letter-spacing:.02em;text-shadow:0 0 5px #000,0 0 10px #000;pointer-events:none}
+body.drag-on #timerPanel{display:none!important}body.no-timer .page-timer{display:none}

@@ -1,0 +1,75 @@
+
+/* Ambient atmosphere: one non-interactive canvas, only for built-in wallpapers. */
+#ambientAtmosphere{z-index:1;opacity:calc(1 - var(--bg-dim, 0));}
+body.theme3-active:not(.custom-bg):not(.no-anim) #ambientAtmosphere,body.theme4-active:not(.custom-bg):not(.no-anim) #ambientAtmosphere{display:block;}
+
+
+/* Universal favorite links: cursor-distance reveal matches browser search. */
+.favorite-links{position:fixed;inset:0;pointer-events:none;z-index:13}
+.favorite-tile{position:absolute;width:52px;height:52px;border-radius:50%;display:grid;place-items:center;
+  transform:translate(-50%,-50%);border:1px solid rgba(255,255,255,.24);color:rgb(var(--text-rgb,255,255,255));
+  background:rgba(14,17,20,.46);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
+  font:400 24px/1 Arial,sans-serif;cursor:pointer;opacity:var(--fav-reveal,0);
+  transition:opacity .2s ease,background .15s ease;pointer-events:none;user-select:none;touch-action:none}
+.favorite-tile.fav-active,body.drag-on .favorite-tile{pointer-events:auto}
+.favorite-tile:hover{background:rgba(20,24,29,.68)}
+.favorite-tile .fav-letter{font:600 18px/1 Arial,sans-serif;text-transform:uppercase}
+.favorite-tile .fav-plus{font:300 30px/1 Arial,sans-serif;margin-top:-3px}
+.favorite-tile .fav-tooltip{position:absolute;top:calc(100% + 8px);left:50%;transform:translateX(-50%);
+  padding:4px 8px;border-radius:6px;background:rgba(12,14,18,.8);font:12px Arial,sans-serif;
+  white-space:nowrap;opacity:0;pointer-events:none;transition:opacity .15s}
+.favorite-tile:hover .fav-tooltip,.favorite-tile:focus-visible .fav-tooltip{opacity:1}
+.favorite-tile.fav-remove{border-color:rgba(255,95,95,.75);color:#ff9292}
+.favorite-editor[hidden]{display:none!important}
+.favorite-editor{position:fixed;inset:0;z-index:10002;background:rgba(0,0,0,.45);display:grid;place-items:center}
+.favorite-editor form{width:min(360px,calc(100vw - 36px));display:flex;flex-direction:column;gap:12px;
+  padding:20px;border:1px solid rgba(255,255,255,.25);border-radius:12px;background:rgba(18,21,26,.96);
+  box-shadow:0 16px 48px rgba(0,0,0,.4);color:white;font:14px Arial,sans-serif}
+.favorite-editor-title{text-transform:uppercase;letter-spacing:.06em}
+.favorite-editor input{box-sizing:border-box;width:100%;background:rgba(255,255,255,.09);color:white;
+  border:1px solid rgba(255,255,255,.2);border-radius:6px;padding:10px;font:14px Arial,sans-serif}
+.favorite-editor-actions{display:flex;justify-content:flex-end;gap:8px}
+.favorite-editor-actions button,.favorites-options button{cursor:pointer;color:white;background:rgba(255,255,255,.1);
+  border:1px solid rgba(255,255,255,.18);border-radius:5px;padding:7px 9px;font:12px Arial,sans-serif}
+.favorites-options{display:flex!important;flex-direction:column;gap:5px;min-width:135px}
+.favorites-ctl:not(:hover):not(:focus-within) .favorites-options{display:none!important}
+body.no-favorites .favorite-links{display:none!important}
+/* No extra add circle on the page. Add/manage through widget submenu or right click. */
+.favorite-tile .fav-icon{width:27px;height:27px;object-fit:contain;border-radius:5px}
+.favorite-tile .fav-fallback{font:600 17px Arial,sans-serif}
+.favorite-tile.fav-auto{border-style:dashed}
+.favorite-editor,.favorite-manager{cursor:auto!important}
+.favorite-editor *, .favorite-manager *{cursor:auto!important}
+.favorite-manager[hidden]{display:none!important}
+.favorite-manager{position:fixed;inset:0;z-index:10003;background:rgba(0,0,0,.55);display:grid;place-items:center}
+.favorite-manager-card{box-sizing:border-box;width:min(440px,calc(100vw - 30px));max-height:80vh;overflow:auto;padding:20px;background:rgba(18,21,26,.98);border:1px solid rgba(255,255,255,.24);border-radius:12px;color:#fff;font:14px Arial,sans-serif}
+.favorite-manager-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+.favorite-manager-list{display:flex;flex-direction:column;gap:8px}
+.favorite-manager-item{display:flex;align-items:center;gap:9px;padding:7px;border-radius:7px;background:rgba(255,255,255,.07)}
+.favorite-manager-item img{width:23px;height:23px;object-fit:contain}
+.favorite-manager-item span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.favorite-manager button{color:#fff;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.1);border-radius:5px;padding:7px 10px;cursor:pointer!important}
+.fav-auto-row{display:flex;gap:8px;align-items:center;font:12px Arial,sans-serif;color:white;padding:5px}
+body:has(.favorite-editor:not([hidden])) .cur,body:has(.favorite-manager:not([hidden])) .cur{display:none!important}
+body:has(.favorite-editor:not([hidden])) ,body:has(.favorite-manager:not([hidden])){cursor:auto!important}
+
+
+
+/* Quick links: large standalone favicons, no circular badges. */
+.favorite-tile,.favorite-tile.fav-auto,.favorite-tile.fav-remove{
+  width:64px;height:64px;border:0!important;border-radius:0!important;
+  background:transparent!important;box-shadow:none!important;
+  backdrop-filter:none!important;-webkit-backdrop-filter:none!important;
+  padding:4px;outline:none;
+}
+.favorite-tile:hover,.favorite-tile:focus-visible{background:transparent!important;}
+.favorite-tile .fav-icon{width:54px!important;height:54px!important;border-radius:8px;object-fit:contain;filter:drop-shadow(0 2px 5px rgba(0,0,0,.5));}
+.favorite-tile .fav-fallback{font:700 28px Arial,sans-serif;text-shadow:0 2px 5px #000;}
+.favorite-tile.fav-remove .fav-icon{filter:grayscale(1) drop-shadow(0 0 4px #f55);}
+
+/* Context menu for quick links; above widgets and below modal editors. */
+.fav-context-menu{position:fixed;z-index:10001;min-width:175px;padding:6px;background:rgba(19,22,28,.97);border:1px solid rgba(255,255,255,.24);border-radius:9px;box-shadow:0 12px 35px rgba(0,0,0,.4);font:13px Arial,sans-serif;color:#fff;cursor:default!important}
+.fav-context-menu[hidden]{display:none!important}
+.fav-context-menu button{display:block;width:100%;text-align:left;border:0;border-radius:5px;background:transparent;color:inherit;padding:10px 11px;cursor:pointer!important;font:inherit}
+.fav-context-menu button:hover,.fav-context-menu button:focus-visible{background:rgba(255,255,255,.14)}
+.fav-context-menu button.danger{color:#ff9999}

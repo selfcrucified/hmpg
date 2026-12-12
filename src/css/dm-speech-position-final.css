@@ -1,0 +1,11 @@
+
+#dmPanel #dmFelt .dm-seat.top{top:12px}
+#dmPanel #dmFelt .dm-seat.top .dm-speech{position:relative;order:3;top:auto;left:auto;right:auto;bottom:auto;transform:none;margin-top:6px;flex-shrink:0}
+#dmPanel #dmFelt .dm-seat.left .dm-speech,#dmPanel #dmFelt .dm-seat.right .dm-speech{top:48px;transform:translateY(-50%)}
+#dmPanel #dmFelt .dm-seat.left .dm-speech{left:calc(100% + 8px);right:auto}
+#dmPanel #dmFelt .dm-seat.right .dm-speech{right:calc(100% + 8px);left:auto}
+#dmPanel #dmFelt .dm-seat.top .dm-speech::after{top:-5px!important;bottom:auto!important;left:50%!important;right:auto!important;transform:translateX(-50%) rotate(225deg)!important}
+#dmPanel #dmFelt .dm-seat.left .dm-speech::after,#dmPanel #dmFelt .dm-seat.right .dm-speech::after{top:50%!important;bottom:auto!important}
+#dmPanel #dmFelt .dm-seat.left .dm-speech::after{left:-5px!important;right:auto!important;transform:translateY(-50%) rotate(135deg)!important}
+#dmPanel #dmFelt .dm-seat.right .dm-speech::after{right:-5px!important;left:auto!important;transform:translateY(-50%) rotate(-45deg)!important}
+@media(max-width:600px){#dmPanel #dmFelt .dm-seat.left .dm-speech,#dmPanel #dmFelt .dm-seat.right .dm-speech{top:40px}}

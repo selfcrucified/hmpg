@@ -1,0 +1,23 @@
+
+#unoHand{left:8px;right:8px;bottom:2%;height:26%;padding:5px 0;box-sizing:border-box;gap:0;overflow:hidden;justify-content:center;align-items:center}
+#unoPanel #unoHand .unoCard{flex:0 1 auto;min-width:0;width:var(--hand-w,76px);height:var(--hand-h,107px);margin-inline:var(--hand-gap,2px);font-size:var(--hand-font,32px)!important;border-width:var(--hand-border,2px)!important;border-radius:var(--hand-radius,6px)!important}
+#unoPanel #unoHand .unoCard small{font-size:var(--hand-small,11px);top:2px;left:2px}
+#unoPanel #unoDiscard .unoCard small{font-size:12px}
+:is(#pkPanel,#bjPanel,#dmPanel) .casino-actions .main .act,#unoPanel #unoActions .main button{position:relative;background:linear-gradient(var(--btn-top,#686e72),var(--btn-bottom,#393e42))!important;border:1px solid var(--btn-edge,#ffffff55)!important;color:#fff!important;font-weight:600!important;letter-spacing:.08em!important;text-shadow:var(--hmpg-casino-button-text-shadow)!important;box-shadow:var(--hmpg-casino-button-shadow)!important;border-radius:10px!important}
+:is(#pkPanel,#bjPanel,#dmPanel) .casino-actions .main .act:before,#unoActions .main button:before{content:"";position:absolute;inset:1px 2px 48%;border-radius:inherit;background:linear-gradient(#ffffff40,transparent);pointer-events:none}
+:is(#pkPanel,#bjPanel,#dmPanel) .casino-actions .main .act:is(.fold,.stand),#unoPass{--btn-top:#b84c4c;--btn-bottom:#702626;--btn-edge:#d47777}
+:is(#pkPanel,#bjPanel,#dmPanel) .casino-actions .main .act:is(.raise),#unoDraw{--btn-top:#d0aa42;--btn-bottom:#88651b;--btn-edge:#e5c46a}
+:is(#pkPanel,#bjPanel,#dmPanel) .casino-actions .main .act:is(.call,.hit),#unoCall{--btn-top:#4d9a61;--btn-bottom:#245c36;--btn-edge:#79b98b}
+#bjDouble{--btn-top:#568db8;--btn-bottom:#294e72;--btn-edge:#8bb7da}
+:is(#pkPanel,#bjPanel,#dmPanel) .casino-actions .action-set,#unoActions .main{gap:5px!important}
+
+/* Shared game chrome: blackjack geometry, game-specific felt colors. */
+#unoPanel {background:var(--hmpg-casino-frame-material)!important;border:1px solid var(--hmpg-casino-frame-edge)!important;border-radius:16px!important;box-shadow:var(--hmpg-casino-frame-shadow)!important;backdrop-filter:blur(18px) saturate(1.2)!important;gap:0!important}
+#unoPanel #unoFelt {border:8px solid #392b49!important;border-radius:var(--hmpg-casino-table-radius)!important;box-sizing:border-box!important}
+#unoStatus {flex:0 0 18px!important;min-height:18px!important;height:18px!important;margin-top:8px!important;font-size:13px!important;letter-spacing:.08em!important;text-transform:uppercase}
+#unoPanel #unoScore,#unoPanel #unoActions {background:var(--hmpg-casino-bar-material)!important;border:1px solid var(--hmpg-casino-bar-edge)!important;border-radius:12px!important;box-shadow:var(--hmpg-casino-bar-shadow)!important;box-sizing:border-box!important}
+#unoPanel #unoScore {flex:0 0 28px!important;height:28px!important;min-height:28px!important;margin-top:12px!important;padding:0 12px!important;letter-spacing:.06em}
+#unoPanel #unoActions {flex:0 0 60px!important;height:60px!important;min-height:60px!important;margin-top:8px!important;padding:6px 12px!important;gap:8px!important}
+@media(max-width:600px){#unoPanel #unoActions{flex-basis:52px!important;height:52px!important;min-height:52px!important;padding:4px 6px!important;gap:4px!important}}
+
+#unoPanel #unoFelt,#bjPanel #bjFelt,#pkPanel #pkFelt,#dmPanel #dmFelt{border-width:var(--hmpg-casino-table-edge-width)!important;border-radius:var(--hmpg-casino-table-radius)!important}

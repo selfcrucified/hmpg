@@ -1,0 +1,20 @@
+name: ONE live source diagnostics
+on:
+  push:
+    branches: ['qa/1.2.2']
+    paths: ['scripts/probe-one.cjs']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --no-package-lock playwright@1.56.1
+      - run: npx playwright install --with-deps chromium
+      - run: node scripts/probe-one.cjs
