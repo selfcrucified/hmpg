@@ -1211,18 +1211,18 @@
         const parts = bjHands.map((hand, i) => {
           const pv = bjVal(hand);
           const wager = bjHandBets[i] || bjBet;
-          if (pv > 21) return `<span style="color:#ff7a7a">рука ${i + 1}: перебор</span>`;
+          if (pv > 21) return `<span style="color:var(--bi-danger)">рука ${i + 1}: перебор</span>`;
           if (dv > 21 || pv > dv) {
             const payout = wager * 2;
             total += payout;
             wonAny = true;
-            return `<span style="color:#7dff7a">рука ${i + 1}: выиграно ${payout}</span>`;
+            return `<span style="color:var(--bi-success)">рука ${i + 1}: выиграно ${payout}</span>`;
           }
           if (pv === dv) {
             total += wager;
-            return `<span style="color:#ffd24a">рука ${i + 1}: ничья</span>`;
+            return `<span style="color:var(--bi-warning)">рука ${i + 1}: ничья</span>`;
           }
-          return `<span style="color:#ff7a7a">рука ${i + 1}: проиграно ${wager}</span>`;
+          return `<span style="color:var(--bi-danger)">рука ${i + 1}: проиграно ${wager}</span>`;
         });
         bank += total; saveBank();
         bjColorReady = true;
