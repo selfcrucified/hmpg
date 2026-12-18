@@ -80,7 +80,7 @@
         bgDim: 0, colorR: 255, colorG: 255, colorB: 255
       },
       apply(settings) {
-        document.body.classList.remove("theme6-active");
+        document.body.classList.remove("theme6-active","theme7-active");
         document.body.classList.remove("theme2-active", "theme3-active", "theme4-active", "no-fog", "theme5-active");
         if (bgElement) {
           bgElement.style.setProperty("--photo", "var(--hmpg-wallpaper-dark)");
@@ -101,7 +101,7 @@
         colorB: 255
       },
       apply(settings) {
-        document.body.classList.remove("theme6-active");
+        document.body.classList.remove("theme6-active","theme7-active");
         document.body.classList.remove("theme3-active", "theme4-active", "theme5-active");
         document.body.classList.add("theme2-active", "no-fog");
         if (bgElement) {
@@ -124,7 +124,7 @@
         colorB: 255
       },
       apply(settings) {
-        document.body.classList.remove("theme6-active");
+        document.body.classList.remove("theme6-active","theme7-active");
         document.body.classList.remove("theme2-active", "theme4-active", "no-fog", "theme5-active");
         document.body.classList.add("theme3-active");
         if (bgElement) {
@@ -147,7 +147,7 @@
         colorB: 255
       },
       apply(settings) {
-        document.body.classList.remove("theme6-active");
+        document.body.classList.remove("theme6-active","theme7-active");
         document.body.classList.remove("theme2-active", "theme3-active", "theme5-active");
         document.body.classList.add("theme4-active", "no-fog");
         if (bgElement) {
@@ -160,14 +160,24 @@
       label: "ЗИМА",
       defaults: {...currentThemeSettings(), font: "Poiret One", fontSize: 50, fade: 50, bgDim: 0, fog:false, colorR: 255,colorG: 255,colorB: 255},
       apply(settings) {
-        document.body.classList.remove("theme6-active");
+        document.body.classList.remove("theme6-active","theme7-active");
         document.body.classList.remove("theme2-active","theme3-active","theme4-active");
         document.body.classList.add("theme5-active");
         if(bgElement) bgElement.style.removeProperty("--photo");
         applySharedSettings(settings);
       }
     }
-    ,theme6: {label:"ГОРОД",defaults:{...currentThemeSettings(),font:"Oranienbaum",fontSize:50,fade:50,bgDim:0,fog:false,colorR:255,colorG:255,colorB:255},apply(settings){document.body.classList.remove("theme2-active","theme3-active","theme4-active","theme5-active");document.body.classList.add("theme6-active","no-fog");applySharedSettings(settings);}}
+    ,theme6: {label:"ГОРОД",defaults:{...currentThemeSettings(),font:"Oranienbaum",fontSize:50,fade:50,bgDim:0,fog:false,colorR:255,colorG:255,colorB:255},apply(settings){document.body.classList.remove("theme2-active","theme3-active","theme4-active","theme5-active","theme7-active");document.body.classList.add("theme6-active","no-fog");applySharedSettings(settings);}}
+    ,theme7: {
+      label: "ГЛУБИНА",
+      defaults: {...currentThemeSettings(), font: "Montserrat", fontSize: 50, fade: 50, bgDim: 0, fog: false, colorR: 255, colorG: 255, colorB: 255},
+      apply(settings) {
+        document.body.classList.remove("theme2-active","theme3-active","theme4-active","theme5-active","theme6-active");
+        document.body.classList.add("theme7-active");
+        if (bgElement) bgElement.style.setProperty("--photo", "var(--hmpg-wallpaper-depth)");
+        applySharedSettings(settings);
+      }
+    }
   };
 
     // Sakura animation belongs exclusively to Theme 2. Dimming changes its
@@ -377,7 +387,7 @@
   function paintMenu() {
     const current = activeTheme();
     const currentDefinition = THEME_DEFINITIONS[current];
-    const labels = { theme1: "Тьма", theme2: "Япония", theme3: "Утро", theme4: "Лес", theme5: "Зима", theme6: "Город" };
+    const labels = { theme1: "Тьма", theme2: "Япония", theme3: "Утро", theme4: "Лес", theme5: "Зима", theme6: "Город", theme7: "Глубина" };
     themeButton.textContent = labels[current] || "Тьма";
     themeMenu.querySelectorAll("[data-theme]").forEach(button => {
       button.classList.toggle("on", button.dataset.theme === current);

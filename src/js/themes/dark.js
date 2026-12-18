@@ -2,7 +2,7 @@
 (()=>{
 const c=document.getElementById('darkNight'),g=c.getContext('2d');if(!g)return;
 const W=1648,H=928;let w,h,d,s,x,y,last=0,clock=0,prev=0,mouse=null,rings=[],lastRing=-10,nextBird=12,nextFlash=55,bird=-100,flash=-100;
-const active=()=>!['theme2-active','theme3-active','theme4-active','theme5-active','theme6-active'].some(k=>document.body.classList.contains(k));
+const active=()=>!['theme2-active','theme3-active','theme4-active','theme5-active','theme6-active','theme7-active'].some(k=>document.body.classList.contains(k));
 function resize(){w=innerWidth;h=innerHeight;d=forestAnimation.dpr(w,h);c.width=Math.round(w*d);c.height=Math.round(h*d);s=Math.max(w/W,h/H);x=(w-W*s)/2;y=(h-H*s)/2;}
 addEventListener('pointermove',e=>{if(!active()||!s||c.width===1)return;const a=(e.clientX-x)/s,b=(e.clientY-y)/s;mouse={x:a,y:b,t:clock};if(b>660&&b<850&&a>430&&clock-lastRing>.22){rings.push({x:a,y:b,t:clock});lastRing=clock;}},{passive:true});
 addEventListener('blur',()=>mouse=null);document.addEventListener('pointerleave',()=>mouse=null);

@@ -6,7 +6,7 @@
       const ranges={wd_fade:[10,100],wd_bgdim:[0,70],wd_fontsize:[20,100],wd_sound_volume:[0,100],wd_jam_region_index:[0,8]};
       const options={wd_font:"fontPick",wd_search_engine:"searchEngine",wd_region:"regionPick",wd_jam_region:"jamRegion"};
       const jsonKeys="wd_ambience wd_tasks wd_layout4 wd_favorite_sites_v1 wd_favorite_visit_counts_v2 wd_fav_hidden_auto_v1 wd_uav_regions_v1 wd_uav_catalog_v1 wd_concert_prefs_v1".split(" ");
-      const themeKeys=Array.from({length:6},(_,i)=>"wd_theme_preset_theme"+(i+1));
+      const themeKeys=Array.from({length:7},(_,i)=>"wd_theme_preset_theme"+(i+1));
       const keys=[...flags,...timeKeys,...Object.keys(ranges),...Object.keys(options),...jsonKeys,...themeKeys,"wd_active_theme","wd_color","wd_casino","wd_poker_bank"];
       const allowed=new Set(keys),MAX_BG=20*1024*1024,MAX_FILE=32*1024*1024,MAX_STORE=4*1024*1024;
       const isObj=x=>!!x&&typeof x==="object"&&!Array.isArray(x);
@@ -22,7 +22,7 @@
         if(timeKeys.includes(k))return /^([01]\d|2[0-3]):[0-5]\d$/.test(v);
         if(Object.hasOwn(ranges,k))return v.trim()!==""&&inRange(Number(v),...ranges[k]);
         if(Object.hasOwn(options,k))return [...$(options[k]).options].some(o=>o.value===v);
-        if(k==="wd_active_theme")return /^theme[1-6]$/.test(v);
+        if(k==="wd_active_theme")return /^theme[1-7]$/.test(v);
         if(k==="wd_color")return /^\d{1,3},\d{1,3},\d{1,3}$/.test(v)&&v.split(",").every(n=>inRange(Number(n),0,255));
         if(k==="wd_casino"||k==="wd_poker_bank")return v.trim()!==""&&Number.isFinite(Number(v))&&Number(v)>=0;
         let d;try{d=JSON.parse(v)}catch(_){return false}

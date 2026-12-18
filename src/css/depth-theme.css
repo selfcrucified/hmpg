@@ -1,0 +1,20 @@
+/* DEPTH: its wallpaper and effects are isolated from the other themes. */
+:root { --hmpg-wallpaper-depth: url("assets/wallpaper-depth.webp"); }
+body.theme7-active:not(.custom-bg) .bg {
+  background-image: var(--hmpg-wallpaper-depth) !important;
+  background-size: cover;
+  background-position: center center;
+  background-color: #020b10;
+  filter: none;
+}
+body.theme7-active .fog { display: none !important; }
+#depthWater {
+  position: fixed; inset: 0; width: 100%; height: 100%;
+  display: none; pointer-events: none; z-index: 0;
+  opacity: calc(1 - var(--bg-dim, 0) * .75);
+}
+body.theme7-active:not(.custom-bg):not(.no-anim) #depthWater { display: block; }
+@media (orientation: portrait) {
+  body.theme7-active:not(.custom-bg) .bg { background-position: 72% center; }
+}
+@media (prefers-reduced-motion: reduce) { #depthWater { display: none !important; } }
