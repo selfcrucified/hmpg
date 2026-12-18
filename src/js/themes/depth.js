@@ -16,6 +16,17 @@
   ];
   let w=0,h=0,k=1,ox=0,oy=0,last=0,clock=0,nextBubble=2,nextFish=R(5,12);
   let bubbles=[],fish=[];
+  // Track the actual viewport pointer: cover-cropped artwork uses separate coordinates.
+  let pointerX=NaN,pointerY=NaN;
+  function forgetPointer(){pointerX=pointerY=NaN;}
+  addEventListener("pointermove",e=>{
+    if(e.pointerType==="touch")return;
+    pointerX=e.clientX;pointerY=e.clientY;
+  },{passive:true});
+  addEventListener("pointerout",e=>{if(!e.relatedTarget)forgetPointer();},{passive:true});
+  addEventListener("blur",forgetPointer);
+  document.addEventListener("visibilitychange",()=>{if(document.hidden)forgetPointer();});
+
   function clear(){
     ctx.clearRect(0,0,w,h);
     last=0;
@@ -89,19 +100,47 @@
     const left=-ox/k,right=(w-ox)/k;
     for(let i=0;i<n;i++){
       const len=R(28,52)*(i ? .72 : 1);
+      const v=R(30,52);
       fish.push({x:dir===1?left-75-i*65:right+75+i*65,y:y+i*R(19,34),
-        dir,len,v:R(30,52),phase:R(0,TAU),alpha:R(.42,.66)});
+        dir,len,v,vx:dir*v,vy:0,flightX:dir,flightY:0,fear:0,
+        phase:R(0,TAU),tailPhase:R(0,TAU),alpha:R(.42,.66)});
     }
   }
   function drawFish(dt){
     if(clock>=nextFish){if(fish.length===0)spawnFish();nextFish=clock+R(28,60);}
     const left=-ox/k,right=(w-ox)/k;
     for(let i=fish.length-1;i>=0;i--){
-      const f=fish[i];f.x+=f.v*f.dir*dt;
-      if((f.x>right+160&&f.dir===1)||(f.x<left-160&&f.dir===-1)){fish.splice(i,1);continue;}
+      const f=fish[i];
+      f.fear=Math.max(0,f.fear-dt);
+      const dx=f.x-(pointerX-ox)/k,dy=f.y-(pointerY-oy)/k;
+      const distance=Math.hypot(dx,dy);
+      // A nearby pointer startles fish, even if it is stationary. Travel away
+      // from it, kick the tail faster, then gently settle into a new course.
+      if(distance*k<125+f.len*k*.4){
+        const awayX=distance>1?dx/distance:f.dir;
+        const awayY=distance>1?dy/distance:0;
+        f.fear=1.15;
+        if(Math.abs(awayX)>.18)f.dir=Math.sign(awayX);
+        f.flightX=f.dir*Math.max(.48,Math.abs(awayX));
+        f.flightY=awayY*.72;
+      }
+      const panic=Math.min(1,f.fear/.65);
+      const escapeSpeed=Math.max(f.v*4.8,210/k);
+      const targetX=f.dir*f.v*(1-panic)+f.flightX*escapeSpeed*panic;
+      const targetY=f.flightY*escapeSpeed*panic;
+      const ease=1-Math.exp(-dt*(panic?12:3));
+      f.vx+=(targetX-f.vx)*ease;f.vy+=(targetY-f.vy)*ease;
+      f.x+=f.vx*dt;f.y+=f.vy*dt;
+      const top=-oy/k+20,bottom=(h-oy)/k-20;
+      if(f.y<top){f.y=top;f.vy=Math.max(0,f.vy);}
+      if(f.y>bottom){f.y=bottom;f.vy=Math.min(0,f.vy);}
+      if((f.x>right+160&&f.vx>0)||(f.x<left-160&&f.vx<0)){fish.splice(i,1);continue;}
       const bob=Math.sin(clock*.8+f.phase)*5;
-      const tail=Math.sin(clock*5+f.phase)*.18;
-      ctx.save();ctx.translate(f.x,f.y+bob);ctx.scale(f.dir*f.len,f.len);
+      f.tailPhase=(f.tailPhase+dt*(5+panic*13))%TAU;
+      const tail=Math.sin(f.tailPhase)*(.18+panic*.20);
+      const facing=Math.abs(f.vx)>1?Math.sign(f.vx):f.dir;
+      const tilt=Math.atan2(f.vy,Math.max(1,Math.abs(f.vx)))*facing;
+      ctx.save();ctx.translate(f.x,f.y+bob);ctx.rotate(tilt);ctx.scale(facing*f.len,f.len);
       ctx.globalAlpha=f.alpha;
       ctx.fillStyle="#020e15";
       // Natural fish silhouette: tapered body, dorsal fin and moving tail.
