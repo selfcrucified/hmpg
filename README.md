@@ -4,7 +4,9 @@
 
 # HMPG.
 
-**Персональная стартовая страница браузера с настраиваемым рабочим пространством.**
+**A customizable browser start page.**
+
+HX Bureau · HX Noire
 
 ![Version](https://img.shields.io/badge/version-1.2.5-555555)
 ![Web](https://img.shields.io/badge/web-responsive-555555)
