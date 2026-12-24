@@ -8,6 +8,12 @@
 
 HX Bureau · HX Noire
 
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="./assets/shunt/shunt-still.webp">
+  <img src="./assets/shunt/shunt-idle.webp" width="112" alt="Shunt · HX Bureau mascot">
+</picture>
+
+
 ![Version](https://img.shields.io/badge/version-1.2.5-555555)
 ![Web](https://img.shields.io/badge/web-responsive-555555)
 ![JavaScript](https://img.shields.io/badge/JavaScript-vanilla-555555)
