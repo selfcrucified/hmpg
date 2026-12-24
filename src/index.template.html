@@ -503,6 +503,7 @@
 <style id="backup-ui"><!-- HMPG:include src/css/backup-ui.css --></style>
 <dialog id="dataDialog" aria-labelledby="dataTitle">
  <h2 id="dataTitle">Данные HMPG.</h2>
+ <picture class="hx-shunt"><source media="(prefers-reduced-motion: reduce)" srcset="assets/shunt/shunt-still.webp"><img src="assets/shunt/shunt-idle.webp" alt="Шунт · HX Bureau" width="72" height="72" loading="lazy" decoding="async" style="display:block;border-radius:20%;margin:8px auto"></picture>
  <p>Локальная копия настроек, тем, заметок, избранного и фона. Файл может содержать личные записи и историю частых переходов.</p>
  <div class="data-buttons"><button id="dataExport" type="button">Экспорт JSON</button><button id="dataImport" type="button">Импорт JSON</button><input id="dataFile" type="file" accept=".json,application/json" hidden></div>
  <div id="dataStatus" role="status" aria-live="polite"></div>
